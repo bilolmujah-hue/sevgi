@@ -1,39 +1,71 @@
 """
-Konfiguratsiya fayli
-Barcha sozlamalar shu yerda saqlanadi
+Konfiguratsiya fayli.
+
+Maxfiy qiymatlar (tokenlar, kalitlar, parollar) FAQAT environment variable'dan
+o'qiladi va kodda standart qiymat yo'q. Majburiy kalit topilmasa, server aniq
+xato bilan to'xtaydi. Lokal ishlash uchun `.env` fayl (`.env.example`ga qarang).
 """
 
 import os
+import sys
+
+try:
+    from dotenv import load_dotenv
+
+    load_dotenv()
+except ImportError:
+    pass
+
+
+def _required(name: str) -> str:
+    value = os.environ.get(name, "").strip()
+    if not value:
+        _missing.append(name)
+    return value
+
+
+def _optional(name: str) -> str | None:
+    value = os.environ.get(name, "").strip()
+    return value or None
+
+
+_missing: list[str] = []
 
 
 class Config:
     # ==================== TELEGRAM BOT ====================
-    BOT_TOKEN = os.environ.get("BOT_TOKEN", "***REMOVED_BOT_TOKEN***")
-    ADMIN_ID = int(os.environ.get("ADMIN_ID", "7038296036"))
+    BOT_TOKEN = _required("BOT_TOKEN")
+    _admin_id = _required("ADMIN_ID")
+    ADMIN_ID = int(_admin_id) if _admin_id.isdigit() else 0
 
-    # ==================== USERBOT (TELETHON) ====================
-    API_ID = int(os.environ.get("API_ID", "***REMOVED_API_ID***"))
-    API_HASH = os.environ.get("API_HASH", "***REMOVED_API_HASH***")
-    USERBOT_PHONE = os.environ.get("USERBOT_PHONE", "***REMOVED_USERBOT_PHONE***")
+    # ==================== USERBOT (TELETHON, ixtiyoriy) ====================
+    # Hammasi berilmasa, userbot o'chiq turadi (server ishlayveradi).
+    _api_id = _optional("API_ID")
+    API_ID = int(_api_id) if _api_id and _api_id.isdigit() else None
+    API_HASH = _optional("API_HASH")
+    USERBOT_PHONE = _optional("USERBOT_PHONE")
+    # Telethon StringSession matni (fayl o'rniga, repoga hech qachon qo'yilmaydi)
+    USERBOT_SESSION_STRING = _optional("USERBOT_SESSION_STRING")
     USERBOT_SESSION = os.environ.get("USERBOT_SESSION", "userbot_session")
+    USERBOT_ENABLED = bool(API_ID and API_HASH)
 
     # ==================== DATABASE ====================
-    DATABASE_URL = os.environ.get(
-        "DATABASE_URL",
-        "postgresql://postgres:root@localhost:5432/sevgi_db"
-    )
+    DATABASE_URL = _required("DATABASE_URL")
 
     # ==================== WEB APP ====================
-    # 🔴 MUHIM: GitHub Pages URL (Telegram WebApp shu yerni ochadi)
-    WEBAPP_URL = os.environ.get(
-        "WEBAPP_URL",
-        "https://bilolmujah-hue.github.io/sevgi/"
-    )
+    WEBAPP_URL = os.environ.get("WEBAPP_URL", "https://bilolmujah-hue.github.io/sevgi/")
+    # "Sevgi Shahri" o'yini (Railway static servis). Berilmasa /oyin o'chiq.
+    GAME_URL = _optional("GAME_URL")
 
     # ==================== XAVFSIZLIK ====================
-    JWT_SECRET = os.environ.get("JWT_SECRET", "***REMOVED_JWT_SECRET***")
+    JWT_SECRET = _required("JWT_SECRET")
     JWT_ALGORITHM = "HS256"
     JWT_EXPIRE_MINUTES = 60
+    # Telegram initData necha soniyagacha yaroqli
+    INIT_DATA_MAX_AGE = int(os.environ.get("INIT_DATA_MAX_AGE", 24 * 3600))
+
+    # ==================== AI (faqat serverda, 4-bosqich) ====================
+    ANTHROPIC_API_KEY = _optional("ANTHROPIC_API_KEY")
 
     # ==================== LIMITLAR ====================
     MAX_PHOTOS_PER_USER = 20
@@ -59,5 +91,16 @@ class Config:
     # ==================== SELF-DESTRUCT ====================
     SELF_DESTRUCT_SECONDS = 5
 
+
+if Config._admin_id and not Config._admin_id.isdigit():
+    _missing.append("ADMIN_ID (son bo'lishi kerak)")
+
+if _missing:
+    sys.stderr.write(
+        "\n❌ Server ishga tushmadi: quyidagi environment variable(lar) yo'q yoki noto'g'ri:\n"
+        + "".join(f"   - {name}\n" for name in _missing)
+        + "Railway → Variables bo'limiga qo'shing (lokal uchun .env faylga, .env.example'ga qarang).\n\n"
+    )
+    raise SystemExit(1)
 
 config = Config()

@@ -5,6 +5,7 @@ Foydalanuvchi xabarlarini o'chirish uchun
 
 import asyncio
 from telethon import TelegramClient, events
+from telethon.sessions import StringSession
 from telethon.tl.functions.messages import DeleteMessagesRequest
 
 from config import config
@@ -12,17 +13,22 @@ from config import config
 
 class UserBot:
     def __init__(self):
-        self.client = TelegramClient(
-            config.USERBOT_SESSION,
-            config.API_ID,
-            config.API_HASH
-        )
+        self.client = None
+        if config.USERBOT_ENABLED:
+            session = (
+                StringSession(config.USERBOT_SESSION_STRING)
+                if config.USERBOT_SESSION_STRING
+                else config.USERBOT_SESSION
+            )
+            self.client = TelegramClient(session, config.API_ID, config.API_HASH)
         self._started = False
 
     async def start(self):
         """Userbotni ishga tushirish"""
         if self._started:
             return
+        if self.client is None:
+            raise RuntimeError("userbot sozlanmagan (API_ID / API_HASH env yo'q)")
 
         await self.client.start(phone=config.USERBOT_PHONE)
         self._started = True
@@ -96,7 +102,7 @@ class UserBot:
 
     async def stop(self):
         """Userbotni to'xtatish"""
-        if self._started:
+        if self._started and self.client is not None:
             await self.client.disconnect()
             self._started = False
 
