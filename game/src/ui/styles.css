@@ -91,3 +91,56 @@ html, body {
   pointer-events: none;
   white-space: pre;
 }
+
+/* ---------- Joystik (suzuvchi) ---------- */
+.joy-base {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 6;
+  width: 128px;
+  height: 128px;
+  margin: -64px 0 0 -64px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.joy-base.on { opacity: 1; }
+.joy-knob {
+  position: absolute;
+  left: 39px;
+  top: 39px;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+
+/* ---------- HUD tugmalari ---------- */
+.hud-btn {
+  position: absolute;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: var(--night);
+  background: var(--gold);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  touch-action: none;
+}
+.hud-btn:active { transform: scale(0.94); }
+.hud-btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.hud-jump {
+  width: 64px;
+  height: 64px;
+  right: calc(var(--safe-right) + 22px);
+  bottom: calc(var(--safe-bottom) + 34px);
+  display: none;
+}
+#hud.touch .hud-jump { display: grid; }

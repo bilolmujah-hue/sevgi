@@ -25,3 +25,6 @@ static/uploads/
 # OS
 .DS_Store
 Thumbs.db
+
+# Mixamo xom fayllari (shartlar bo'yicha tarqatilmaydi)
+game/assets-src/mixamo/
