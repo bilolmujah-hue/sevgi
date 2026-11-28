@@ -376,6 +376,23 @@ async def maxfiylik_yoq(callback: CallbackQuery):
     await callback.answer()
 
 
+# ==================== /OYIN (Sevgi Shahri) ====================
+
+@dp.message(Command("oyin"))
+async def oyin(message: Message):
+    """Sevgi Shahri o'yinini Mini App sifatida ochish"""
+    if not config.GAME_URL:
+        await message.answer("🎮 O'yin hali sozlanmagan. Tez orada!")
+        return
+    await message.answer(
+        "🌆 <b>Sevgi Shahri</b>\nToshkent. Ikki kishi. Butun shahar sizniki.",
+        parse_mode="HTML",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="🎮 O'ynash", web_app=WebAppInfo(url=config.GAME_URL))
+        ]]),
+    )
+
+
 # ==================== /ADMINPANEL ====================
 
 @dp.message(Command("adminpanel"))
