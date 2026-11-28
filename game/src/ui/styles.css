@@ -1,0 +1,93 @@
+:root {
+  color-scheme: dark;
+  --tq: #19b3c4;
+  --gold: #ffb648;
+  --night: #0b1330;
+  --ink: #f4f1ea;
+  --glass: rgba(10, 16, 38, 0.6);
+
+  /* Telegram fullscreen'da tizim panellari va Telegram tugmalari ostidan qochish */
+  --safe-top: max(env(safe-area-inset-top, 0px),
+    calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px),
+    calc(var(--tg-safe-area-inset-bottom, 0px) + var(--tg-content-safe-area-inset-bottom, 0px)));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--tg-safe-area-inset-left, 0px));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--tg-safe-area-inset-right, 0px));
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--night);
+  color: var(--ink);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  pointer-events: none;
+  z-index: 5;
+}
+
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(120% 80% at 50% 100%, #3a2550 0%, var(--night) 60%);
+  transition: opacity 0.6s ease;
+}
+#loading.done { opacity: 0; pointer-events: none; }
+.loading-inner { text-align: center; padding: 24px; max-width: 320px; }
+.logo { font-weight: 800; font-size: 34px; letter-spacing: -0.5px; }
+.logo span { color: var(--gold); }
+.bar {
+  width: 220px;
+  height: 6px;
+  margin: 18px auto 0;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--gold);
+  transition: width 0.2s;
+}
+.tip { margin: 16px 0 0; font-size: 14px; opacity: 0.75; min-height: 2.8em; }
+
+#stats {
+  position: fixed;
+  z-index: 30;
+  top: calc(var(--safe-top) + 8px);
+  left: calc(var(--safe-left) + 8px);
+  margin: 0;
+  padding: 6px 8px;
+  font: 11px/1.35 ui-monospace, Menlo, Consolas, monospace;
+  color: #b8ffcf;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 6px;
+  pointer-events: none;
+  white-space: pre;
+}
