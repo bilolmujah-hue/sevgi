@@ -1,0 +1,27 @@
+# Maxfiy
+.env
+.env.*
+!.env.example
+*.session
+*.session-journal
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# IDE
+.idea/
+.vscode/
+
+# Node / o'yin
+node_modules/
+game/dist/
+
+# Yuklangan fayllar
+static/uploads/
+
+# OS
+.DS_Store
+Thumbs.db
