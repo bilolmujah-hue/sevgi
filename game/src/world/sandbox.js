@@ -4,11 +4,11 @@ import { createSky } from './sky.js';
 // 1-bosqich, 1-qadam: boshqaruvni sinash maydoni (to'siqlar, zinapoya, qiyalik).
 // 3-qadamda Toshkent Siti bilan almashtiriladi.
 
-export function createSandbox(physics, quality) {
+export function createSandbox(physics, quality, renderer, tod) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
 
-  const sky = createSky(scene, quality);
+  const sky = createSky(scene, renderer, quality, tod);
 
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(400, 400),
@@ -78,5 +78,30 @@ export function createSandbox(physics, quality) {
     physics.addCylinder({ x, y: 2, z: -14 }, 0.25, 2);
   }
 
-  return { scene, camera, sky, update: (dt, t, focus) => sky.update(camera, focus) };
+  // Neon chiziq va metall shar: tunda bloom va kunduzi env-map aksini tekshirish uchun
+  const neonMat = new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#ff3d9a', emissiveIntensity: 0 });
+  const neon = new THREE.Mesh(new THREE.BoxGeometry(8, 0.18, 0.08), neonMat);
+  neon.position.set(0, 3.2, 13.45);
+  scene.add(neon);
+  const neon2Mat = new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#19d3e4', emissiveIntensity: 0 });
+  const neon2 = new THREE.Mesh(new THREE.BoxGeometry(6, 0.18, 0.08), neon2Mat);
+  neon2.position.set(0, 2.6, 13.45);
+  scene.add(neon2);
+  const ball = new THREE.Mesh(
+    new THREE.SphereGeometry(0.8, 32, 16),
+    new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 1, roughness: 0.12 }),
+  );
+  ball.position.set(4, 0.8, 8);
+  ball.castShadow = true;
+  scene.add(ball);
+  physics.addCylinder({ x: 4, y: 0.8, z: 8 }, 0.8, 0.8);
+
+  function update(dt, t, focus) {
+    sky.update(camera, focus, t);
+    const n = tod.state.night;
+    neonMat.emissiveIntensity = 0.4 + n * 5;
+    neon2Mat.emissiveIntensity = 0.4 + n * 5;
+  }
+
+  return { scene, camera, sky, update };
 }

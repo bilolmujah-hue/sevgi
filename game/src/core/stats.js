@@ -6,6 +6,7 @@ const BUDGET = { calls: 150, triangles: 300_000 };
 export function createStats(renderer, el, extra = () => '') {
   const enabled = new URLSearchParams(location.search).has('debug');
   el.hidden = !enabled;
+  document.body.classList.toggle("debug", enabled);
 
   let frames = 0;
   let acc = 0;

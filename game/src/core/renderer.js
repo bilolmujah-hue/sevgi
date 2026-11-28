@@ -1,27 +1,34 @@
 import * as THREE from 'three';
 import { isMobile } from './quality.js';
 
-/** WebGL renderer: rejimga qarab pixelRatio va soyalar, ACES tone mapping */
+/** WebGL renderer: rejimga qarab pixelRatio va soyalar. Tone mapping postfx.js da hal qilinadi. */
 export function createRenderer(canvas, quality) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: quality.antialias,
+    // Postprocessing bo'lsa MSAA composer ichida qilinadi; bo'lmasa renderer o'zi
+    antialias: quality.antialias && !quality.postprocessing,
     powerPreference: 'high-performance',
     stencil: false,
+    depth: true,
   });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = quality.shadows;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap; // r187 da PCFSoft olib tashlangan
+
+  let scale = 1; // avtomatik moslashuv pasaytiradi
+  const listeners = [];
 
   const pixelRatio = () => {
     // Mobilda byudjet: pixelRatio <= 1.5 (spec 4-bo'lim)
     const cap = isMobile ? Math.min(quality.maxPixelRatio, 1.5) : Math.min(2, quality.maxPixelRatio + 0.5);
-    return Math.min(window.devicePixelRatio || 1, cap);
+    return Math.min(window.devicePixelRatio || 1, cap) * scale;
   };
 
-  function resize(camera) {
+  let lastCamera = null;
+  function resize(camera = lastCamera) {
+    lastCamera = camera;
     const w = window.innerWidth;
     const h = window.innerHeight;
     renderer.setPixelRatio(pixelRatio());
@@ -30,7 +37,16 @@ export function createRenderer(canvas, quality) {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     }
+    for (const cb of listeners) cb(w, h);
   }
 
-  return { renderer, resize };
+  return {
+    renderer,
+    resize,
+    onResize: (cb) => listeners.push(cb),
+    setScale(s) {
+      scale = s;
+      resize();
+    },
+  };
 }

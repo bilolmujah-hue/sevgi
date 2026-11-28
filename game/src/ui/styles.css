@@ -144,3 +144,39 @@ html, body {
   display: none;
 }
 #hud.touch .hud-jump { display: grid; }
+
+/* ---------- Soat va toast ---------- */
+.glass {
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+}
+.hud-clock {
+  position: absolute;
+  top: calc(var(--safe-top) + 10px);
+  left: calc(var(--safe-left) + 12px);
+  padding: 7px 13px;
+  display: flex;
+  gap: 9px;
+  align-items: baseline;
+  font-weight: 650;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.hud-clock small { font-weight: 400; font-size: 13px; opacity: 0.75; }
+/* debug paneli ochiq bo'lsa, soat uning ostiga tushadi */
+body.debug .hud-clock { top: calc(var(--safe-top) + 112px); }
+.hud-toast {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--safe-top) + 64px);
+  transform: translate(-50%, -6px);
+  padding: 9px 16px;
+  font-size: 15px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.25s, transform 0.25s;
+}
+.hud-toast.on { opacity: 1; transform: translate(-50%, 0); }
