@@ -16,6 +16,8 @@ import { createCityWorld } from './world/cityWorld.js';
 import { createPlayerController } from './player/controller.js';
 import { createFollowCamera } from './player/camera.js';
 import { createPlaceholderAvatar } from './player/placeholder.js';
+import { createCharacter } from './player/character.js';
+import { createAssetLoader } from './core/assets.js';
 
 installHeightFog(); // materiallar kompilyatsiya qilinishidan oldin
 
@@ -30,7 +32,16 @@ async function boot() {
   initTelegram({ onViewportChange: () => gfx.resize() });
   loading.progress(0.15);
 
+  // Fizika (wasm) va personaj fayllari parallel yuklanadi
+  const assets = createAssetLoader((p) => {
+    loading.progress(0.15 + p * 0.45);
+  });
+  const charP = Promise.all([assets.loadGLTF('models/characters/qiz.glb'), assets.loadGLTF('models/anims/base.glb')]).catch((e) => {
+    console.warn("Personaj yuklanmadi, vaqtinchalik ko'rinish ishlatiladi", e);
+    return null;
+  });
   const physics = await createPhysics();
+  const charFiles = await charP;
   loading.progress(0.6);
 
   const tod = createTimeOfDay();
@@ -39,7 +50,14 @@ async function boot() {
   const sp = world.spawn;
   const player = createPlayerController(physics, sp);
   player.setYaw(sp.yaw);
-  const avatar = createPlaceholderAvatar(world.scene);
+  let avatar;
+  if (charFiles) {
+    const [charGltf, animGltf] = charFiles;
+    avatar = createCharacter(charGltf, [animGltf], { height: 1.68 });
+    world.scene.add(avatar.root);
+  } else {
+    avatar = createPlaceholderAvatar(world.scene);
+  }
   const followCam = createFollowCamera(world.camera, physics, player.collider);
   followCam.setBehind(sp.yaw);
   const input = createInput(canvas);
@@ -100,7 +118,7 @@ async function boot() {
   onActiveChange((active) => (active ? loop.start() : loop.stop()));
 
   // Test va debug uchun (?debug bilan Playwright skriptlari ishlatadi)
-  window.__sevgi = { player, physics, input, tod, world, renderer, followCam };
+  window.__sevgi = { player, physics, input, tod, world, renderer, followCam, avatar };
 
   renderer.compile(world.scene, world.camera);
   loop.start();

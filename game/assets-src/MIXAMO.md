@@ -16,7 +16,7 @@ game/assets-src/mixamo/anims/        ← animatsiyalar (.fbx)
 ```
 
 Fayl nomi jadvaldagi **"Fayl nomi"** ustuni bilan bir xil bo'lsin (masalan `Walk.fbx`).
-Keyin `npm run assets` ularni `.glb`ga o'girib, siqib, `public/assets/`ga yozadi.
+Keyin `npm run assets` ularni `.glb`ga o'girib, siqib, `public/models/`ga yozadi.
 
 ---
 
@@ -97,4 +97,4 @@ suyaklarni protsedural aylantirib qilinadi.
 
 Siz yuklaguningizcha o'yin three.js repozitoriyasidagi Mixamo modellaridan foydalanadi
 (`Michelle.glb` va `Soldier.glb` animatsiyalari, prototipdagidek). Yangi fayllar
-kelganda kod o'zgarmaydi: faqat `public/assets/` dagi fayllar almashadi.
+kelganda kod o'zgarmaydi: faqat `public/models/` dagi fayllar almashadi.

@@ -11,7 +11,8 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "start": "serve dist --no-clipboard --listen tcp://0.0.0.0:${PORT:-3000}"
+    "start": "serve dist --no-clipboard --listen tcp://0.0.0.0:${PORT:-3000}",
+    "assets": "node scripts/assets.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
@@ -20,6 +21,10 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "meshoptimizer": "^1.3.0",
     "vite": "^8.4.0"
   }
 }
