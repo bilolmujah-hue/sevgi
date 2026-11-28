@@ -8,11 +8,13 @@ import {
   ToneMappingEffect,
   ToneMappingMode,
   HueSaturationEffect,
+  SMAAEffect,
+  SMAAPreset,
 } from 'postprocessing';
 
 // Postprocessing (pmndrs): hamma effektlar BITTA EffectPass'da birlashadi, mobil uchun tejamli.
 //  O'rta:  bloom + rang sozlash + vignette + ACES
-//  Yuqori: + MSAA (4x)
+//  Yuqori: + SMAA
 //  Past:   composer yo'q, renderer o'zi ACES qiladi (neon nuri keyin sprite bilan soxtalashtiriladi)
 
 export function createPostFx(renderer, scene, camera, quality) {
@@ -34,7 +36,9 @@ export function createPostFx(renderer, scene, camera, quality) {
 
   const composer = new EffectComposer(renderer, {
     frameBufferType: THREE.HalfFloatType,
-    multisampling: quality.id === 'high' ? 4 : 0,
+    // MSAA ISHLATILMAYDI: HalfFloat + MSAA bilan tunda (additive HDR materiallar) kadr butunlay
+    // oq bo'lib qoldi (sinab ko'rildi). Yuqori rejimda o'rniga SMAA.
+    multisampling: 0,
   });
   const renderPass = new RenderPass(scene, camera);
 
@@ -53,7 +57,9 @@ export function createPostFx(renderer, scene, camera, quality) {
   const saturation = new HueSaturationEffect({ saturation: 0.12 });
   const toneMapping = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
 
-  const effectPass = new EffectPass(camera, bloom, saturation, vignette, toneMapping);
+  const effects = [bloom, saturation, vignette, toneMapping];
+  if (quality.id === 'high') effects.unshift(new SMAAEffect({ preset: SMAAPreset.MEDIUM }));
+  const effectPass = new EffectPass(camera, ...effects);
   composer.addPass(renderPass);
   composer.addPass(effectPass);
 
