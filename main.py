@@ -9,10 +9,11 @@ import asyncio
 import hmac
 import hashlib
 import json
+import time
 from datetime import datetime, date
 from typing import Optional
 from contextlib import asynccontextmanager
-from urllib.parse import unquote
+from urllib.parse import parse_qsl
 
 from fastapi import (
     FastAPI, WebSocket, WebSocketDisconnect,
@@ -95,6 +96,8 @@ class VerifyRequest(BaseModel):
     misol: str = ""
     javob: str
     init_data: str = ""
+    # Eski klientlar yuboradi, lekin server uni E'TIBORGA OLMAYDI:
+    # ID faqat imzosi tekshirilgan init_data'dan olinadi.
     telegram_id: Optional[int] = None
 
 
@@ -162,22 +165,33 @@ class BroadcastRequest(BaseModel):
 
 # ==================== TELEGRAM ID TEKSHIRISH ====================
 
-def verify_telegram_init_data(init_data: str, bot_token: str):
-    if not init_data: return None
+def verify_telegram_init_data(init_data: str, bot_token: str, max_age: Optional[int] = None):
+    """
+    Telegram WebApp initData imzosini tekshiradi
+    (https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app).
+    To'g'ri bo'lsa user dict'ni qaytaradi, aks holda None.
+    """
+    if not init_data:
+        return None
+    if max_age is None:
+        max_age = config.INIT_DATA_MAX_AGE
     try:
-        params = {}
-        for param in init_data.split('&'):
-            if '=' in param:
-                k, v = param.split('=', 1)
-                params[k] = v
+        params = dict(parse_qsl(init_data, keep_blank_values=True, strict_parsing=True))
         hash_ = params.pop('hash', None)
-        if not hash_: return None
+        if not hash_:
+            return None
         data_check_string = '\n'.join(f"{k}={v}" for k, v in sorted(params.items()))
         secret_key = hmac.new(b"WebAppData", bot_token.encode(), hashlib.sha256).digest()
         calculated_hash = hmac.new(secret_key, data_check_string.encode(), hashlib.sha256).hexdigest()
-        if calculated_hash != hash_: return None
-        user_str = unquote(params.get('user', '{}'))
-        return json.loads(user_str)
+        if not hmac.compare_digest(calculated_hash, hash_):
+            return None
+        auth_date = int(params.get('auth_date', '0'))
+        if max_age and time.time() - auth_date > max_age:
+            return None
+        user = json.loads(params.get('user', '{}'))
+        if not isinstance(user, dict) or not isinstance(user.get('id'), int):
+            return None
+        return user
     except Exception as e:
         print(f"⚠️ initData xatosi: {e}")
         return None
@@ -243,14 +257,11 @@ async def verify_parol(data: VerifyRequest, request: Request):
         if not parol.isdigit() or len(parol) != 5:
             return {"success": False, "xato": "5 xonalik parol kiriting"}
 
-        telegram_id = data.telegram_id
-        if not telegram_id:
-            tg_user = verify_telegram_init_data(data.init_data, config.BOT_TOKEN)
-            if tg_user:
-                telegram_id = tg_user.get('id')
-
-        if not telegram_id:
-            return {"success": False, "xato": "Telegram ID topilmadi"}
+        # telegram_id faqat imzosi tekshirilgan init_data'dan olinadi
+        tg_user = verify_telegram_init_data(data.init_data, config.BOT_TOKEN)
+        if not tg_user:
+            return {"success": False, "xato": "Telegram orqali tasdiqlab bo'lmadi. Ilovani bot ichidan qayta oching"}
+        telegram_id = tg_user['id']
 
         user = await db.get_user(telegram_id)
         if not user:
