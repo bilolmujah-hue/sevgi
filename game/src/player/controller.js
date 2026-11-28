@@ -155,5 +155,10 @@ export function createPlayerController(physics, spawn = { x: 0, y: 0, z: 0 }) {
   physics.onFixed(fixedUpdate);
   interpolate(1);
 
-  return { state, collider, setInput, interpolate, teleport };
+  function setYaw(y) {
+    yaw = y;
+    state.yaw = y;
+  }
+
+  return { state, collider, setInput, interpolate, teleport, setYaw };
 }

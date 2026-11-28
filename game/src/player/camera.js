@@ -16,7 +16,7 @@ const RECENTER_DELAY = 1.6; // soniya
 
 export function createFollowCamera(camera, physics, excludeCollider) {
   let yaw = Math.PI; // o'yinchi +Z ga qaraydi, kamera orqasida
-  let pitch = 0.28;
+  let pitch = 0.16;
   let dist = DIST_LANDSCAPE;
   let idle = 0;
 
@@ -57,7 +57,7 @@ export function createFollowCamera(camera, physics, excludeCollider) {
       let d = behind - yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       yaw += d * Math.min(1, dt * 1.2 * Math.min(1, player.speed / 3));
-      pitch += (0.22 - pitch) * Math.min(1, dt * 0.8);
+      pitch += (0.16 - pitch) * Math.min(1, dt * 0.8);
     }
 
     target.copy(player.position);
@@ -79,5 +79,12 @@ export function createFollowCamera(camera, physics, excludeCollider) {
     camera.lookAt(look);
   }
 
-  return { update, forwardYaw };
+  /** Kamerani o'yinchi orqasiga o'rnatish (spawn, teleport) */
+  function setBehind(playerYaw, newPitch) {
+    yaw = playerYaw + Math.PI;
+    if (newPitch !== undefined) pitch = THREE.MathUtils.clamp(newPitch, PITCH_MIN, PITCH_MAX);
+    idle = 0;
+  }
+
+  return { update, forwardYaw, setBehind };
 }

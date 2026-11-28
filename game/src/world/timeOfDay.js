@@ -16,17 +16,17 @@ export const GAME_MINUTES_PER_SECOND = 0.5;
 //  exp     ekspozitsiya        fog     tuman rangi    fogD  tuman zichligi
 //  bloom   bloom kuchi
 const KEYS = [
-  { h: 0.0, zen: '#04081a', hor: '#1b1f42', sun: 0, sunC: '#ffffff', hemi: 1.73, hemiS: '#3a4f8f', hemiG: '#1c1626', exp: 1.2, fog: '#151a35', fogD: 0.011, bloom: 1.0 },
-  { h: 4.8, zen: '#04081a', hor: '#1b1f42', sun: 0, sunC: '#ffffff', hemi: 1.73, hemiS: '#3a4f8f', hemiG: '#1c1626', exp: 1.2, fog: '#151a35', fogD: 0.011, bloom: 1.0 },
-  { h: 5.7, zen: '#18234f', hor: '#6a4a72', sun: 0, sunC: '#ff9a6a', hemi: 1.8, hemiS: '#6a6aa0', hemiG: '#2a2030', exp: 1.0, fog: '#4a3a5a', fogD: 0.009, bloom: 0.8 },
-  { h: 6.5, zen: '#3a5585', hor: '#f3a676', sun: 1.2, sunC: '#ffb27a', hemi: 2.16, hemiS: '#9aaad0', hemiG: '#4a3a34', exp: 0.95, fog: '#c99a86', fogD: 0.006, bloom: 0.5 },
-  { h: 8.0, zen: '#3f7cc4', hor: '#cfe0ef', sun: 3.0, sunC: '#fff1dc', hemi: 2.4, hemiS: '#bcd4ff', hemiG: '#6a5a48', exp: 0.85, fog: '#b9cde0', fogD: 0.0032, bloom: 0.25 },
-  { h: 16.0, zen: '#3a74bf', hor: '#c9dcec', sun: 3.0, sunC: '#fff0d8', hemi: 2.4, hemiS: '#bcd4ff', hemiG: '#6a5a48', exp: 0.85, fog: '#b9cde0', fogD: 0.0032, bloom: 0.25 },
-  { h: 17.3, zen: '#3d5f9e', hor: '#ffb070', sun: 2.5, sunC: '#ffc27e', hemi: 2.52, hemiS: '#a8b8e0', hemiG: '#6a4a38', exp: 0.88, fog: '#e0a880', fogD: 0.0045, bloom: 0.4 },
-  { h: 18.3, zen: '#2c3577', hor: '#ff7a45', sun: 1.3, sunC: '#ff8f4f', hemi: 2.4, hemiS: '#8a86c0', hemiG: '#5a3a38', exp: 1.0, fog: '#d0806a', fogD: 0.006, bloom: 0.65 },
-  { h: 19.0, zen: '#1b1f55', hor: '#c0506e', sun: 0.2, sunC: '#ff6a4a', hemi: 2.16, hemiS: '#6a5aa0', hemiG: '#3a2a3a', exp: 1.1, fog: '#6a3a5a', fogD: 0.008, bloom: 0.85 },
-  { h: 19.8, zen: '#0b1232', hor: '#3c2c62', sun: 0, sunC: '#ffffff', hemi: 1.92, hemiS: '#4a4f9a', hemiG: '#221a2c', exp: 1.2, fog: '#231c40', fogD: 0.010, bloom: 1.0 },
-  { h: 24.0, zen: '#04081a', hor: '#1b1f42', sun: 0, sunC: '#ffffff', hemi: 1.73, hemiS: '#3a4f8f', hemiG: '#1c1626', exp: 1.2, fog: '#151a35', fogD: 0.011, bloom: 1.0 },
+  { h: 0.0, zen: '#04081a', hor: '#1b1f42', sun: 0, sunC: '#ffffff', hemi: 1.73, hemiS: '#3a4f8f', hemiG: '#1c1626', exp: 1.2, fog: '#151a35', fogD: 0.0046, bloom: 1.0 },
+  { h: 4.8, zen: '#04081a', hor: '#1b1f42', sun: 0, sunC: '#ffffff', hemi: 1.73, hemiS: '#3a4f8f', hemiG: '#1c1626', exp: 1.2, fog: '#151a35', fogD: 0.0046, bloom: 1.0 },
+  { h: 5.7, zen: '#18234f', hor: '#6a4a72', sun: 0, sunC: '#ff9a6a', hemi: 1.8, hemiS: '#6a6aa0', hemiG: '#2a2030', exp: 1.0, fog: '#4a3a5a', fogD: 0.0038, bloom: 0.8 },
+  { h: 6.5, zen: '#3a5585', hor: '#f3a676', sun: 1.2, sunC: '#ffb27a', hemi: 2.16, hemiS: '#9aaad0', hemiG: '#4a3a34', exp: 0.95, fog: '#c99a86', fogD: 0.0025, bloom: 0.5 },
+  { h: 8.0, zen: '#3f7cc4', hor: '#cfe0ef', sun: 3.0, sunC: '#fff1dc', hemi: 2.4, hemiS: '#bcd4ff', hemiG: '#6a5a48', exp: 0.85, fog: '#b9cde0', fogD: 0.0013, bloom: 0.25 },
+  { h: 16.0, zen: '#3a74bf', hor: '#c9dcec', sun: 3.0, sunC: '#fff0d8', hemi: 2.4, hemiS: '#bcd4ff', hemiG: '#6a5a48', exp: 0.85, fog: '#b9cde0', fogD: 0.0013, bloom: 0.25 },
+  { h: 17.3, zen: '#3d5f9e', hor: '#ffb070', sun: 2.5, sunC: '#ffc27e', hemi: 2.52, hemiS: '#a8b8e0', hemiG: '#6a4a38', exp: 0.88, fog: '#e0a880', fogD: 0.0019, bloom: 0.4 },
+  { h: 18.3, zen: '#2c3577', hor: '#ff7a45', sun: 1.3, sunC: '#ff8f4f', hemi: 2.4, hemiS: '#8a86c0', hemiG: '#5a3a38', exp: 1.0, fog: '#d0806a', fogD: 0.0025, bloom: 0.65 },
+  { h: 19.0, zen: '#1b1f55', hor: '#c0506e', sun: 0.2, sunC: '#ff6a4a', hemi: 2.16, hemiS: '#6a5aa0', hemiG: '#3a2a3a', exp: 1.1, fog: '#6a3a5a', fogD: 0.0034, bloom: 0.85 },
+  { h: 19.8, zen: '#0b1232', hor: '#3c2c62', sun: 0, sunC: '#ffffff', hemi: 1.92, hemiS: '#4a4f9a', hemiG: '#221a2c', exp: 1.2, fog: '#231c40', fogD: 0.0042, bloom: 1.0 },
+  { h: 24.0, zen: '#04081a', hor: '#1b1f42', sun: 0, sunC: '#ffffff', hemi: 1.73, hemiS: '#3a4f8f', hemiG: '#1c1626', exp: 1.2, fog: '#151a35', fogD: 0.0046, bloom: 1.0 },
 ];
 const COLOR_KEYS = ['zen', 'hor', 'sunC', 'hemiS', 'hemiG', 'fog'];
 const NUM_KEYS = ['sun', 'hemi', 'exp', 'fogD', 'bloom'];

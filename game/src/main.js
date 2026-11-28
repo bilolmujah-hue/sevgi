@@ -12,7 +12,7 @@ import { createAdaptiveQuality } from './core/adaptive.js';
 import { createLoadingScreen } from './ui/loading.js';
 import { createHud } from './ui/hud.js';
 import { createTimeOfDay } from './world/timeOfDay.js';
-import { createSandbox } from './world/sandbox.js';
+import { createCityWorld } from './world/cityWorld.js';
 import { createPlayerController } from './player/controller.js';
 import { createFollowCamera } from './player/camera.js';
 import { createPlaceholderAvatar } from './player/placeholder.js';
@@ -34,10 +34,14 @@ async function boot() {
   loading.progress(0.6);
 
   const tod = createTimeOfDay();
-  const world = createSandbox(physics, quality, renderer, tod);
-  const player = createPlayerController(physics, { x: 0, y: 0, z: 0 });
+  const world = createCityWorld(physics, quality, renderer, tod);
+  loading.progress(0.75);
+  const sp = world.spawn;
+  const player = createPlayerController(physics, sp);
+  player.setYaw(sp.yaw);
   const avatar = createPlaceholderAvatar(world.scene);
   const followCam = createFollowCamera(world.camera, physics, player.collider);
+  followCam.setBehind(sp.yaw);
   const input = createInput(canvas);
   const hud = createHud({ onJump: () => input.pressJump() });
   hud.setTouchMode(isMobile);
@@ -96,7 +100,7 @@ async function boot() {
   onActiveChange((active) => (active ? loop.start() : loop.stop()));
 
   // Test va debug uchun (?debug bilan Playwright skriptlari ishlatadi)
-  window.__sevgi = { player, physics, input, tod, world, renderer };
+  window.__sevgi = { player, physics, input, tod, world, renderer, followCam };
 
   renderer.compile(world.scene, world.camera);
   loop.start();

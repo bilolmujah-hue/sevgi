@@ -104,7 +104,8 @@ export function createSky(scene, renderer, quality, tod) {
   if (quality.shadows) {
     sun.castShadow = true;
     sun.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
-    Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 160 });
+    const R = quality.id === 'high' ? 45 : 30; // soya qamrovi (m): o'yinchi atrofida
+    Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 260 });
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.03;
   }
@@ -162,7 +163,7 @@ export function createSky(scene, renderer, quality, tod) {
     dome.position.copy(camera.position);
     if (focus) {
       sun.target.position.copy(focus);
-      sun.position.copy(focus).addScaledVector(s.sunDir, 80);
+      sun.position.copy(focus).addScaledVector(s.sunDir, 140);
       moon.target.position.copy(focus);
       moon.position.copy(focus).addScaledVector(s.moonDir, 80);
     }

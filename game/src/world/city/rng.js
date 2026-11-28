@@ -1,0 +1,21 @@
+// Urug'li tasodifiy sonlar: shahar har safar AYNAN bir xil quriladi
+// (multiplayer'da ikki o'yinchi bir xil shaharni ko'rishi shart).
+
+export function createRng(seed = 1) {
+  let s = seed >>> 0 || 1;
+  const next = () => {
+    // mulberry32
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return {
+    next,
+    range: (a, b) => a + next() * (b - a),
+    int: (a, b) => Math.floor(a + next() * (b - a + 1)),
+    pick: (arr) => arr[Math.floor(next() * arr.length)],
+    chance: (p) => next() < p,
+  };
+}

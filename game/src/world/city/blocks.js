@@ -1,0 +1,352 @@
+import { createRng } from './rng.js';
+import { box, groundQuad, facadeBox, facadeCylinder, tint } from './geometry.js';
+import { NEON } from './signs.js';
+import { CURB_H, SIDEWALK_W } from './layout.js';
+
+// Kvartallarni quradi: trotuar plitasi, binolar, podiumlar (do'konlar), vivesklar,
+// ko'cha chiroqlari, daraxtlar, skameykalar va fizik to'siqlar.
+
+const SHOP_FLOOR = 4.2;
+const PODIUM_H = SHOP_FLOOR * 2;
+const SHOP_OPTS = { bayW: 4.5, floorH: SHOP_FLOOR, gridU: 4, gridV: 2 };
+
+export function buildBlocks(blocks, ctx) {
+  const { buckets, physics, props, signs, leds } = ctx;
+  const rng = createRng(2024);
+
+  // ------------------------------------------------------------ yordamchilar
+
+  const collider = (x, y0, z, w, h, d) => physics.addBox({ x, y: y0 + h / 2, z }, { x: w / 2, y: h / 2, z: d / 2 });
+
+  /** Bino: fasad + tom + to'siq. Qaytaradi: tom balandligi */
+  function building(x, z, w, d, h, style, { y0 = CURB_H, floorH = 3.5, crown = null, beacon = false } = {}) {
+    const ox = rng.int(0, 7);
+    const oy = rng.int(0, 7);
+    buckets.add(style, facadeBox(x, y0, z, w, h, d, { floorH, ox, oy }), x, z);
+    buckets.add('roof', box(x, y0 + h, z, w + 0.5, 0.6, d + 0.5, 6), x, z);
+    // tomdagi texnik qutilar
+    for (let i = 0; i < 2; i++) {
+      const bw = rng.range(2, Math.min(7, w * 0.4));
+      const bd = rng.range(2, Math.min(7, d * 0.4));
+      buckets.add('trim', box(x + rng.range(-w / 4, w / 4), y0 + h + 0.6, z + rng.range(-d / 4, d / 4), bw, rng.range(1.2, 3.5), bd), x, z);
+    }
+    collider(x, y0, z, w, h, d);
+    if (crown) crownStrip(x, z, w, d, y0 + h + 0.6, crown);
+    if (beacon) props.beacon(x, y0 + h + 4.5, z);
+    return y0 + h;
+  }
+
+  function roundTower(x, z, r, h, style, { y0 = CURB_H, crown = null } = {}) {
+    buckets.add(style, facadeCylinder(x, y0, z, r, h, { ox: rng.int(0, 7), oy: rng.int(0, 7) }), x, z);
+    const cap = box(x, y0 + h, z, r * 1.6, 0.6, r * 1.6, 6);
+    buckets.add('roof', cap, x, z);
+    physics.addCylinder({ x, y: y0 + h / 2, z }, r, h / 2);
+    if (crown) {
+      // aylana toj chirog'i: 16 ta qisqa bo'lak
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const g = box(x + Math.cos(a) * r, y0 + h - 0.6, z + Math.sin(a) * r, 0.35, 0.5, (2 * Math.PI * r) / 16 + 0.1);
+        g.translate(-x - Math.cos(a) * r, 0, -z - Math.sin(a) * r);
+        g.rotateY(-a);
+        g.translate(x + Math.cos(a) * r, 0, z + Math.sin(a) * r);
+        buckets.add('lightStrip', tint(g, ...crown), x, z);
+      }
+    }
+    props.beacon(x, y0 + h + 3, z);
+    return y0 + h;
+  }
+
+  /** Tom chetidagi yorug' chiziq (tunda minora siluetini chizadi) */
+  function crownStrip(x, z, w, d, y, color) {
+    const t = 0.3;
+    for (const g of [
+      box(x, y, z + d / 2, w + 0.6, t, t),
+      box(x, y, z - d / 2, w + 0.6, t, t),
+      box(x + w / 2, y, z, t, t, d + 0.6),
+      box(x - w / 2, y, z, t, t, d + 0.6),
+    ])
+      buckets.add('lightStrip', tint(g, ...color), x, z);
+  }
+
+  /** Podium: do'kon vitrinali 2 qavatli asos (to'liq yoki qisman) */
+  function podium(x, z, w, d, h = PODIUM_H) {
+    buckets.add('shop', facadeBox(x, CURB_H, z, w, h, d, { ...SHOP_OPTS, ox: rng.int(0, 3) }), x, z);
+    buckets.add('roof', box(x, CURB_H + h, z, w + 0.4, 0.5, d + 0.4, 6), x, z);
+    collider(x, CURB_H, z, w, h, d);
+    return CURB_H + h + 0.5;
+  }
+
+  /** Peshtoq (soyabon) va uning ustidagi vivesk. face: {nx,nz}, cx/cz: devor markazi */
+  function shopSign(key, px, pz, nx, nz, color, { y = CURB_H + SHOP_FLOOR + 0.9, h = 1.1, awning = true, reflect = true, flicker = false } = {}) {
+    if (awning) {
+      const len = 7;
+      const aw = Math.abs(nx) > 0.5 ? box(px + nx * 0.8, CURB_H + SHOP_FLOOR - 0.35, pz, 1.6, 0.18, len) : box(px, CURB_H + SHOP_FLOOR - 0.35, pz + nz * 0.8, len, 0.18, 1.6);
+      buckets.add('awning', aw, px, pz);
+    }
+    signs.add(key, px, y, pz, nx, nz, h, color, { reflect, flicker });
+  }
+
+  /** Kvartal tomonlari: {nx,nz, x/z chegarasi, uzunlik}. Faqat ko'chaga qaragan tomonlar */
+  function faces(b, inset) {
+    return [
+      { nx: 0, nz: 1, x: b.cx, z: b.z1 - inset, len: b.w - inset * 2, along: 'x' },
+      { nx: 0, nz: -1, x: b.cx, z: b.z0 + inset, len: b.w - inset * 2, along: 'x' },
+      { nx: 1, nz: 0, x: b.x1 - inset, z: b.cz, len: b.d - inset * 2, along: 'z' },
+      { nx: -1, nz: 0, x: b.x0 + inset, z: b.cz, len: b.d - inset * 2, along: 'z' },
+    ];
+  }
+
+  /** Bulvarga qaragan tomon (bulvar z=0) */
+  const frontFace = (b) => (b.cz > 0 ? faces(b, SIDEWALK_W)[1] : faces(b, SIDEWALK_W)[0]);
+  const pointOnFace = (f, t) => (f.along === 'x' ? [f.x + t * f.len * 0.5, f.z] : [f.x, f.z + t * f.len * 0.5]);
+
+  // Kvartal plitasi: trotuar (0.15 m), chetida bordyur
+  function slab(b, material = 'sidewalk') {
+    buckets.add(material, box(b.cx, 0, b.cz, b.w, CURB_H, b.d, 4), b.cx, b.cz);
+    collider(b.cx, 0, b.cz, b.w, CURB_H, b.d);
+  }
+
+  // Trotuar bo'ylab chiroqlar, daraxtlar, urnalar
+  function streetEdge(b, { trees = true, benches = false } = {}) {
+    for (const f of faces(b, 0)) {
+      const n = Math.max(1, Math.floor(f.len / 22));
+      for (let i = 0; i < n; i++) {
+        const t = ((i + 0.5) / n) * 2 - 1;
+        const [x, z] = pointOnFace(f, t * 0.92);
+        const yaw = Math.atan2(f.nx, f.nz);
+        props.lamp(x - f.nx * 0.8, z - f.nz * 0.8, yaw);
+        // Bulvarga qaragan trotuarda daraxt yo'q: o'rtadagi ajratgichda chinorlar bor,
+        // trotuardagilar esa vivesklarni to'sib qo'yardi
+        const boulevard = f.along === 'x' && Math.abs(Math.abs(f.z) - 12) < 0.5;
+        if (trees && !boulevard && i < n - 1) {
+          const [tx, tz] = pointOnFace(f, ((i + 1) / n) * 2 - 1);
+          props.tree(tx - f.nx * 2.3, tz - f.nz * 2.3, 0.9);
+        }
+        if (rng.chance(0.35)) props.bin(x - f.nx * 0.8 + (f.along === 'x' ? 1.2 : 0), z - f.nz * 0.8 + (f.along === 'z' ? 1.2 : 0));
+        if (benches && i % 2 === 0) {
+          const [bx, bz] = pointOnFace(f, t * 0.92 + 0.08);
+          props.bench(bx - f.nx * 2.2, bz - f.nz * 2.2, yaw + Math.PI);
+        }
+      }
+    }
+  }
+
+  const SHOP_KEYS = ['somsa', 'osh', 'shirin', 'dorixona', 'bahor', 'kitob', 'kofe', 'valyuta', 'open', 'bar', 'lazzat', 'choyxona'];
+  const COLORS = Object.values(NEON);
+  const randomShopSigns = (f, count) => {
+    for (let i = 0; i < count; i++) {
+      const t = ((i + 0.5) / count) * 2 - 1;
+      const [x, z] = pointOnFace(f, t * 0.85);
+      shopSign(rng.pick(SHOP_KEYS), x, z, f.nx, f.nz, rng.pick(COLORS), { flicker: rng.chance(0.12) });
+    }
+  };
+  const glassStyle = () => rng.pick(['glassBlue', 'glassTeal', 'glassBlue', 'office']);
+
+  // ------------------------------------------------------------ kvartal turlari
+
+  const TYPES = {
+    hotel(b) {
+      const iw = b.w - SIDEWALK_W * 2;
+      const id = b.d - SIDEWALK_W * 2;
+      const top = podium(b.cx, b.cz, iw, id);
+      const f = frontFace(b);
+      const tz = f.z - f.nz * 12;
+      const roof = building(b.cx, tz, iw * 0.72, 17, 92, 'stone', { y0: top, floorH: 3.4, crown: [3, 2.2, 1.2], beacon: true });
+      signs.add('grand', b.cx, roof - 4.2, tz + f.nz * 8.6, f.nx, f.nz, 5.5, NEON.gold, { intensity: 1.2 });
+      signs.add('hotel', b.cx, top + 3, f.z + f.nz * 0.1, f.nx, f.nz, 2.0, NEON.white);
+      shopSign('lazzat', b.cx - iw * 0.3, f.z, f.nx, f.nz, NEON.pink);
+      shopSign('kofe', b.cx + iw * 0.3, f.z, f.nx, f.nz, NEON.gold);
+      const side = faces(b, SIDEWALK_W)[3];
+      shopSign('valyuta', side.x, side.z, side.nx, side.nz, NEON.green, { awning: false });
+      streetEdge(b, { benches: true });
+    },
+
+    twinTowers(b) {
+      const iw = b.w - SIDEWALK_W * 2;
+      const id = b.d - SIDEWALK_W * 2;
+      const top = podium(b.cx, b.cz, iw, id);
+      const f = frontFace(b);
+      roundTower(b.cx - 15, b.cz + 4, 12, 132, 'glassTeal', { y0: top, crown: [0.4, 2.6, 3.2] });
+      building(b.cx + 15, b.cz + 6, 22, 22, 116, 'glassBlue', { y0: top, floorH: 3.8, crown: [0.4, 2.6, 3.2], beacon: true });
+      signs.add('city', b.cx, CURB_H + PODIUM_H + 1.6, f.z + f.nz * 0.1, f.nx, f.nz, 1.8, NEON.white, { reflect: true });
+      shopSign('choyxona', b.cx - iw * 0.32, f.z, f.nx, f.nz, NEON.green);
+      shopSign('sport', b.cx + iw * 0.32, f.z, f.nx, f.nz, NEON.cyan);
+      const side = faces(b, SIDEWALK_W)[2];
+      signs.add('bar', side.x, CURB_H + 6.5, side.z + 10, side.nx, side.nz, 1.2, NEON.purple, { vertical: true });
+      streetEdge(b, { benches: true });
+    },
+
+    mall(b) {
+      const iw = b.w - SIDEWALK_W * 2;
+      const id = b.d - SIDEWALK_W * 2;
+      const f = frontFace(b);
+      const plaza = 8; // old tomonda maydoncha
+      const mz = b.cz - f.nz * (plaza / 2);
+      const h = 26;
+      building(b.cx, mz, iw, id - plaza, h, 'glassGold', { floorH: 4.3 });
+      const faceZ = mz + f.nz * ((id - plaza) / 2);
+      // LED ekran (animatsiyali shader, alohida mesh)
+      leds.push({ x: b.cx, y: CURB_H + 13.5, z: faceZ + f.nz * 0.12, w: 30, h: 10, nx: f.nx, nz: f.nz });
+      signs.add('navroz', b.cx, CURB_H + h - 3.2, faceZ + f.nz * 0.1, f.nx, f.nz, 4.0, NEON.gold, { intensity: 1.15 });
+      signs.add('savdo', b.cx, CURB_H + 6.6, faceZ + f.nz * 0.1, f.nx, f.nz, 1.5, NEON.white, { reflect: true });
+      // kirish soyaboni
+      buckets.add('awning', box(b.cx, CURB_H + 4.4, faceZ + f.nz * 2.5, 16, 0.3, 5), b.cx, faceZ);
+      const side = faces(b, SIDEWALK_W)[3];
+      signs.add('yulduz', side.x, CURB_H + 10, side.z, side.nx, side.nz, 1.6, NEON.red, { vertical: true, flicker: true });
+      for (let i = 0; i < 4; i++) props.bench(b.cx - 18 + i * 12, faceZ + f.nz * 6.5, Math.atan2(f.nx, f.nz));
+      streetEdge(b);
+    },
+
+    plaza(b) {
+      const iw = b.w - SIDEWALK_W * 2;
+      const id = b.d - SIDEWALK_W * 2;
+      const f = frontFace(b);
+      const backZ = b.cz - f.nz * (id / 2 - 14);
+      const top = podium(b.cx, backZ, iw, 26, PODIUM_H);
+      building(b.cx, backZ, 24, 22, 96, 'glassBlue', { y0: top, floorH: 3.8, crown: [3.2, 0.6, 1.8], beacon: true });
+      // Old tomonda: "Oqshom" restorani va "NEON" klubi pavilonlari
+      const pz = f.z - f.nz * 7;
+      const restX = b.cx - 18;
+      const clubX = b.cx + 18;
+      podium(restX, pz, 18, 12, 7);
+      buckets.add('awning', box(restX, CURB_H + 3.6, pz + f.nz * 7, 18, 0.2, 2.4), restX, pz);
+      signs.add('oqshom', restX, CURB_H + 5.4, pz + f.nz * 6.1, f.nx, f.nz, 2.0, NEON.gold, { reflect: true, intensity: 1.2 });
+      building(clubX, pz, 16, 12, 8, 'brick', { floorH: 4 });
+      signs.add('neon', clubX, CURB_H + 5.6, pz + f.nz * 6.1, f.nx, f.nz, 2.2, NEON.pink, { reflect: true, flicker: true, intensity: 1.3 });
+      signs.add('bar', clubX + 7.4, CURB_H + 4.5, pz + f.nz * 6.1, f.nx, f.nz, 0.9, NEON.cyan, { reflect: true });
+      // Maydon o'rtasida favvora
+      fountain(b.cx, pz + f.nz * 2, 4);
+      for (const s of [-1, 1]) props.bench(b.cx + s * 7, pz + f.nz * 2, s * Math.PI / 2);
+      streetEdge(b, { benches: true });
+    },
+
+    park(b) {
+      buckets.add('grass', box(b.cx, 0, b.cz, b.w - SIDEWALK_W * 2, CURB_H + 0.02, b.d - SIDEWALK_W * 2, 6), b.cx, b.cz);
+      // trotuar halqasi
+      for (const f of faces(b, SIDEWALK_W / 2)) {
+        const w = f.along === 'x' ? b.w : SIDEWALK_W;
+        const d = f.along === 'x' ? SIDEWALK_W : b.d;
+        buckets.add('sidewalk', box(f.x, 0, f.z, w, CURB_H, d, 4), f.x, f.z);
+      }
+      collider(b.cx, 0, b.cz, b.w, CURB_H, b.d);
+      // xoch yo'laklar
+      buckets.add('path', groundQuad(b.cx, CURB_H + 0.03, b.cz, 4, b.d - SIDEWALK_W * 2, 4), b.cx, b.cz);
+      buckets.add('path', groundQuad(b.cx, CURB_H + 0.035, b.cz, b.w - SIDEWALK_W * 2, 4, 4), b.cx, b.cz);
+      fountain(b.cx, b.cz, 6);
+      // daraxtlar (yo'laklardan uzoqroq), skameykalar, chiroqlar
+      for (let i = 0; i < 46; i++) {
+        const x = b.cx + rng.range(-b.w / 2 + 9, b.w / 2 - 9);
+        const z = b.cz + rng.range(-b.d / 2 + 9, b.d / 2 - 9);
+        if (Math.abs(x - b.cx) < 4.5 || Math.abs(z - b.cz) < 4.5 || Math.hypot(x - b.cx, z - b.cz) < 11) continue;
+        props.tree(x, z, rng.range(1.0, 1.5));
+      }
+      for (const s of [-1, 1]) {
+        for (const k of [12, 22]) {
+          props.bench(b.cx + 3.2, b.cz + s * k, -Math.PI / 2);
+          props.bench(b.cx + s * k, b.cz + 3.2, Math.PI);
+          props.lamp(b.cx - 2.8, b.cz + s * (k + 5), Math.PI / 2);
+          props.lamp(b.cx + s * (k + 5), b.cz - 2.8, 0);
+        }
+      }
+      const f = frontFace(b);
+      signs.add('park', b.cx + 9, CURB_H + 2.2, f.z - f.nz * 0.4, f.nx, f.nz, 1.4, NEON.green, { reflect: true });
+      buckets.add('trim', box(b.cx + 9, CURB_H, f.z - f.nz * 0.7, 9, 1.4, 0.5), b.cx, f.z); // past devorcha
+      streetEdge(b, { trees: false, benches: true });
+    },
+
+    cafes(b) {
+      const iw = b.w - SIDEWALK_W * 2;
+      const id = b.d - SIDEWALK_W * 2;
+      // Ko'chaga qaragan 4 tomonda past binolar qatori, o'rtasi hovli
+      for (const f of faces(b, SIDEWALK_W)) {
+        const depth = 13;
+        const n = f.along === 'x' ? 4 : 3;
+        const segLen = (f.along === 'x' ? iw : id - depth * 2) / n;
+        for (let i = 0; i < n; i++) {
+          const t = -1 + (2 * (i + 0.5)) / n;
+          const off = (t * (f.along === 'x' ? iw : id - depth * 2)) / 2;
+          const x = f.along === 'x' ? b.cx + off : f.x - f.nx * (depth / 2);
+          const z = f.along === 'x' ? f.z - f.nz * (depth / 2) : b.cz + off;
+          const w = f.along === 'x' ? segLen - 0.4 : depth;
+          const d = f.along === 'x' ? depth : segLen - 0.4;
+          podium(x, z, w, d, SHOP_FLOOR);
+          building(x, z, w, d, rng.range(6, 14), rng.pick(['brick', 'stone', 'panel']), { y0: CURB_H + SHOP_FLOOR + 0.5, floorH: 3.3 });
+          const [sx, sz] = f.along === 'x' ? [x, f.z] : [f.x, z];
+          shopSign(rng.pick(SHOP_KEYS), sx, sz, f.nx, f.nz, rng.pick(COLORS), { flicker: rng.chance(0.15) });
+          if (rng.chance(0.3)) signs.add(rng.pick(['bar', 'kofe', 'open', 'sevgi']), sx + (f.along === 'x' ? w / 2 - 0.3 : 0), CURB_H + 7.5, sz + (f.along === 'z' ? d / 2 - 0.3 : 0), f.nx, f.nz, 1.0, rng.pick(COLORS), { vertical: true });
+        }
+      }
+      streetEdge(b, { benches: true });
+    },
+
+    residential(b) {
+      const iw = b.w - SIDEWALK_W * 2;
+      const id = b.d - SIDEWALK_W * 2;
+      const rows = 2;
+      for (let r = 0; r < rows; r++) {
+        const z = b.z0 + SIDEWALK_W + 8 + r * (id - 16);
+        podium(b.cx, z, iw - 6, 12, SHOP_FLOOR);
+        building(b.cx, z, iw - 6, 12, 27, 'panel', { y0: CURB_H + SHOP_FLOOR + 0.5, floorH: 3 });
+        const nz = r === 0 ? -1 : 1;
+        if (rng.chance(0.7)) shopSign(rng.pick(SHOP_KEYS), b.cx + rng.range(-15, 15), z + nz * 6, 0, nz, rng.pick(COLORS));
+      }
+      for (let i = 0; i < 8; i++) props.tree(b.cx + rng.range(-iw / 2 + 4, iw / 2 - 4), b.cz + rng.range(-6, 6), 1.1);
+      for (let i = 0; i < 3; i++) props.bench(b.cx - 12 + i * 12, b.cz, 0);
+      streetEdge(b, { trees: true });
+    },
+
+    towers(b) {
+      const iw = b.w - SIDEWALK_W * 2;
+      const id = b.d - SIDEWALK_W * 2;
+      const top = podium(b.cx, b.cz, iw, id);
+      const n = rng.int(2, 3);
+      for (let i = 0; i < n; i++) {
+        const tx = b.cx + (n === 2 ? (i ? 14 : -14) : (i - 1) * 19);
+        const tz = b.cz + rng.range(-8, 8);
+        const w = rng.range(14, 20);
+        const h = rng.range(55, 105);
+        if (rng.chance(0.25)) roundTower(tx, tz, w / 2, h, glassStyle(), { y0: top, crown: rng.chance(0.5) ? [2.6, 2.6, 3] : null });
+        else building(tx, tz, w, rng.range(14, 20), h, glassStyle(), { y0: top, floorH: 3.7, crown: rng.chance(0.5) ? [rng.pick([0.4, 3]), rng.pick([2.4, 1]), 3] : null, beacon: h > 70 });
+      }
+      for (const f of faces(b, SIDEWALK_W)) randomShopSigns(f, rng.int(1, 2));
+      streetEdge(b);
+    },
+
+    outer(b) {
+      const n = rng.int(1, 3);
+      const iw = b.w - SIDEWALK_W * 2;
+      const id = b.d - SIDEWALK_W * 2;
+      for (let i = 0; i < n; i++) {
+        const w = Math.min(iw / n - 2, rng.range(16, 30));
+        const x = b.cx - iw / 2 + (iw / n) * (i + 0.5);
+        const z = b.cz + rng.range(-id / 4, id / 4);
+        building(x, z, w, Math.min(id - 4, rng.range(16, 30)), rng.range(25, 85), rng.pick(['office', 'glassBlue', 'panel', 'stone']), { floorH: 3.5 });
+      }
+    },
+  };
+
+  function fountain(x, z, r) {
+    buckets.add('trim', box(x, CURB_H, z, r * 2 + 0.6, 0.6, r * 2 + 0.6), x, z);
+    buckets.add('water', box(x, CURB_H + 0.55, z, r * 2 - 0.4, 0.06, r * 2 - 0.4), x, z);
+    buckets.add('trim', box(x, CURB_H, z, 0.7, 2.2, 0.7), x, z);
+    collider(x, CURB_H, z, r * 2 + 0.6, 0.6, r * 2 + 0.6);
+  }
+
+  for (const b of blocks) {
+    if (b.type !== 'park') slab(b);
+    const fn = TYPES[b.type] || TYPES.towers;
+    fn(b);
+    // tashqi kvartallarda ham ichkariga qaragan ko'cha chiroqlari
+    if (b.type === 'outer') {
+      for (const f of faces(b, 0)) {
+        if (Math.abs(f.x) > 240 || Math.abs(f.z) > 240) continue;
+        const n = Math.max(1, Math.floor(f.len / 24));
+        for (let i = 0; i < n; i++) {
+          const [x, z] = pointOnFace(f, (((i + 0.5) / n) * 2 - 1) * 0.9);
+          props.lamp(x - f.nx * 0.8, z - f.nz * 0.8, Math.atan2(f.nx, f.nz));
+        }
+      }
+    }
+  }
+}
+
