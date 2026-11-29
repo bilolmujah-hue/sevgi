@@ -19,6 +19,7 @@ export function createCarCamera(camera, physics) {
   const pos = new THREE.Vector3();
   let first = true;
   let dist = 6;
+  let fov = 54;
 
   function update(dt, car, input, excludeCollider) {
     const s = car.spec;
@@ -45,15 +46,24 @@ export function createCarCamera(camera, physics) {
       const pitch = -0.06 + lookPitch * 0.6;
       _t.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).add(_p);
       camera.lookAt(_t);
+      if (camera.fov !== 70) {
+        camera.fov = 70; // salon ichidan kengroq
+        camera.updateProjectionMatrix();
+      }
       first = true;
       return;
     }
-    // chase: tezlik oshganda biroz orqaroq
+    // chase (GTA uslubida): tezlik oshganda orqaga uzoqlashadi, biroz pastlaydi va FOV kengayadi
     const speed = Math.abs(car.speed);
-    const want = s.len * 0.9 + 3.2 + Math.min(speed, 30) * 0.06;
+    const sk = Math.min(speed, 40) / 40;
+    const want = s.len * 0.9 + 3.0 + sk * sk * 3.4 + sk * 0.8;
     const height = s.h * 0.75 + 1.1;
     const yaw = carYaw + Math.PI + lookYaw;
-    const pitch = 0.22 + lookPitch;
+    const pitch = 0.22 - sk * 0.07 + lookPitch;
+    const wantFov = (camera.aspect < 1 ? 64 : 54) + sk * 10;
+    fov += (wantFov - fov) * Math.min(1, dt * 2);
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
     _t.copy(car.pose.position);
     _t.y += s.h * 0.7;
     _d.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).normalize();

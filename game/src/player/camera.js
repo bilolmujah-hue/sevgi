@@ -1,13 +1,18 @@
 import * as THREE from 'three';
 
-// Uchinchi shaxs kamerasi: o'yinchi ortidan, biroz yelka ustidan.
+// Uchinchi shaxs kamerasi (GTA uslubida): o'yinchi ortidan, o'ng yelka ustidan, FOV 52.
+// Yurganda yengil chayqaladi (qadam ritmida), yugurganda FOV biroz kengayadi.
 // Barmoq/sichqoncha bilan aylantiriladi, devorga kirib ketmaydi (Rapier nuri),
 // o'yinchi yurganda va kamera tegilmasa, sekin orqaga qaytadi.
 
-const TARGET_HEIGHT = 1.55;
-const DIST_LANDSCAPE = 4.6;
-const DIST_PORTRAIT = 5.6;
-const SHOULDER = 0.45;
+const TARGET_HEIGHT = 1.6;
+const DIST_LANDSCAPE = 3.9;
+const DIST_PORTRAIT = 5.0;
+const SHOULDER = 0.6;
+const FOV_LANDSCAPE = 52; // GTA'dagidek 50–55
+const FOV_PORTRAIT = 62; // tik ekranda gorizontal ko'rish juda tor bo'lmasin
+const BOB_Y = 0.03; // qadam chayqalishi (m)
+const BOB_X = 0.022;
 const PITCH_MIN = -0.35;
 const PITCH_MAX = 1.1;
 const SENS_TOUCH = 0.0065;
@@ -21,6 +26,9 @@ export function createFollowCamera(camera, physics, excludeCollider) {
   let idle = 0;
   let indoor = false; // xonalarda kamera yaqinroq
   let sens = 1;
+  let phase = 0; // qadam fazasi
+  let bobAmp = 0;
+  let fov = FOV_LANDSCAPE;
 
   const target = new THREE.Vector3();
   const desired = new THREE.Vector3();
@@ -33,16 +41,19 @@ export function createFollowCamera(camera, physics, excludeCollider) {
 
   // Tik ekranda (telefon, Telegram) gorizontal ko'rish tor: FOV va masofani kattalashtiramiz
   let portrait = null;
-  function adaptToAspect() {
-    const p = camera.aspect < 1;
-    if (p === portrait) return;
-    portrait = p;
-    camera.fov = p ? 68 : 55;
-    camera.updateProjectionMatrix();
+  function adaptToAspect(dt, speed) {
+    portrait = camera.aspect < 1;
+    // yugurganda tezlik hissi: FOV +4°
+    const want = (portrait ? FOV_PORTRAIT : FOV_LANDSCAPE) + THREE.MathUtils.clamp((speed - 3) / 3, 0, 1) * 4;
+    fov += (want - fov) * Math.min(1, dt * 3);
+    if (Math.abs(camera.fov - fov) > 0.01) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
   }
 
   function update(dt, player, input) {
-    adaptToAspect();
+    adaptToAspect(dt, player.moving ? player.speed : 0);
     const DISTANCE = (portrait ? DIST_PORTRAIT : DIST_LANDSCAPE) * (indoor ? 0.55 : 1);
     const s = (input.usingTouch ? SENS_TOUCH : SENS_MOUSE) * sens;
     if (input.look.dx || input.look.dy) {
@@ -76,8 +87,17 @@ export function createFollowCamera(camera, physics, excludeCollider) {
 
     desired.copy(target).addScaledVector(dir, dist);
     desired.y = Math.max(desired.y, player.position.y + 0.3);
+    // qadam chayqalishi: yurish/yugurish ritmida yuqori-past (2×) va yon tomonga (1×)
+    const sp = player.moving && player.grounded !== false ? player.speed : 0;
+    bobAmp += (THREE.MathUtils.clamp(sp / 4.5, 0, 1) - bobAmp) * Math.min(1, dt * 4);
+    phase += dt * (1.6 + sp * 0.75);
+    const by = Math.sin(phase * 2) * BOB_Y * bobAmp * (indoor ? 0.5 : 1);
+    const bx = Math.sin(phase) * BOB_X * bobAmp * (indoor ? 0.5 : 1);
+    desired.y += by;
+    desired.addScaledVector(right, bx);
     camera.position.copy(desired);
     look.copy(target).addScaledVector(dir, -1);
+    look.y += by * 0.4;
     camera.lookAt(look);
   }
 

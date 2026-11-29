@@ -43,3 +43,6 @@ Chizish: BatchedMesh — har nusxa alohida frustum culling va masofa bo'yicha ya
 ### 6. Postprocessing (2026-11-29)
 pmndrs postprocessing + N8AO: tone mapping endi AgX (filmic, ACES'dan tabiiyroq oq balans), yengil rang grading LUT (32³, kodda yaratiladi: yumshoq S-egri, +10% to'yinganlik, salqin soyalar / iliq yorug'lar), yumshoqroq bloom (tunda ham haddan oshmaydi), vignette. Yuqori: + N8AO (yarim o'lchamda) + SMAA. Ultra: + N8AO kichik radius (kontakt soyalar) + yengil DOF (fokus personajda, faqat uzoq fon xiralashadi). Telefon (O'rta): faqat bloom + AgX + LUT + vignette.
 O'lchov (RTX 3050 Ti, headless Chrome, 1280×720): Ultra effektsiz 69 FPS, AO bilan 54, AO+DOF 45. Shuning uchun Ultra'da FPS 55 dan past tushsa avval DOF, keyin AO avtomatik o'chiriladi (pixelRatio pasaytirishdan oldin). Telefon o'lchami (390×844, O'rta): 144 FPS (kompyuterda), 166–202 draw call.
+
+### 7. Kamera (2026-11-29)
+Piyoda: GTA uslubida o'ng yelka ortidan (masofa 3.9 m, yelka 0.6 m), FOV 52° (tik ekranda 62°, aks holda gorizontal ko'rish juda tor), yurganda qadam ritmida yengil chayqalish (yuqori-past 3 sm, yon 2 sm; xonada yarmi), yugurganda FOV +4°. Mashina: tezlik oshgan sari orqaga uzoqlashadi (40 m/s da +4 m), biroz pastlaydi va FOV 54° → 64° kengayadi; salon kamerasi 70°. Spawn va eshiklar oldidagi jihozlar olib tashlanadi.

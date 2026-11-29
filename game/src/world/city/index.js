@@ -45,6 +45,9 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
   buildBlocks(blocks, { buckets, physics, props, signs, leds, grassRegions, flowerBeds, doors });
   buildSkyline(buckets);
   buildBusStops(buckets, physics, props);
+  // spawn va eshiklar oldida jihoz bo'lmasin (o'yinchi ichida paydo bo'lmasin, kirish to'silmasin)
+  props.clearAround(SPAWN.x, SPAWN.z, 2.5);
+  for (const d of doors) props.clearAround(d.x, d.z, 2.5);
 
   // ---------------------------------------------------------------- materiallar
   const fac = {
