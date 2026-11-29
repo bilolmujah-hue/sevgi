@@ -1,4 +1,4 @@
-// Asset quvuri: xom modellar (assets-src/) → o'yin uchun siqilgan .glb (public/assets/).
+// Asset quvuri: xom modellar (assets-src/) → o'yin uchun siqilgan .glb (public/models/).
 //   npm run assets
 //
 // Hozir: three.js repozitoriyasidagi Mixamo modellari (Michelle + Soldier animatsiyalari).
@@ -12,7 +12,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { dedup, prune, resample, weld, meshopt, textureCompress, simplify } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
-import { existsSync, mkdirSync, statSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, statSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -121,5 +121,14 @@ if (existsSync(mixamoDir)) {
     console.log("qo'shiladi (fbx2gltf). Hozircha ular ishlatilmaydi.");
   }
 }
+
+// ---------------------------------------------------------------- manifest
+// O'yin qaysi jinsning modeli borligini shundan biladi (yo'q jins tanlovda ko'rsatilmaydi).
+// Mixamo Yigit/Qiz kelganda ular shu yerga yoziladi.
+const manifest = { characters: {} };
+if (existsSync(out('characters/qiz.glb'))) manifest.characters.f = { full: 'characters/qiz.glb', lod: 'characters/qiz_lod.glb' };
+if (existsSync(out('characters/yigit.glb'))) manifest.characters.m = { full: 'characters/yigit.glb', lod: 'characters/yigit_lod.glb' };
+writeFileSync(out('manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+console.log(`  → manifest: jinslar ${Object.keys(manifest.characters).join(', ') || "yo'q"}`);
 
 console.log('\ntayyor.');

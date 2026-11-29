@@ -1,0 +1,8 @@
+{
+  "characters": {
+    "f": {
+      "full": "characters/qiz.glb",
+      "lod": "characters/qiz_lod.glb"
+    }
+  }
+}

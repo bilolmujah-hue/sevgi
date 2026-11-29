@@ -18,7 +18,7 @@ function hipsParentQuat(root) {
   return q;
 }
 
-function findBone(root, name) {
+export function findBone(root, name) {
   let found = null;
   root.traverse((o) => {
     if (!found && (o.isBone || o.type === 'Object3D' || o.isObject3D) && o.name.replace(/^mixamorig[:_]?/, '') === name) found = o;
@@ -164,7 +164,7 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = Ma
 
   /** O'tirish pozasi (0..1): son pastga, sonlar oldinga, tizza bukilgan. Mixamo "Sitting" kelguncha */
   function applySit(w, seatHeight = 0.48) {
-    holder.position.y = -(hipsY - seatHeight - 0.06) * w;
+    holder.position.y = -(hipsY * holder.scale.y - seatHeight - 0.06) * w; // bo'y (holder masshtabi) hisobga olinadi
     if (w < 0.01) return;
     root.updateMatrixWorld(true);
     _axis.set(1, 0, 0).applyQuaternion(root.quaternion); // personajning yon o'qi

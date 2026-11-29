@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { atLeastHigh } from './quality.js';
 import {
   EffectComposer,
   RenderPass,
@@ -48,7 +49,7 @@ export function createPostFx(renderer, scene, camera, quality) {
     luminanceSmoothing: 0.25,
     intensity: 0.8,
     radius: 0.7,
-    levels: quality.id === 'high' ? 6 : 5,
+    levels: atLeastHigh(quality) ? 6 : 5,
   });
   const vignette = new VignetteEffect({ offset: 0.32, darkness: 0.55 });
   // Rang sozlash: biroz to'yinganroq. Kontrast bu yerda QO'LLANMAYDI: chiziqli HDR fazoda
@@ -58,7 +59,7 @@ export function createPostFx(renderer, scene, camera, quality) {
   const toneMapping = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
 
   const effects = [bloom, saturation, vignette, toneMapping];
-  if (quality.id === 'high') effects.unshift(new SMAAEffect({ preset: SMAAPreset.MEDIUM }));
+  if (atLeastHigh(quality)) effects.unshift(new SMAAEffect({ preset: quality.id === 'ultra' ? SMAAPreset.HIGH : SMAAPreset.MEDIUM }));
   const effectPass = new EffectPass(camera, ...effects);
   composer.addPass(renderPass);
   composer.addPass(effectPass);

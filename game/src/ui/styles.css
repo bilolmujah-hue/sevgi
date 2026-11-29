@@ -180,3 +180,106 @@ body.debug .hud-clock { top: calc(var(--safe-top) + 112px); }
   transition: opacity 0.25s, transform 0.25s;
 }
 .hud-toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- Personaj yaratish ---------- */
+.creator {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: calc(var(--safe-top) + 10px) calc(var(--safe-right) + 12px) calc(var(--safe-bottom) + 12px) calc(var(--safe-left) + 12px);
+  pointer-events: none;
+}
+.creator[hidden] { display: none; }
+.creator > * { pointer-events: auto; }
+.creator-head { text-align: center; }
+.creator-head h1 { margin: 0 0 10px; font-size: 26px; font-weight: 800; letter-spacing: -0.3px; text-shadow: 0 3px 18px rgba(0, 0, 0, 0.5); }
+.creator-note { margin: 8px auto 0; max-width: 340px; font-size: 13px; opacity: 0.8; }
+.creator-drag { min-height: 80px; touch-action: none; cursor: grab; }
+.seg { display: inline-flex; gap: 6px; padding: 4px; border-radius: 14px; background: rgba(0, 0, 0, 0.35); }
+.seg button {
+  min-width: 96px; height: 42px; border: 0; border-radius: 10px; cursor: pointer;
+  font: 650 15px system-ui, sans-serif; color: var(--ink); background: transparent;
+}
+.seg button[aria-pressed="true"] { background: var(--gold); color: var(--night); }
+.creator-panel {
+  width: min(560px, 100%);
+  justify-self: center;
+  max-height: 52vh;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px 12px;
+}
+.creator-tabs { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
+.creator-tabs button {
+  flex: 0 0 auto; height: 36px; padding: 0 14px; border: 0; border-radius: 999px; cursor: pointer;
+  font: 600 14px system-ui, sans-serif; color: var(--ink); background: rgba(255, 255, 255, 0.08);
+}
+.creator-tabs button.on { background: rgba(255, 182, 72, 0.22); color: var(--gold); }
+.creator-body { overflow-y: auto; padding-right: 4px; flex: 1 1 auto; }
+.ctl { display: block; margin: 8px 0 12px; }
+.ctl-label { display: block; font-size: 13px; opacity: 0.75; margin-bottom: 6px; }
+.ctl-range { display: flex; align-items: center; gap: 8px; }
+.ctl-range small { font-size: 12px; opacity: 0.6; width: 52px; }
+.ctl-range small:last-child { text-align: right; }
+.ctl-range input { flex: 1; accent-color: var(--gold); height: 28px; }
+.ctl-note { font-size: 13px; opacity: 0.7; margin: 8px 0; line-height: 1.4; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.sw {
+  width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25);
+  background: var(--c); cursor: pointer; padding: 0;
+}
+.sw.on { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(255, 182, 72, 0.35); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  height: 36px; padding: 0 12px; border-radius: 10px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(0, 0, 0, 0.2);
+  font: 600 13px system-ui, sans-serif; color: var(--ink);
+}
+.chip.on { border-color: var(--gold); background: rgba(255, 182, 72, 0.2); color: #ffe2b0; }
+.creator-msg { min-height: 1.3em; margin: 6px 2px 0; font-size: 13px; color: #ffd6a0; }
+.creator-actions { display: flex; gap: 8px; margin-top: 8px; }
+.btn {
+  flex: 1; height: 48px; border-radius: 14px; border: 0; cursor: pointer;
+  font: 700 16px system-ui, sans-serif;
+}
+.btn.primary { background: var(--gold); color: var(--night); }
+.btn.ghost { background: rgba(255, 255, 255, 0.1); color: var(--ink); flex: 0 0 auto; padding: 0 16px; }
+.btn:disabled { opacity: 0.6; }
+.btn:focus-visible, .chip:focus-visible, .sw:focus-visible, .seg button:focus-visible, .creator-tabs button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@media (orientation: landscape) and (min-width: 700px) {
+  .creator { grid-template-columns: 1fr minmax(360px, 40%); grid-template-rows: auto 1fr; }
+  .creator-head { grid-column: 1; text-align: left; }
+  .creator-note { margin-left: 0; }
+  .creator-drag { grid-column: 1; grid-row: 2; }
+  .creator-panel { grid-column: 2; grid-row: 1 / span 2; max-height: none; height: 100%; }
+}
+
+/* ---------- Sozlamalar ---------- */
+.hud-gear {
+  position: absolute;
+  top: calc(var(--safe-top) + 10px);
+  right: calc(var(--safe-right) + 12px);
+  width: 44px; height: 44px; border-radius: 12px; border: 0; cursor: pointer;
+  display: grid; place-items: center; pointer-events: auto;
+  color: var(--ink); background: var(--glass);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.settings {
+  position: fixed; inset: 0; z-index: 16; display: grid; place-items: center;
+  background: rgba(5, 8, 20, 0.55); padding: 16px;
+}
+.settings[hidden] { display: none; }
+.settings-card { width: min(420px, 100%); padding: 18px; }
+.settings-card h2 { margin: 0 0 14px; font-size: 22px; }
+.settings-card .btn { width: 100%; margin-top: 10px; }
+.settings-card .chips { margin-top: 6px; }
+/* Tik ekran: sarlavha ixcham, panel 44vh — personajga ko'proq joy */
+@media (orientation: portrait) {
+  .creator-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; }
+  .creator-head h1 { font-size: 20px; margin: 0; }
+  .creator-head .seg button { min-width: 72px; height: 34px; font-size: 14px; }
+  .creator-note { flex-basis: 100%; margin: 2px auto 0; font-size: 11px; }
+  .creator-panel { max-height: 44vh; }
+}

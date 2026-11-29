@@ -8,7 +8,7 @@ const LOW_FPS = 28;
 const HIGH_FPS = 52;
 const WINDOW = 4; // soniya
 const MIN_SCALE = 0.7;
-const ORDER = ['low', 'medium', 'high'];
+const ORDER = ['low', 'medium', 'high', 'ultra'];
 
 export function createAdaptiveQuality({ quality, applyScale, onTierDrop }) {
   let scale = 1;

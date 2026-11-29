@@ -16,6 +16,7 @@ export const QUALITY = {
     shadowMapSize: 0,
     postprocessing: false,
     antialias: false,
+    rank: 0,
   },
   medium: {
     id: 'medium',
@@ -28,6 +29,7 @@ export const QUALITY = {
     shadowMapSize: 1024,
     postprocessing: true,
     antialias: false,
+    rank: 1,
   },
   high: {
     id: 'high',
@@ -40,8 +42,26 @@ export const QUALITY = {
     shadowMapSize: 2048,
     postprocessing: true,
     antialias: true,
+    rank: 2,
+  },
+  // Kompyuter (masalan Ryzen 7 + RTX 3050): to'liq ruxsat, katta soya xaritasi, ko'proq hayot
+  ultra: {
+    id: 'ultra',
+    label: 'Ultra',
+    maxPixelRatio: 2,
+    cars: 56,
+    pedsNear: 18,
+    pedsFar: 240,
+    shadows: true,
+    shadowMapSize: 4096,
+    postprocessing: true,
+    antialias: true,
+    rank: 3,
   },
 };
+
+/** Yuqori yoki undan kuchli rejimmi */
+export const atLeastHigh = (q) => (q.rank ?? 0) >= 2;
 
 export const isMobile =
   /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
@@ -66,7 +86,11 @@ export function detectQuality() {
   const cores = navigator.hardwareConcurrency || 4;
   const mem = navigator.deviceMemory || 4; // Chrome'da bor, Safari'da yo'q
 
-  if (!isMobile) return { tier: 'high', gpu };
+  if (!isMobile) {
+    // Diskret/kuchli GPU: Ultra. Integratsiyalashgan grafika: Yuqori
+    const ultra = /RTX|GTX 1[6-9]|RX ?[5-9]\d{3}|Radeon Pro|Apple M[1-9]/i.test(gpu);
+    return { tier: ultra ? 'ultra' : 'high', gpu };
+  }
 
   // Zaif mobil GPU'lar: Mali-4xx/T6xx/G5x, Adreno 3xx-5xx, PowerVR
   const weak = /Mali-(4|T6|T7|G31|G51|G52)|Adreno \(TM\) [345]\d\d|PowerVR|SGX/i.test(gpu);

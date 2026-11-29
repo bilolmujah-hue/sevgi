@@ -7,7 +7,7 @@ import { createPeople } from './people/index.js';
 // O'yin dunyosi: osmon + Toshkent Siti + ko'cha hayoti.
 // (Keyingi bosqichlarda boshqa tumanlar zona sifatida qo'shiladi.)
 
-export function createCityWorld(physics, quality, renderer, tod, { npcGltf = null, animGltf = null } = {}) {
+export function createCityWorld(physics, quality, renderer, tod, { npcGltf = null, animGltf = null, npcGenders = ['f'] } = {}) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 1600);
   const sky = createSky(scene, renderer, quality, tod);
@@ -15,7 +15,7 @@ export function createCityWorld(physics, quality, renderer, tod, { npcGltf = nul
 
   let focus = null; // o'yinchi pozitsiyasi (oxirgi kadr)
   const traffic = createTraffic(scene, { physics, quality, glowTex: city.glow, getPlayer: () => focus, camera });
-  const people = createPeople(scene, { physics, quality, blocks: city.blocks, benches: city.benches, lodGltf: npcGltf, animGltf, getPlayer: () => focus, camera });
+  const people = createPeople(scene, { physics, quality, blocks: city.blocks, benches: city.benches, lodGltf: npcGltf, animGltf, getPlayer: () => focus, camera, genders: npcGenders });
 
   function update(dt, t, playerPos) {
     focus = playerPos;

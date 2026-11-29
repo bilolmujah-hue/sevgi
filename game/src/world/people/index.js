@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createCharacter } from '../../player/character.js';
+import { createAvatarRig } from '../../player/avatar/apply.js';
+import { uniqueAvatars, randomAvatar } from '../../player/avatar/random.js';
+import { avatarKey, CLOTH } from '../../player/avatar/options.js';
 import { createRng } from '../city/rng.js';
 import { CURB_H } from '../city/layout.js';
 import { GROUP, groups } from '../../core/physics.js';
@@ -11,15 +14,14 @@ import { GROUP, groups } from '../../core/physics.js';
 //    Simulyatsiya juda arzon (faqat son va yo'nalish).
 //  * O'yinchiga eng yaqin N tasi animatsiyali (skinned) modelni pool'dan oladi.
 //  * 140 m gacha qolganlari: instanced siluet (1 draw call).
-// Hozir bitta model (Michelle, LOD) rang/bo'y bilan farqlanadi; Mixamo NPC_1..4 kelganda xilma-xil bo'ladi.
+// Har piyoda seed bilan noyob ko'rinish oladi (bo'y, gavda, soch, aksessuar, kiyim): ikki bir xil odam
+// bo'lmaydi va hech biri o'yinchiga o'xshamaydi. Mixamo NPC modellari kelganda asos model ham har xil bo'ladi.
 
 const PATH_INSET = 3.6; // bordyurdan (m): chiroq/daraxtlardan ichkarida, fasaddan 1.4 m
 const NEAR_R = 48; // shu masofagacha skinned
 const FAR_R = 140; // shu masofagacha siluet
-const TINTS = ['#ffffff', '#f2f6ff', '#fff0e8', '#e8fff0', '#f6ecff', '#e2e2e2', '#fff8dc', '#ecf3f8'];
-const CLOTH = ['#2b3445', '#5a3a3a', '#3a5a4a', '#c9c3b8', '#1d1d22', '#7a6a50', '#3d4f7a', '#8a3a5a', '#d8d2c8', '#4a4a4a'];
 
-export function createPeople(scene, { physics, quality, blocks, benches, lodGltf, animGltf, getPlayer, camera }) {
+export function createPeople(scene, { physics, quality, blocks, benches, lodGltf, animGltf, getPlayer, camera, genders = ['f'] }) {
   const rng = createRng(31337);
   const total = quality.pedsNear + quality.pedsFar;
 
@@ -71,6 +73,7 @@ export function createPeople(scene, { physics, quality, blocks, benches, lodGltf
       benchSeats.push({ x: bx + rx * side + Math.sin(yaw) * 0.08, z: bz + rz * side + Math.cos(yaw) * 0.08, y: by, yaw, taken: false });
     }
   }
+  const looks = uniqueAvatars(total, 900001, genders);
   for (let i = 0; i < total; i++) {
     const r = rng.next();
     const kind = r < 0.12 && benchSeats.length ? 'sit' : r < 0.24 ? 'stand' : 'walk';
@@ -85,9 +88,9 @@ export function createPeople(scene, { physics, quality, blocks, benches, lodGltf
       z: 0,
       yaw: 0,
       y: CURB_H,
-      tint: TINTS[i % TINTS.length],
-      cloth: new THREE.Color(rng.pick(CLOTH)),
-      scale: rng.range(0.93, 1.06),
+      look: looks[i],
+      cloth: new THREE.Color(CLOTH[looks[i].top]),
+      scale: 1 + looks[i].height * 0.0075,
       phase: rng.range(0, 10),
       pause: 0,
       avatar: null,
@@ -114,8 +117,9 @@ export function createPeople(scene, { physics, quality, blocks, benches, lodGltf
   if (lodGltf && quality.pedsNear > 0) {
     for (let i = 0; i < quality.pedsNear; i++) {
       const model = cloneSkinned(lodGltf.scene);
-      const av = createCharacter(lodGltf, [animGltf], { model, clips, height: 1.66, materialTint: TINTS[i % TINTS.length] });
+      const av = createCharacter(lodGltf, [animGltf], { model, clips, height: 1.66 });
       clips = av.clips;
+      av.rig = createAvatarRig(av, { castShadow: false }); // animatsiyadan oldin (bind poza)
       av.root.visible = false;
       // Soya chizmaydi: har skinned piyoda soya xaritasida yana bir marta render bo'lardi
       // (~7k uchburchak + 1 draw call har biri) — byudjetdan oshardi
@@ -249,7 +253,7 @@ export function createPeople(scene, { physics, quality, blocks, benches, lodGltf
       av.owner = p;
       p.avatar = av;
       av.root.visible = true;
-      av.root.scale.setScalar(p.scale);
+      av.rig.apply(p.look); // shu odamning noyob ko'rinishi
       av.mixer.setTime(p.phase);
     }
 
@@ -289,5 +293,22 @@ export function createPeople(scene, { physics, quality, blocks, benches, lodGltf
     if (figures.instanceColor) figures.instanceColor.needsUpdate = true;
   }
 
-  return { update, peds, pool };
+  /** O'yinchi(lar) ko'rinishiga o'xshagan piyodani boshqa ko'rinishga almashtiradi */
+  function reserve(avatars) {
+    const taken = new Set(avatars.filter(Boolean).map(avatarKey));
+    const used = new Set(peds.map((p) => avatarKey(p.look)));
+    let seed = 777001;
+    for (const p of peds) {
+      if (!taken.has(avatarKey(p.look))) continue;
+      let a;
+      do a = randomAvatar(seed++, genders);
+      while (taken.has(avatarKey(a)) || used.has(avatarKey(a)));
+      used.add(avatarKey(a));
+      p.look = a;
+      p.cloth.set(CLOTH[a.top]);
+      if (p.avatar) p.avatar.rig.apply(a);
+    }
+  }
+
+  return { update, peds, pool, reserve };
 }
