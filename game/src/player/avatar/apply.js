@@ -290,18 +290,35 @@ export function createAvatarRig(character, { castShadow = true } = {}) {
       const S = wp(bones.spine2);
       const Hp = wp(bones.hips);
       const N = bones.neck ? wp(bones.neck) : S.clone().add(new THREE.Vector3(0, 0.2, 0));
-      const shW = bones.lShoulder && bones.rShoulder ? wp(bones.lShoulder).distanceTo(wp(bones.rShoulder)) : 0.3;
-      const r = shW * 0.62;
+      // gavda kengligi: qo'l bo'g'imlari (LeftArm/RightArm) orasi — yelka (klavikula) suyaklari bo'yin yonida
+      const la = B('LeftArm');
+      const ra = B('RightArm');
+      const armW = la && ra ? wp(la).distanceTo(wp(ra)) : 0.34;
+      const r = armW * 0.5;
       const shirtMat = mat(`shirt${a.top}`, () => std(CLOTH[a.top], { roughness: 0.8 }));
       const coatMat = mat(`coat${a.outerColor}`, () => std(CLOTH[a.outerColor], { roughness: 0.75 }));
       // ichki ko'ylak: ko'krak oldidagi tor bo'lak (ochiq kurtka orasidan)
-      const front = new THREE.CylinderGeometry(r * 1.02, r * 0.96, N.y - Hp.y + 0.02, 10, 1, true, -0.32, 0.64);
+      const front = new THREE.CylinderGeometry(r * 0.98, r * 0.9, N.y - Hp.y + 0.02, 10, 1, true, -0.4, 0.8);
+      front.scale(1, 1, 0.8);
       attach(bones.spine2, new THREE.Mesh(front, shirtMat), new THREE.Vector3(S.x, (N.y + Hp.y) / 2 + 0.01, S.z + 0.012), bodyQuat, BODY_SCALE);
       // yoqa
       const collar = new THREE.TorusGeometry(r * 0.55, 0.022, 6, 16, Math.PI * 1.4);
       collar.rotateX(Math.PI / 2);
       collar.rotateY(Math.PI * 0.8);
       attach(bones.spine2, new THREE.Mesh(collar, coatMat), new THREE.Vector3(N.x, N.y - 0.02, N.z - 0.005), bodyQuat, BODY_SCALE);
+      if (!canRecolor) {
+        // ust kiyim materiali alohida bo'lmagan model: gavdaga ochiq oldli kurtka qobig'i
+        const shell = new THREE.CylinderGeometry(r * 1.38, r * 1.2, N.y - Hp.y + 0.08, 18, 1, true, 0.5, Math.PI * 2 - 1.0);
+        shell.scale(1, 1, 0.78); // gavda oldi-orqasi yonidan yupqaroq
+        const sMat = mat(`coatShell${a.outerColor}`, () => std(CLOTH[a.outerColor], { roughness: 0.75, side: THREE.DoubleSide }));
+        attach(bones.spine2, new THREE.Mesh(shell, sMat), new THREE.Vector3(S.x, (N.y + Hp.y) / 2 - 0.01, S.z - 0.01), bodyQuat, BODY_SCALE);
+        // yelka qismi (yeng boshi)
+        for (const sh of [la, ra]) {
+          if (!sh) continue;
+          const P = wp(sh);
+          attach(bones.spine2, new THREE.Mesh(new THREE.SphereGeometry(r * 0.36, 10, 8), sMat), new THREE.Vector3(P.x, P.y - 0.02, P.z - 0.01), bodyQuat, BODY_SCALE);
+        }
+      }
       if (a.outer === 2) {
         const knee = bones.lLeg ? wp(bones.lLeg).y : Hp.y - 0.45;
         const hipSpan = bones.lUpLeg && bones.rUpLeg ? wp(bones.lUpLeg).distanceTo(wp(bones.rUpLeg)) : 0.2;

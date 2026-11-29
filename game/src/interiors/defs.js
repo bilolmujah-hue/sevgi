@@ -114,7 +114,7 @@ export function buildApartmentBuilding(scene, b, ctx) {
       const inApt = local.x > 6 && Math.abs(local.y - ay) < 1.5;
       hallLights[0].intensity = inApt ? 0 : 11;
       if (!inApt) hemi.intensity = 1.0;
-      home.update(dt, local, extra.tod, { hemi: inApt ? hemi : null, kettleBoil: extra.kettleBoil });
+      home.update(dt, local, extra.tod, { hemi: inApt ? hemi : null, kettleBoil: extra.kettleBoil, cam: extra.cam });
     },
   };
 }

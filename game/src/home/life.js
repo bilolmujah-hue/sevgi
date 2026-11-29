@@ -797,6 +797,10 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     partnerPose,
     giftShop,
     enterDecor,
+    /** Test va hujjat skrinshotlari uchun qo'zg'almas kamera (uy lokal koordinatalarida); null — o'chirish */
+    debugView(pos, look) {
+      camMode = pos ? { kind: 'decor', t: 0, pos: worldOf(pos), look: worldOf(look) } : null;
+    },
     get decorActive() { return !!decor; },
     /** balkonda (ochiq havo) — ko'cha shovqini kuchliroq eshitiladi */
     openAir() {

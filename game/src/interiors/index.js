@@ -300,7 +300,8 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     if (!inside) return;
     moveCharacters();
     const local = _v.copy(player.state.position).sub(inside.origin);
-    inside.def.update?.(dt, local, { tod, ...updateExtra });
+    const cam = _c.copy(world.camera.position).sub(inside.origin);
+    inside.def.update?.(dt, local, { tod, cam, ...updateExtra });
     const d = inside.aptDoor;
     if (d) {
       d.t += ((d.open ? 1 : 0) - d.t) * Math.min(1, dt * 4);
@@ -311,6 +312,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
   }
   const ctxDoor = (it) => it.ctx.aptDoor;
   const updateExtra = {};
+  const _c = new THREE.Vector3();
   let partnerOffset = null;
 
   return {

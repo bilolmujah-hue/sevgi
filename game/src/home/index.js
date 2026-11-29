@@ -61,11 +61,13 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
   const tvGlow = { intensity: 0, position: new THREE.Vector3(), color: new THREE.Color('#5a7ad0'), distance: 5 };
   const cands = [];
   const _c = new THREE.Color();
-  function updatePool(p) {
+  function updatePool(p, cam) {
     cands.length = 0;
     const add = (pos, i, d, color) => {
       if (i < 0.02) return;
-      const dist = Math.hypot(pos.x - p.x, pos.z - p.z, (pos.y - ay - 1.5) * 0.5);
+      // o'yinchi yoki kamera turgan joyga eng yaqin chiroqlar (kamera boshqa xonaga qarasa ham)
+      let dist = Math.hypot(pos.x - p.x, pos.z - p.z, (pos.y - ay - 1.5) * 0.5);
+      if (cam) dist = Math.min(dist, Math.hypot(pos.x - cam.x, pos.z - cam.z) * 1.15);
       cands.push({ pos, i, d, color, score: i / (1 + dist * dist * 0.12) });
     };
     for (const L of Object.values(lights)) add(L.light.position, L.light.intensity, L.light.distance, '#ffd8a8');
@@ -461,7 +463,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
       tvGlow.intensity = 0;
       if (state.tv.on && !tvE) apply({ tv: { on: false, ch: state.tv.ch } }, true);
     }
-    updatePool(p);
+    updatePool(p, extra.cam);
     // musiqa ovozi masofaga qarab
     const bb = furniture.byKind('boombox')[0];
     if (state.music >= 0) {
