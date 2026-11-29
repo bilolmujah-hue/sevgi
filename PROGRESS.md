@@ -46,3 +46,7 @@ O'lchov (RTX 3050 Ti, headless Chrome, 1280×720): Ultra effektsiz 69 FPS, AO bi
 
 ### 7. Kamera (2026-11-29)
 Piyoda: GTA uslubida o'ng yelka ortidan (masofa 3.9 m, yelka 0.6 m), FOV 52° (tik ekranda 62°, aks holda gorizontal ko'rish juda tor), yurganda qadam ritmida yengil chayqalish (yuqori-past 3 sm, yon 2 sm; xonada yarmi), yugurganda FOV +4°. Mashina: tezlik oshgan sari orqaga uzoqlashadi (40 m/s da +4 m), biroz pastlaydi va FOV 54° → 64° kengayadi; salon kamerasi 70°. Spawn va eshiklar oldidagi jihozlar olib tashlanadi.
+
+### 8. Sinov (2026-11-29)
+Bir xil 4 nuqtada oldin/keyin skrinshotlar va FPS jadvali: `game/docs/realizm/README.md` (kompyuter Ultra va telefon O'rta 390×844). Funksiyalar tekshirildi: mashinaga o'tirish va haydash, "Oqshom" kafesiga kirish — ishlaydi, konsolda xato yo'q.
+Halol natija: Ultra barcha effektlar bilan RTX 3050 Ti noutbukda 35–58 FPS (60 ga yetmaydi) — shuning uchun FPS 55 dan tushsa DOF, keyin AO avtomatik o'chadi; avto rejim (Yuqori) 59–74 FPS. Telefon O'rta kompyuterda 100–144 FPS; haqiqiy telefonda hali o'lchanmagan. Qolgan ishlar: KTX2 siqish (hozir WebP), svetofor/avtobus bekati modellari, yuz va soch (RPM avatar qismlari yaqindan sun'iy ko'rinadi), draw call byudjeti.

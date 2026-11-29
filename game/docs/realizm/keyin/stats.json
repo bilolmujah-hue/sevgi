@@ -1,0 +1,52 @@
+{
+  "bulvar_shom": {
+    "fps": 37,
+    "frameMs": 26.7,
+    "worstMs": 34.8,
+    "calls": 337,
+    "triangles": 631714,
+    "geometries": 242,
+    "textures": 288,
+    "heapMB": 130
+  },
+  "neon_tun": {
+    "fps": 58,
+    "frameMs": 17.1,
+    "worstMs": 21,
+    "calls": 220,
+    "triangles": 327098,
+    "geometries": 241,
+    "textures": 287,
+    "heapMB": 530
+  },
+  "park_kun": {
+    "fps": 35,
+    "frameMs": 28.9,
+    "worstMs": 34.8,
+    "calls": 325,
+    "triangles": 849158,
+    "geometries": 243,
+    "textures": 288,
+    "heapMB": 485
+  },
+  "personaj_yaqin": {
+    "fps": 45,
+    "frameMs": 22,
+    "worstMs": 27.8,
+    "calls": 285,
+    "triangles": 573066,
+    "geometries": 239,
+    "textures": 287,
+    "heapMB": 1013
+  },
+  "fps": {
+    "fps": 46,
+    "frameMs": 21.7,
+    "worstMs": 34.8,
+    "calls": 326,
+    "triangles": 669127,
+    "geometries": 236,
+    "textures": 274,
+    "heapMB": 128
+  }
+}
