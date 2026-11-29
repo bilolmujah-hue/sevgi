@@ -234,6 +234,7 @@ async function boot() {
     quality,
     applyScale: (s) => gfx.setScale(s),
     onTierDrop: (tier) => hud.toast(`Grafika keyingi safar "${QUALITY[tier].label}" rejimda ochiladi`),
+    shed: () => postfx.shed(),
   });
   loading.progress(0.85);
 
@@ -300,6 +301,7 @@ async function boot() {
       world.update(dt, t, interiors.outsideFocus ?? vehicles.focus ?? player.state.position);
       renderer.toneMappingExposure = tod.state.exposure;
       postfx.setBloom(tod.state.bloom, 0.9 - tod.state.night * 0.25);
+      postfx.setFocus(world.camera.position.distanceTo(avatar.root?.position ?? player.state.position) + 0.2);
       hud.setClock(tod.clock, tod.state.label);
 
       stats.update(dt);

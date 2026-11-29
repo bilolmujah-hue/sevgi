@@ -167,7 +167,7 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
     lightStripMat.color.setScalar(0.25 + night * 1.4);
     // Kechqurun asfalt biroz ho'l ko'rinadi (aks beradi)
     const wet = 0.1 + night * 0.65;
-    road.asphalt.roughness = 1.0 - wet * 0.55;
+    road.asphalt.roughness = 1.0 - wet * 0.35; // PBR roughnessMap bilan ko'paytiriladi: haddan silliq bo'lmasin
     signs.update(night, wet, t);
     props.update(night, t);
     if (ledMesh) {

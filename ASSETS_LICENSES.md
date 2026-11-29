@@ -35,5 +35,6 @@ Mixamo (bepul, Adobe shartlari), ambientCG va Poly Haven (CC0).
 | serve (static server) | MIT |
 | Rapier (`@dimforge/rapier3d-compat`) | Apache-2.0 |
 | postprocessing (pmndrs) | Zlib |
+| n8ao (N8AO ambient occlusion, N8python) | ISC |
 | glTF-Transform, meshoptimizer, sharp (faqat asset quvuri) | MIT / MIT / Apache-2.0 |
 | ez-tree (daraxt geometriyasi generatori, `game/src/world/trees/eztree/`, o'zgartirilgan nusxa) | MIT, © 2024 Daniel Greenheck. Paket ichidagi teksturalar ishlatilmaydi (barglarning manbasi ko'rsatilmagan, qayin/qarag'ay po'stlog'i texturecan.com'dan) |

@@ -1,6 +1,7 @@
 import { saveQuality } from './quality.js';
 
-// Avtomatik moslashuv: FPS past bo'lsa avval ekran o'lchamini (pixelRatio) pasaytiradi,
+// Avtomatik moslashuv: Yuqori/Ultra'da FPS 55 dan past bo'lsa avval qimmat effektlar (DOF, keyin AO)
+// o'chiriladi (shed). FPS past bo'lsa ekran o'lchamini (pixelRatio) pasaytiradi,
 // eng pastiga yetsa ham sekin bo'lsa, keyingi ochilishda grafika rejimini bir pog'ona tushiradi.
 // FPS yaxshi bo'lsa, o'lchamni asta qaytaradi.
 
@@ -10,7 +11,8 @@ const WINDOW = 4; // soniya
 const MIN_SCALE = 0.7;
 const ORDER = ['low', 'medium', 'high', 'ultra'];
 
-export function createAdaptiveQuality({ quality, applyScale, onTierDrop }) {
+export function createAdaptiveQuality({ quality, applyScale, onTierDrop, shed = null }) {
+  const SHED_FPS = (quality.rank ?? 0) >= 2 ? 55 : 0;
   let scale = 1;
   let frames = 0;
   let acc = 0;
@@ -33,6 +35,10 @@ export function createAdaptiveQuality({ quality, applyScale, onTierDrop }) {
     frames = 0;
     acc = 0;
 
+    if (fps < SHED_FPS && shed?.()) {
+      lowStreak = highStreak = 0;
+      return;
+    }
     if (fps < LOW_FPS) {
       highStreak = 0;
       lowStreak++;
