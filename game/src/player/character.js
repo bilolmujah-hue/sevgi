@@ -312,8 +312,144 @@ function createRetargeter(srcRoot, model, rest = snapshotRest(model)) {
       for (let i = 0; i < v.length; i += 4) q.fromArray(v, i).premultiply(c.A).multiply(c.B).toArray(v, i);
       tracks.push(k);
     }
-    return new THREE.AnimationClip(clip.name, clip.duration, tracks);
+    return bakeLimbs(srcRoot, clip, R, model, new THREE.AnimationClip(clip.name, clip.duration, tracks));
   };
+}
+
+// Oyoq-qo'l korreksiyasi ("bake"). Yuqoridagi retarget har suyakning "restdan farqi"ni ko'chiradi,
+// lekin rest pozalar har xil: Ready Player Me A-pozada (qo'llar 45° pastga), Soldier T-pozada.
+// Natijada qo'llar oldinga bukilib, oyoqlar kerilib qolardi. Shuning uchun klip 30 kadr/s da
+// namuna olinadi va har kadrda:
+//  1) yelka, qo'l, bilak, son, boldir, panja suyaklari manba suyagi YO'NALISHIGA buriladi (swing;
+//     o'z o'qi atrofidagi burilish retargetdagidek qoladi);
+//  2) Soldier "askar" turishida (oyoqlar orasi ~0.6 m): har oyoqning tashqariga og'ishi o'rtacha
+//     tabiiy qiymatga keltiriladi (tebranish o'zgarmaydi), panja yerga tekisligicha qoladi.
+// Natija klipga yoziladi: runtime xarajat yo'q, kliplar bir xil skeletli nusxalarga ulashiladi.
+const NATURAL_SPLAY = { Idle: 0.035, Walk: 0.03, Run: 0.025 }; // radian, har oyoq tashqariga
+const BAKE_FPS = 30;
+// [suyak, yo'nalish beruvchi bola] ota-onadan bolaga tartibda
+const LIMBS = [
+  ['LeftShoulder', 'LeftArm'], ['LeftArm', 'LeftForeArm'], ['LeftForeArm', 'LeftHand'],
+  ['RightShoulder', 'RightArm'], ['RightArm', 'RightForeArm'], ['RightForeArm', 'RightHand'],
+  ['LeftUpLeg', 'LeftLeg'], ['LeftLeg', 'LeftFoot'], ['LeftFoot', 'LeftToeBase'],
+  ['RightUpLeg', 'RightLeg'], ['RightLeg', 'RightFoot'], ['RightFoot', 'RightToeBase'],
+];
+
+function bakeLimbs(srcRoot, srcClip, R, model, clip) {
+  const src = nodeMap(srcRoot, false);
+  const dst = nodeMap(model, true);
+  const limbs = LIMBS.filter(([b, c]) => src.get(b) && src.get(c) && dst.get(b) && dst.get(c)).map(([b, c]) => ({
+    sb: src.get(b), sc: src.get(c), b: dst.get(b), c: dst.get(c), vals: null,
+  }));
+  if (!limbs.length) return clip;
+  const legs = ['Left', 'Right'].map((s) => ({ up: dst.get(s + 'UpLeg'), leg: dst.get(s + 'Leg'), foot: dst.get(s + 'Foot') }));
+  const natural = NATURAL_SPLAY[clip.name];
+  const doSplay = natural !== undefined && legs.every((l) => l.up && l.leg && l.foot);
+
+  const savedSrc = [];
+  srcRoot.traverse((o) => savedSrc.push([o, o.quaternion.clone(), o.position.clone()]));
+  const savedDst = [...dst.values()].map((b) => [b, b.quaternion.clone()]);
+  const ms = new THREE.AnimationMixer(srcRoot);
+  const md = new THREE.AnimationMixer(model);
+  ms.clipAction(srcClip).play();
+  md.clipAction(clip).play();
+
+  const n = Math.max(2, Math.round(clip.duration * BAKE_FPS) + 1);
+  const times = new Float32Array(n);
+  for (const l of limbs) l.vals = new Float32Array(n * 4);
+  const V = () => new THREE.Vector3();
+  const Q = () => new THREE.Quaternion();
+  const a = V(), c = V(), ds = V(), dt = V(), pL = V(), pR = V(), pF = V(), out = V(), axis = V();
+  const DOWN = new THREE.Vector3(0, -1, 0);
+  const W = Q(), P = Q(), S = Q(), qFoot = Q(), qLeg = Q();
+  const splay = [[], []];
+
+  const dirOf = (bone, child, target, rot) => {
+    bone.getWorldPosition(a);
+    child.getWorldPosition(c);
+    target.copy(c).sub(a);
+    if (rot) target.applyQuaternion(rot);
+    return target.normalize();
+  };
+
+  for (let i = 0; i < n; i++) {
+    const t = (clip.duration * i) / (n - 1);
+    times[i] = t;
+    ms.setTime(t);
+    md.setTime(t);
+    srcRoot.updateMatrixWorld(true);
+    model.updateMatrixWorld(true);
+    // 1) yo'nalish bo'yicha moslash
+    for (const l of limbs) {
+      dirOf(l.sb, l.sc, ds, R);
+      dirOf(l.b, l.c, dt, null);
+      S.setFromUnitVectors(dt, ds);
+      l.b.getWorldQuaternion(W).premultiply(S);
+      l.b.parent.getWorldQuaternion(P);
+      l.b.quaternion.copy(P.invert().multiply(W));
+      l.b.updateMatrixWorld(true);
+    }
+    // 2) oyoq og'ishini o'lchash (keyin o'rtacha bo'yicha tuzatiladi)
+    if (doSplay) {
+      legs[0].up.getWorldPosition(pL);
+      legs[1].up.getWorldPosition(pR);
+      legs.forEach((l, k) => {
+        out.copy(k === 0 ? pL : pR).sub(k === 0 ? pR : pL).setY(0).normalize();
+        l.foot.getWorldPosition(pF);
+        a.copy(pF).sub(k === 0 ? pL : pR);
+        splay[k].push(Math.atan2(a.dot(out), -a.y));
+      });
+    }
+    for (const l of limbs) l.b.quaternion.toArray(l.vals, i * 4);
+  }
+
+  // 3) og'ish korreksiyasi: son buriladi, panja dunyo burilishi saqlanadi
+  if (doSplay) {
+    const off = splay.map((arr) => Math.max(0, arr.reduce((s, x) => s + x, 0) / arr.length - natural));
+    if (off[0] > 0.005 || off[1] > 0.005) {
+      const val = (bone) => limbs.find((l) => l.b === bone)?.vals;
+      for (let i = 0; i < n; i++) {
+        // shu kadrning yo'nalish-moslangan pozasini qayta qo'yamiz
+        md.setTime(times[i]);
+        for (const l of limbs) l.b.quaternion.fromArray(l.vals, i * 4);
+        model.updateMatrixWorld(true);
+        legs[0].up.getWorldPosition(pL);
+        legs[1].up.getWorldPosition(pR);
+        legs.forEach((l, k) => {
+          out.copy(k === 0 ? pL : pR).sub(k === 0 ? pR : pL).setY(0).normalize();
+          axis.crossVectors(DOWN, out).normalize();
+          l.foot.getWorldQuaternion(qFoot);
+          l.up.getWorldQuaternion(W);
+          l.up.parent.getWorldQuaternion(P);
+          S.setFromAxisAngle(axis, -off[k]);
+          W.premultiply(S);
+          const upLocal = P.clone().invert().multiply(W);
+          qLeg.copy(W).multiply(l.leg.quaternion);
+          const footLocal = qLeg.invert().multiply(qFoot);
+          const vu = val(l.up);
+          const vf = val(l.foot);
+          if (vu) upLocal.toArray(vu, i * 4);
+          if (vf) footLocal.toArray(vf, i * 4);
+        });
+      }
+    }
+  }
+
+  ms.stopAllAction();
+  md.stopAllAction();
+  ms.uncacheRoot(srcRoot);
+  md.uncacheRoot(model);
+  for (const [o, q, p] of savedSrc) {
+    o.quaternion.copy(q);
+    o.position.copy(p);
+  }
+  for (const [b, q] of savedDst) b.quaternion.copy(q);
+  srcRoot.updateMatrixWorld(true);
+  model.updateMatrixWorld(true);
+
+  const replace = new Map(limbs.map((l) => [`${l.b.name}.quaternion`, new THREE.QuaternionKeyframeTrack(`${l.b.name}.quaternion`, times, l.vals)]));
+  const tracks = clip.tracks.filter((t) => !replace.has(t.name));
+  return new THREE.AnimationClip(clip.name, clip.duration, [...tracks, ...replace.values()]);
 }
 
 /** Idle'ning birinchi kadrida model qaysi tomonga qaraydi → o'yinda +Z ga qaratish uchun burilish.

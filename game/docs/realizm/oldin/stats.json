@@ -1,0 +1,92 @@
+{
+  "bulvar_shom": {
+    "fps": 73,
+    "frameMs": 13.7,
+    "worstMs": 20.9,
+    "calls": 293,
+    "triangles": 422471,
+    "geometries": 236,
+    "textures": 214,
+    "heapMB": 277
+  },
+  "neon_tun": {
+    "fps": 144,
+    "frameMs": 6.9,
+    "worstMs": 7.1,
+    "calls": 181,
+    "triangles": 264944,
+    "geometries": 236,
+    "textures": 212,
+    "heapMB": 271
+  },
+  "park_kun": {
+    "fps": 53,
+    "frameMs": 18.8,
+    "worstMs": 27.8,
+    "calls": 282,
+    "triangles": 654942,
+    "geometries": 238,
+    "textures": 213,
+    "heapMB": 181
+  },
+  "personaj_yaqin": {
+    "fps": 78,
+    "frameMs": 12.8,
+    "worstMs": 20.9,
+    "calls": 249,
+    "triangles": 423791,
+    "geometries": 233,
+    "textures": 213,
+    "heapMB": 175
+  },
+  "poza_idle": {
+    "fps": 81,
+    "frameMs": 12.4,
+    "worstMs": 20.9,
+    "calls": 254,
+    "triangles": 396297,
+    "geometries": 231,
+    "textures": 213,
+    "heapMB": 179
+  },
+  "poza_walk": {
+    "fps": 80,
+    "frameMs": 12.5,
+    "worstMs": 20.9,
+    "calls": 257,
+    "triangles": 402832,
+    "geometries": 231,
+    "textures": 213,
+    "heapMB": 359
+  },
+  "poza_run": {
+    "fps": 82,
+    "frameMs": 12.2,
+    "worstMs": 20.8,
+    "calls": 257,
+    "triangles": 402832,
+    "geometries": 231,
+    "textures": 213,
+    "heapMB": 175
+  },
+  "poza_front": {
+    "fps": 82,
+    "frameMs": 12.2,
+    "worstMs": 21,
+    "calls": 243,
+    "triangles": 392689,
+    "geometries": 232,
+    "textures": 213,
+    "heapMB": 184
+  },
+  "fps": {
+    "fps": 81,
+    "frameMs": 12.4,
+    "worstMs": 20.9,
+    "calls": 279,
+    "triangles": 452485,
+    "geometries": 230,
+    "textures": 200,
+    "heapMB": 263
+  }
+}

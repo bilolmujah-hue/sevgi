@@ -20,3 +20,9 @@ Har interyer alohida sahna (kirganda shahar chizilmaydi, ~40 draw call), qorayis
 ### 4. Hayot va pul (2026-11-29)
 Pul faqat serverda (`game_economy.py`, yangi jadvallar: transactions, jobs_log, properties, vehicles): narx/mukofot server katalogidan, ish vaqti masofaga qarab tekshiriladi (teleport rad etiladi), soatiga limit, har o'zgarish yoziladi; 30 ta backend testi o'tadi. Ishlar: taksi (sariq taksida yo'lovchi), kuryer, "Oqshom"da ofitsiant.
 Xaridlar: kafe/food court ovqati (to'qlik oshadi), kvartira (yolg'iz yoki sherik bilan teng ulushda — rozilik bilan), mashina (avtosalon, yoningizga keltiriladi, "Mening mashinalarim"dan chaqiriladi), kiyim (faqat do'konda, pullik). Kvartira eshigi faqat egasiga (yoki xonadagi sheringa) ochiladi, karavotda uxlash energiyani tiklaydi. HUD: pul, energiya/to'qlik, vazifa matni, mini-xarita, 📱 telefon.
+
+## 4-topshiriq: vizual realizm
+
+### 2. Erkak personaj: oyoq va qo'llar (2026-11-29)
+Retarget faqat "restdan farq"ni ko'chirardi, rest pozalar esa har xil (RPM A-pozada, Soldier T-pozada): qo'llar oldinga bukilib "yelka qisgan"dek, oyoqlar keng kerilib turardi. Endi har klip 30 kadr/s da "bake" qilinadi: yelka/qo'l/bilak/son/boldir/panja manba suyagi yo'nalishiga buriladi (swing), Soldier'ning "askar" turishi esa har oyoq uchun tabiiy og'ishga keltiriladi (panja yerga tekis qoladi). Runtime xarajat yo'q.
+O'lchov (oyoqlar orasi / son bo'g'imlari orasi): idle 3.65 → 2.2, yurish 2.94 → 2.7; qo'llar tanaga yaqin osiladi. Skrinshotlar: `game/docs/realizm/poza/` (idle, yurish, yugurish, qiz, "oldin" bilan).
