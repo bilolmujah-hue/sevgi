@@ -111,7 +111,8 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     } else if (camMode.kind === 'sunset') {
       const p = player.state.position;
       const y = camMode.yaw;
-      _v.set(p.x - Math.sin(y) * 2.4, p.y + 1.75, p.z - Math.cos(y) * 2.4);
+      // balkon tor (1.8 m): kamera yelka ortida, balkonning o'zida qoladi
+      _v.set(p.x - Math.sin(y) * 0.75 - Math.cos(y) * 0.35, p.y + 1.8, p.z - Math.cos(y) * 0.75 + Math.sin(y) * 0.35);
       _t.set(p.x + Math.sin(y) * 30, p.y + 1.6 + Math.sin(camMode.t * 0.1) * 0.5, p.z + Math.cos(y) * 30);
     }
     if (!camMode.init) {
@@ -167,8 +168,21 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     const n = { x: Math.sin(M.yaw), z: Math.cos(M.yaw) }; // ko'zgudan xonaga
     // o'yinchi ko'zguga qaraydi; kamera ko'zgu o'rnida — personajni old tomondan ko'rsatadi
     interiors.teleportLocal({ x: M.x + n.x * 0.75, y: api.ay, z: M.z + n.z * 0.75, yaw: M.yaw + Math.PI });
+    // Idle animatsiyada gavda/bosh yonga burilgan turadi: boshning haqiqiy yo'nalishini o'lchab,
+    // yuz ko'zguga qaraydigan qilib buramiz
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    let headBone = null;
+    getAvatar()?.model?.traverse((o) => {
+      if (!headBone && /Head$/.test(o.name)) headBone = o;
+    });
+    if (headBone) {
+      const f = new THREE.Vector3(0, 0, 1).applyQuaternion(headBone.getWorldQuaternion(new THREE.Quaternion()));
+      const want = Math.atan2(-n.x, -n.z);
+      const have = Math.atan2(f.x, f.z);
+      player.setYaw(player.state.yaw + Math.atan2(Math.sin(want - have), Math.cos(want - have)));
+    }
     const head = worldOf({ x: M.x + n.x * 0.75, y: api.ay + 1.55, z: M.z + n.z * 0.75 });
-    camMode = { kind: 'mirror', t: 0, pos: worldOf({ x: M.x + n.x * 0.08, y: api.ay + 1.62, z: M.z + n.z * 0.08 }), look: head };
+    camMode = { kind: 'mirror', t: 0, pos: worldOf({ x: M.x + n.x * 0.1, y: api.ay + 1.7, z: M.z + n.z * 0.1 }), look: head.clone().add(new THREE.Vector3(0, -0.12, 0)) };
     player.setEnabled(false);
     await wardrobePanel({ mode: 'hair', avatar: a, gender: a.gender, onPreview: (x) => previewAvatar(x), onSave: (x) => saveLook(x, true) });
     camMode = null;
@@ -297,7 +311,8 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   const isSunsetTime = () => tod.state.hour > 16.3 && tod.state.hour < 20.5;
   async function sunset(together = false) {
     const B = api.anchors.balcony;
-    const yaw = api.view.sunYaw();
+    // balkon +X ga qaragan: quyosh orqada bo'lsa ham manzara balkon ro'parasida
+    const yaw = THREE.MathUtils.clamp(api.view.sunYaw(), Math.PI / 2 - 0.9, Math.PI / 2 + 0.9);
     const side = together ? (coop.action?.role === 'lead' ? -0.4 : 0.4) : 0;
     interiors.teleportLocal({ x: B.x + 0.1 + Math.cos(yaw) * side, y: api.ay, z: B.z - Math.sin(yaw) * side, yaw });
     camMode = { kind: 'sunset', t: 0, yaw };

@@ -168,7 +168,7 @@ export function createCityView(scene, { center, floorY, quality }) {
       skyMat.uniforms.sunColor.value.copy(s.sunColor);
       skyMat.uniforms.night.value = s.night;
       fog.color.copy(s.hor).lerp(s.fogColor, 0.5);
-      bMat.emissiveIntensity = 0.15 + s.night * 1.6;
+      bMat.emissiveIntensity = 0.05 + Math.pow(s.night, 1.5) * 1.3;
       bMat.color.copy(s.hemiSky).lerp(s.sunColor, 0.5).multiplyScalar(0.5 + (1 - s.night) * 0.6);
       groundMat.color.setScalar(0.35 + (1 - s.night) * 0.65);
       lightsMat.opacity = s.night;
