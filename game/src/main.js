@@ -28,6 +28,8 @@ import { createCreator } from './ui/creator.js';
 import { createSettings } from './ui/settings.js';
 import { createCoop } from './net/coop.js';
 import { createCoopUi } from './ui/coop.js';
+import { createInteract } from './ui/interact.js';
+import { createVehicles } from './vehicles/index.js';
 
 installHeightFog(); // materiallar kompilyatsiya qilinishidan oldin
 
@@ -119,6 +121,16 @@ async function boot() {
   const input = createInput(canvas);
   const hud = createHud({ onJump: () => input.pressJump() });
   hud.setTouchMode(isMobile);
+  const interact = createInteract();
+  const vehicles = createVehicles({
+    world, physics, player, input, hud, camera: world.camera, quality, tod, followCam,
+    getMyId: () => session.chatId || 'solo',
+  });
+  world.setObstacleSource((list) => {
+    if (vehicles.occupied) list.length = 0; // o'yinchi mashinada: mashinaning o'zi to'siq sifatida qo'shiladi
+    return vehicles.obstacles(list);
+  });
+  world.setCarSource(() => vehicles.movingCars());
   const postfx = createPostFx(renderer, world.scene, world.camera, quality);
   gfx.onResize((w, h) => postfx.setSize(w, h));
   const creator = charFiles
@@ -153,6 +165,7 @@ async function boot() {
         player,
         ui: coopUi,
         benches: world.city.benches,
+        vehicles,
         getMyCharacter: () => avatar,
         loadDance: () => (dancePromise ??= assets.loadGLTF('models/anims/dance.glb')),
         addDanceTo: (g) => {
@@ -208,22 +221,33 @@ async function boot() {
       }
       if (paused) return;
       const inp = input.poll();
-      if (coop?.inputLocked()) {
-        inp.move.x = inp.move.y = 0;
-        inp.jump = false;
-      }
-      player.setInput(inp, followCam.forwardYaw());
+      const inCar = vehicles.occupied;
+      if (coop?.inputLocked() || inCar) {
+        player.setInput({ ...inp, move: { x: 0, y: 0 }, jump: false, run: false }, followCam.forwardYaw());
+      } else player.setInput(inp, followCam.forwardYaw());
       const alpha = physics.step(dt);
       player.interpolate(alpha);
+      vehicles.update(dt, alpha);
+      const seat = vehicles.mySeat();
+      if (seat) {
+        // o'yinchi tanasi mashina bilan birga (sherikka yuboriladigan pozitsiya ham shu)
+        player.teleport({ x: seat.position.x, y: seat.position.y, z: seat.position.z });
+        player.setYaw(seat.yaw);
+        player.interpolate(1);
+      }
       coop?.update(dt);
       const fs = coop?.followSpeed();
-      avatar.update(dt, fs == null ? player.state : { ...player.state, speed: fs, grounded: true, airborne: 0 });
+      if (seat) avatar.update(dt, { position: seat.position, yaw: seat.yaw, speed: 0, grounded: true, airborne: 0 });
+      else avatar.update(dt, fs == null ? player.state : { ...player.state, speed: fs, grounded: true, airborne: 0 });
       coop?.applyMyPose(dt, avatar);
+      if (seat) avatar.applySit?.(1, seat.seatY);
       coopUi.update();
-      followCam.update(dt, player.state, inp);
+      if (!vehicles.updateCamera(dt)) followCam.update(dt, player.state, inp);
+      if (avatar.root) avatar.root.visible = !vehicles.hideSelf;
+      interact.set(vehicles.interactions());
 
       tod.update(dt);
-      world.update(dt, t, player.state.position);
+      world.update(dt, t, vehicles.focus ?? player.state.position);
       renderer.toneMappingExposure = tod.state.exposure;
       postfx.setBloom(tod.state.bloom, 0.9 - tod.state.night * 0.25);
       hud.setClock(tod.clock, tod.state.label);
@@ -241,7 +265,7 @@ async function boot() {
   onActiveChange((active) => (active ? loop.start() : loop.stop()));
 
   // Test va debug uchun (?debug bilan Playwright skriptlari ishlatadi)
-  window.__sevgi = { player, physics, input, tod, world, renderer, followCam, get avatar() { return avatar; }, models, creator, session, coop, get myAvatar() { return myAvatar; } };
+  window.__sevgi = { player, physics, input, tod, world, renderer, followCam, vehicles, interact, get avatar() { return avatar; }, models, creator, session, coop, get myAvatar() { return myAvatar; } };
 
   renderer.compile(world.scene, world.camera);
   loop.start();

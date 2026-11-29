@@ -1,4 +1,6 @@
-import { LINES, EXTENT, MEDIAN_W, LANE_W, roadWidthZ, roadWidthX } from '../city/layout.js';
+import { LINES, EXTENT, MEDIAN_W, LANE_W, MAIN_ROAD_W, roadWidthZ, roadWidthX } from '../city/layout.js';
+
+const MAIN_ROAD_HALF = MAIN_ROAD_W / 2;
 
 // Yo'l tasmalari va svetofor fazalari.
 //
@@ -10,6 +12,8 @@ import { LINES, EXTENT, MEDIAN_W, LANE_W, roadWidthZ, roadWidthX } from '../city
 export const WRAP = EXTENT + 30; // shu chiziqdan o'tgan mashina narigi uchiga ko'chadi (binolar ortida)
 export const STOP_BACK = 4.6; // chorraha chetidan to'xtash chizig'igacha
 
+// Ichki ko'chalarda o'ng chekka tasma — to'xtab turgan mashinalar uchun (Toshkentdagidek),
+// harakat ichki tasmada. Bulvarda (z=0) 3 tasma, eng chekkasida avtobus bekatlari.
 export function buildLanes() {
   const lanes = [];
   for (const z of LINES) {
@@ -18,27 +22,39 @@ export function buildLanes() {
     for (let k = 0; k < n; k++) {
       const off = off0 + k * LANE_W;
       const speed = z === 0 ? 13.5 - k * 1.2 : 11.5 - k;
-      lanes.push(makeLane('x', 1, z - off, z, speed));
-      lanes.push(makeLane('x', -1, z + off, z, speed));
+      const flags = { parking: z !== 0 && k === 1, bus: z === 0 && k === 2 };
+      lanes.push(makeLane('x', 1, z - off, z, speed, flags));
+      lanes.push(makeLane('x', -1, z + off, z, speed, flags));
     }
   }
   for (const x of LINES) {
     for (let k = 0; k < 2; k++) {
       const off = LANE_W / 2 + k * LANE_W;
-      lanes.push(makeLane('z', 1, x - off, x, 11.5 - k));
-      lanes.push(makeLane('z', -1, x + off, x, 11.5 - k));
+      const flags = { parking: k === 1, bus: false };
+      lanes.push(makeLane('z', 1, x - off, x, 11.5 - k, flags));
+      lanes.push(makeLane('z', -1, x + off, x, 11.5 - k, flags));
     }
   }
   return lanes;
 }
 
-function makeLane(axis, dir, c, line, speed) {
+/** Avtobus bekatlari: bulvar bo'yida, kvartallar o'rtasida (chorrahadan uzoqda).
+ *  x: bekat markazi; side: -1 janubiy (sharqqa ketadiganlar), +1 shimoliy (g'arbga) */
+export const BUS_STOPS = [-127, -42, 42, 127].flatMap((x) => [
+  { x: x + 6, side: -1, dir: 1 },
+  { x: x - 6, side: 1, dir: -1 },
+]);
+export const BUS_STOP_Z = MAIN_ROAD_HALF + 1.7; // trotuarda, bordyurdan 1.7 m
+
+function makeLane(axis, dir, c, line, speed, flags = {}) {
   // Shu tasma kesib o'tadigan chorrahalar va ularning to'xtash chiziqlari
   const stops = LINES.map((cross) => {
     const crossW = axis === 'x' ? roadWidthX(cross) : roadWidthZ(cross);
     return { at: cross - dir * (crossW / 2 + STOP_BACK), cross, intersection: axis === 'x' ? key(cross, line) : key(line, cross) };
   });
-  return { axis, dir, c, line, speed, stops, cars: [] };
+  const lane = { axis, dir, c, line, speed, stops, cars: [], parking: !!flags.parking, bus: !!flags.bus, busStops: [] };
+  if (lane.bus) lane.busStops = BUS_STOPS.filter((b) => b.dir === dir).map((b) => b.x).sort((a, b) => (a - b) * dir);
+  return lane;
 }
 
 export const key = (x, z) => `${x},${z}`;

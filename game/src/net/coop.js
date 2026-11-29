@@ -135,6 +135,7 @@ export function createCoop(deps) {
     partnerOnline = v;
     if (partner) partner.character.root.visible = v && haveState;
     if (!v && action) stopAction(false);
+    if (!v) deps.vehicles?.clearRemote();
     if (room) ui.toast(v ? `💞 ${room.partner.ism} o'yinga kirdi` : `${room.partner.ism} o'yindan chiqdi. Yolg'iz davom etasiz`, 4000);
     if (!v) {
       buffer.length = 0;
@@ -171,6 +172,7 @@ export function createCoop(deps) {
             if (partner) partner.character.root.visible = true;
           }
           if (!partnerOnline) setPartnerOnline(true); // holat kelyapti = sherik o'yinda
+          if (m.c) deps.vehicles?.applyRemote(m.c); // sherik mashinasi
         }
         break;
       case 'act':
@@ -199,7 +201,8 @@ export function createCoop(deps) {
 
   /** Hozir qaysi harakatlarni taklif qilsa bo'ladi (soxta variant ko'rsatilmaydi) */
   function availableActions() {
-    if (!partnerOnline || !haveState || action) return [];
+    if (!partnerOnline || !haveState || action || deps.vehicles?.occupied) return [];
+    if (pState.a.startsWith('drv:') || pState.a.startsWith('pas:')) return []; // sherik mashinada
     const d = pState.position.distanceTo(player.state.position);
     if (d > 3.5) return [];
     const list = ['hold', 'hug', 'kiss', 'dance'];
@@ -347,7 +350,10 @@ export function createCoop(deps) {
     if (sendAcc >= 1 / SEND_HZ) {
       sendAcc = 0;
       const p = player.state.position;
-      send({ t: 's', p: [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)], r: +player.state.yaw.toFixed(3), v: +player.state.speed.toFixed(2), g: player.state.grounded ? 1 : 0, a: myActionCode() });
+      const msg = { t: 's', p: [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)], r: +player.state.yaw.toFixed(3), v: +player.state.speed.toFixed(2), g: player.state.grounded ? 1 : 0, a: myActionCode() || deps.vehicles?.actionCode() || '' };
+      const car = deps.vehicles?.netState();
+      if (car) msg.c = car;
+      send(msg);
     }
 
     // sherik
@@ -355,6 +361,12 @@ export function createCoop(deps) {
       const pa = pState.a;
       if (pa === 'dance' && !partner.character.actions.Dance) ensureDance().catch(() => {});
       partner.character.setForced(pa === 'dance' && partner.character.actions.Dance ? 'Dance' : null);
+      const seat = deps.vehicles?.partnerSeat(pa); // sherik mashinada: o'rindiqqa joylashtiramiz
+      if (seat) {
+        partner.character.update(dt, { position: seat.position, yaw: seat.yaw, speed: 0, grounded: true, airborne: 0 });
+        partner.character.applySit(1, seat.seatY);
+        return;
+      }
       partner.character.update(dt, pState);
       lerpW(pWeights, { hug: pa === 'hug' ? 1 : 0, kiss: pa === 'kiss' ? 1 : 0, hold: pa.startsWith('hold') ? 1 : 0, sit: pa === 'sit' ? 1 : 0 }, dt);
       partner.character.applySit(pWeights.sit);

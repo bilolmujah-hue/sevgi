@@ -20,6 +20,14 @@ export function createProps(physics, glowTex) {
     bench: (x, z, yaw, y = CURB_H) => benches.push([x, y, z, yaw]),
     bin: (x, z, y = CURB_H) => bins.push([x, y, z]),
     beacon: (x, y, z) => beacons.push([x, y, z]),
+    /** Shu doira ichidagi jihozlarni olib tashlash (masalan avtobus bekati joyi) */
+    clearAround(x, z, r) {
+      const far = (px, pz) => (px - x) ** 2 + (pz - z) ** 2 > r * r;
+      for (const list of [lamps, benches, bins]) {
+        for (let i = list.length - 1; i >= 0; i--) if (!far(list[i][0], list[i][2])) list.splice(i, 1);
+      }
+      for (let i = trees.length - 1; i >= 0; i--) if (!far(trees[i].x, trees[i].z)) trees.splice(i, 1);
+    },
     build,
     update: () => {},
     benches,

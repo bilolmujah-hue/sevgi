@@ -10,6 +10,8 @@ import { createProps } from './props.js';
 import { createRng } from './rng.js';
 import { createTrees } from '../trees/index.js';
 import { createGroundCover } from '../trees/ground.js';
+import { BUS_STOPS, BUS_STOP_Z } from '../traffic/lanes.js';
+import { CURB_H } from './layout.js';
 
 // Toshkent Siti: shaharni yig'adi va har kadr tun/kun bo'yicha yorug'liklarni yangilaydi.
 
@@ -39,6 +41,7 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
   buildRoads({ buckets, physics, props, grassRegions });
   buildBlocks(blocks, { buckets, physics, props, signs, leds, grassRegions, flowerBeds });
   buildSkyline(buckets);
+  buildBusStops(buckets, physics, props);
 
   // ---------------------------------------------------------------- materiallar
   const fac = {
@@ -95,12 +98,14 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
     curb: new THREE.MeshStandardMaterial({ color: '#9a968e', roughness: 0.8 }),
     water: new THREE.MeshStandardMaterial({ color: '#1d5f7a', roughness: 0.04, metalness: 0.5, envMapIntensity: 1.6 }),
     lightStrip: lightStripMat,
+    shelterGlass: new THREE.MeshStandardMaterial({ color: '#9fc4d8', metalness: 0.3, roughness: 0.08, transparent: true, opacity: 0.35, depthWrite: false }),
+    shelterSign: new THREE.MeshBasicMaterial({ color: '#2f8a4a' }),
     skyline: skylineMat,
     ...road,
   };
 
   const meshes = buckets.build(materials, {
-    castShadow: { asphalt: false, marking: false, markingYellow: false, sidewalk: false, grass: false, path: false, soil: false, lightStrip: false, skyline: false, water: false },
+    castShadow: { shelterGlass: false, shelterSign: false, asphalt: false, marking: false, markingYellow: false, sidewalk: false, grass: false, path: false, soil: false, lightStrip: false, skyline: false, water: false },
   });
   meshes.forEach((m) => scene.add(m));
 
@@ -212,3 +217,22 @@ function buildLeds(list) {
   return m;
 }
 
+
+/** Avtobus bekati ayvonchalari: tom, orqa shisha devor, skameyka, "A" belgisi (yashil) */
+function buildBusStops(buckets, physics, props) {
+  for (const b of BUS_STOPS) {
+    const z = b.side * BUS_STOP_Z;
+    const back = b.side * (BUS_STOP_Z + 1.1); // ayvon orqasi (bordyurdan uzoqroq)
+    props.clearAround(b.x, z, 5);
+    const y = CURB_H;
+    buckets.add('awning', box(b.x, y + 2.55, (z + back) / 2, 4.2, 0.1, 1.9), b.x, z);
+    for (const sx of [-2, 2]) buckets.add('awning', box(b.x + sx, y, back, 0.08, 2.55, 0.08), b.x, z);
+    buckets.add('shelterGlass', box(b.x, y + 0.25, back, 3.9, 2.2, 0.03), b.x, z);
+    buckets.add('trim', box(b.x, y + 0.42, back - b.side * 0.3, 2.6, 0.06, 0.45), b.x, z);
+    buckets.add('awning', box(b.x, y, back - b.side * 0.3, 2.4, 0.42, 0.06), b.x, z);
+    // "A" belgisi ustuni (bekat bordyur tomonida)
+    buckets.add('awning', box(b.x + 2.6 * b.dir, y, z - b.side * 0.6, 0.07, 2.6, 0.07), b.x, z);
+    buckets.add('shelterSign', box(b.x + 2.6 * b.dir, y + 2.6, z - b.side * 0.6, 0.06, 0.5, 0.5), b.x, z);
+    physics.addBox({ x: b.x, y: y + 1.2, z: back }, { x: 2.0, y: 1.2, z: 0.08 });
+  }
+}

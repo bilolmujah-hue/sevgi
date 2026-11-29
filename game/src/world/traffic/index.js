@@ -1,132 +1,90 @@
 import * as THREE from 'three';
 import { buildLanes, signal, WRAP } from './lanes.js';
-import { makeCarModels, CAR_COLORS, pickWeighted } from './carModels.js';
+import { SPECS, TRAFFIC_MIX, pickWeighted, pickColor } from '../../vehicles/specs.js';
 import { createRng } from '../city/rng.js';
 import { LINES, roadWidthZ, roadWidthX, CURB_H } from '../city/layout.js';
 import { GROUP, groups } from '../../core/physics.js';
 
-// Yo'l harakati: tasmalar bo'ylab mashinalar, svetoforlar, ergashib yurish, o'yinchi oldida tormoz.
-// Ko'rinish: hamma mashinalar bir necha InstancedMesh'da (sedan/miniven kuzov+oyna, g'ildiraklar,
-// faralar, stop chiroqlar, tungi fara nuri) — mashinalar soniga bog'liq bo'lmagan ~8 draw call.
+// Yo'l harakati: tasmalar bo'ylab mashinalar, svetoforlar, ergashib yurish, to'siq (o'yinchi,
+// o'yinchi mashinasi, sherik) oldida tormoz. Avtobuslar bulvarning chekka tasmasida yuradi va
+// bekatlarda to'xtaydi. Ko'rinish: vehicles/render.js (umumiy BatchedMesh).
 
 const ACCEL = 2.6; // m/s²
 const BRAKE = 7.5;
 const MIN_GAP = 2.2; // to'xtaganda oldingi mashinagacha (m)
 const HEADWAY = 1.1; // s
+const BUS_DWELL = 7; // bekatda turish (s)
 
-export function createTraffic(scene, { physics, quality, glowTex, getPlayer, camera }) {
+export function createTraffic(scene, { physics, quality, renderer, getObstacles, camera }) {
   const rng = createRng(4242);
   const lanes = buildLanes();
-  const models = makeCarModels();
+  const driveLanes = lanes.filter((l) => !l.parking);
+  const busLanes = lanes.filter((l) => l.bus);
   const count = quality.cars;
+  const busCount = quality.cars >= 40 ? 4 : quality.cars >= 20 ? 3 : 2;
 
   // ---------------------------------------------------------------- mashinalarni joylash
   const cars = [];
-  // Tasmalarga teng taqsimlaymiz; bulvar tasmalariga ko'proq
-  const laneWeights = lanes.map((l) => (l.line === 0 && l.axis === 'x' ? 2.2 : 1));
+  const { RAPIER, world } = physics;
+  function addCar(lane, model, s) {
+    const spec = SPECS[model];
+    const car = {
+      lane,
+      model,
+      spec,
+      len: spec.len,
+      s,
+      v: 0,
+      vmax: Math.min(spec.vmax, lane.speed * rng.range(0.85, 1.08)),
+      braking: false,
+      h: renderer.add(model, pickColor(model, rng.next())),
+      body: null,
+      isBus: model === 'bus',
+      dwell: 0,
+      served: null, // oxirgi to'xtagan bekat
+    };
+    car.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -50, 0));
+    world.createCollider(
+      RAPIER.ColliderDesc.cuboid(spec.w / 2, (spec.h - spec.clear) / 2, car.len / 2)
+        .setTranslation(0, spec.clear + (spec.h - spec.clear) / 2, 0)
+        .setCollisionGroups(groups(GROUP.VEHICLE, GROUP.PLAYER | GROUP.VEHICLE)),
+      car.body,
+    );
+    lane.cars.push(car);
+    cars.push(car);
+    return car;
+  }
+  const laneWeights = driveLanes.map((l) => (l.line === 0 && l.axis === 'x' ? 2.2 : 1));
   const wsum = laneWeights.reduce((a, b) => a + b, 0);
   for (let i = 0; i < count; i++) {
     let r = rng.next() * wsum;
     let li = 0;
     while (r > laneWeights[li]) r -= laneWeights[li++];
-    const lane = lanes[li];
-    const variant = rng.next() < models.variants[0].weight ? 0 : 1;
-    const car = {
-      lane,
-      variant,
-      len: models.variants[variant].len,
-      s: rng.range(-WRAP, WRAP),
-      v: 0,
-      vmax: lane.speed * rng.range(0.85, 1.08),
-      braking: false,
-      wheelRot: 0,
-      color: new THREE.Color(pickWeighted(CAR_COLORS, rng.next())),
-      body: null,
-      index: -1,
-    };
-    // bir-birining ustiga tushmasin
-    if (lane.cars.some((o) => Math.abs(o.s - car.s) < 9)) car.s = (car.s + 23) % WRAP;
-    car.gi = cars.length; // umumiy indeks (g'ildirak, fara nuri instansiyalari)
-    lane.cars.push(car);
-    cars.push(car);
+    const lane = driveLanes[li];
+    let s = rng.range(-WRAP, WRAP);
+    if (lane.cars.some((o) => Math.abs(o.s - s) < 10)) s = ((s + WRAP + 23) % (2 * WRAP)) - WRAP;
+    addCar(lane, pickWeighted(TRAFFIC_MIX, rng.next()), s);
   }
-
-  // Fizik to'siqlar: o'yinchi mashina ichidan o'tib ketmasin (kinematik qutilar)
-  const { RAPIER, world } = physics;
-  for (const car of cars) {
-    car.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -50, 0));
-    world.createCollider(
-      RAPIER.ColliderDesc.cuboid(0.86, 0.7, car.len / 2).setTranslation(0, 0.75, 0).setCollisionGroups(groups(GROUP.VEHICLE, GROUP.PLAYER)),
-      car.body,
-    );
+  for (let i = 0; i < busCount; i++) {
+    const lane = busLanes[i % busLanes.length];
+    const perLane = Math.ceil(busCount / busLanes.length);
+    addCar(lane, 'bus', -WRAP + (Math.floor(i / busLanes.length) + 0.5) * ((2 * WRAP) / perLane));
   }
-
-  // ---------------------------------------------------------------- ko'rinish
-  const paintMat = new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0.55, roughness: 0.32, envMapIntensity: 1.3 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: '#0c1218', metalness: 0.9, roughness: 0.06, envMapIntensity: 1.5 });
-  const tireMat = new THREE.MeshStandardMaterial({ color: '#141414', roughness: 0.9 });
-  const rimMat = new THREE.MeshStandardMaterial({ color: '#c8ccd0', metalness: 1, roughness: 0.3 });
-  const headMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.95, 0.85) });
-  const tailMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.08, 0.05) });
-
-  const byVariant = models.variants.map((_, vi) => cars.filter((c) => c.variant === vi));
-  const meshes = [];
-  const mk = (geo, mat, n, cast = true) => {
-    const m = new THREE.InstancedMesh(geo, mat, Math.max(1, n));
-    m.count = n;
-    m.castShadow = cast;
-    m.receiveShadow = true;
-    m.frustumCulled = false;
-    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    scene.add(m);
-    meshes.push(m);
-    return m;
-  };
-  const bodyMeshes = models.variants.map((v, vi) => mk(v.body, paintMat, byVariant[vi].length));
-  const glassMeshes = models.variants.map((v, vi) => mk(v.glass, glassMat, byVariant[vi].length, false));
-  const frontMeshes = models.variants.map((v, vi) => mk(v.front, headMat, byVariant[vi].length, false));
-  const rearMeshes = models.variants.map((v, vi) => mk(v.rear, tailMat, byVariant[vi].length, false));
-  const tires = mk(models.wheel, tireMat, cars.length * 4);
-  const rims = mk(models.rim, rimMat, cars.length * 4, false);
-  byVariant.forEach((list, vi) =>
-    list.forEach((c, i) => {
-      c.index = i;
-      bodyMeshes[vi].setColorAt(i, c.color);
-      rearMeshes[vi].setColorAt(i, new THREE.Color(1, 1, 1));
-    }),
-  );
-  bodyMeshes.forEach((m) => m.instanceColor && (m.instanceColor.needsUpdate = true));
-
-  // Tungi fara nuri yerda (additive)
-  const beamGeo = new THREE.PlaneGeometry(2.6, 9);
-  beamGeo.rotateX(-Math.PI / 2);
-  beamGeo.translate(0, 0.04, 6.8);
-  const beamMat = new THREE.MeshBasicMaterial({ map: glowTex, color: new THREE.Color(1, 0.9, 0.7), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
-  const beams = mk(beamGeo, beamMat, cars.length, false);
-  beams.renderOrder = 1;
 
   // ---------------------------------------------------------------- svetoforlar
   const lights = buildTrafficLights(scene, physics);
 
   // ---------------------------------------------------------------- yangilash
-  const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
-  const qSpin = new THREE.Quaternion();
-  const qw = new THREE.Quaternion();
-  const AXIS_X = new THREE.Vector3(1, 0, 0);
   const pos = new THREE.Vector3();
-  const one = new THREE.Vector3(1, 1, 1);
-  const off = new THREE.Vector3();
   const YAW = { x1: Math.PI / 2, 'x-1': -Math.PI / 2, z1: 0, 'z-1': Math.PI };
-  const brakeCol = new THREE.Color();
   let time = 0;
 
   function carWorld(car, out) {
     return car.lane.axis === 'x' ? out.set(car.s, 0, car.lane.c) : out.set(car.lane.c, 0, car.s);
   }
 
-  // "Harakat pufagi": mashinalar o'yinchi atrofida to'planadi. Uzoqlashgan mashina o'yinchi
-  // yaqinidagi tasmaga ko'chiriladi: kamera ko'rmaydigan joyga (orqa/yon) yoki tuman ichiga.
+  // "Harakat pufagi": uzoqlashgan mashina o'yinchi yaqinidagi tasmaga, kamera ko'rmaydigan joyga ko'chadi
   const BUBBLE = 150;
   const camDir = new THREE.Vector3();
   const visible = (x, z) => {
@@ -143,8 +101,9 @@ export function createTraffic(scene, { physics, quality, glowTex, getPlayer, cam
     for (const car of cars) {
       carWorld(car, pos);
       if (Math.abs(pos.x - player.x) < BUBBLE && Math.abs(pos.z - player.z) < BUBBLE) continue;
-      const near = lanes.filter((l) => Math.abs(l.c - (l.axis === 'x' ? player.z : player.x)) < 130);
-      if (!near.length) return;
+      const pool = car.isBus ? busLanes : driveLanes;
+      const near = pool.filter((l) => Math.abs(l.c - (l.axis === 'x' ? player.z : player.x)) < 130);
+      if (!near.length) continue;
       const lane = near[Math.floor(rng.next() * near.length)];
       const ps = lane.axis === 'x' ? player.x : player.z;
       const sNew = ps + (rng.next() < 0.5 ? -1 : 1) * rng.range(35, 140);
@@ -156,20 +115,22 @@ export function createTraffic(scene, { physics, quality, glowTex, getPlayer, cam
       car.lane = lane;
       car.s = sNew;
       car.v = lane.speed * 0.6;
-      car.vmax = lane.speed * rng.range(0.85, 1.08);
+      car.vmax = Math.min(car.spec.vmax, lane.speed * rng.range(0.85, 1.08));
+      car.served = null;
       lane.cars.push(car);
     }
   }
 
-  function update(dt, night) {
+  function update(dt) {
     time += dt;
-    const player = getPlayer();
+    const obstacles = getObstacles();
+    const player = obstacles[0];
     if (player && (relocateTimer -= dt) <= 0) {
       relocateTimer = 0.25;
       relocateFar(player);
     }
 
-    for (const lane of lanes) {
+    for (const lane of driveLanes) {
       const list = lane.cars;
       list.sort((a, b) => (a.s - b.s) * lane.dir);
       for (let i = 0; i < list.length; i++) {
@@ -194,13 +155,32 @@ export function createTraffic(scene, { physics, quality, glowTex, getPlayer, cam
           if (sig === 'R' || (sig === 'Y' && canStop)) gap = Math.min(gap, d + 0.3);
           break;
         }
-        // 3) o'yinchi yo'lda
-        if (player) {
-          const pc = lane.axis === 'x' ? player.z : player.x;
-          const ps = lane.axis === 'x' ? player.x : player.z;
-          if (Math.abs(pc - lane.c) < 1.7) {
-            const d = (ps - front) * lane.dir;
-            if (d > -1 && d < 18) gap = Math.min(gap, Math.max(0, d - 1.2));
+        // 3) avtobus bekati
+        if (car.isBus) {
+          if (car.dwell > 0) {
+            car.dwell -= dt;
+            gap = 0;
+          } else {
+            for (const bx of lane.busStops) {
+              const d = (bx - front) * lane.dir;
+              if (d < -1 || d > 45) continue;
+              if (car.served === bx) break;
+              gap = Math.min(gap, d + MIN_GAP + 0.2);
+              if (d < 0.8 && car.v < 0.3) {
+                car.dwell = BUS_DWELL;
+                car.served = bx;
+              }
+              break;
+            }
+          }
+        }
+        // 4) to'siqlar yo'lda (o'yinchi, o'yinchi mashinasi, sherik)
+        for (const ob of obstacles) {
+          const pc = lane.axis === 'x' ? ob.z : ob.x;
+          const ps = lane.axis === 'x' ? ob.x : ob.z;
+          if (Math.abs(pc - lane.c) < 1.3 + (ob.r || 0.4)) {
+            const d = (ps - front) * lane.dir - (ob.r || 0.4);
+            if (d > -1.5 && d < 22) gap = Math.min(gap, Math.max(0, d - 1.0));
           }
         }
 
@@ -213,57 +193,53 @@ export function createTraffic(scene, { physics, quality, glowTex, getPlayer, cam
         if (gap < 0.3) car.v = 0;
         car.braking = car.v < prevV - 0.5 * dt || (car.v < 0.3 && gap < 8);
         car.s += lane.dir * car.v * dt;
-        if (car.s * lane.dir > WRAP) car.s -= lane.dir * WRAP * 2;
-        car.wheelRot += (car.v * dt) / 0.33;
+        if (car.s * lane.dir > WRAP) {
+          car.s -= lane.dir * WRAP * 2;
+          car.served = null;
+        }
+        car.h.spin += (car.v * dt) / car.spec.r;
       }
     }
 
-    // Instansiyalar
+    // Ko'rinish va fizika
     for (const car of cars) {
-      const vi = car.variant;
-      const i = car.index;
       carWorld(car, pos);
-      const yaw = YAW[car.lane.axis + car.lane.dir];
-      q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
-      m4.compose(pos, q, one);
-      bodyMeshes[vi].setMatrixAt(i, m4);
-      glassMeshes[vi].setMatrixAt(i, m4);
-      frontMeshes[vi].setMatrixAt(i, m4);
-      rearMeshes[vi].setMatrixAt(i, m4);
-      beams.setMatrixAt(car.gi, m4);
-      brakeCol.setScalar(car.braking ? 3.2 : 1);
-      rearMeshes[vi].setColorAt(i, brakeCol);
-      // g'ildiraklar
-      const wz = models.variants[vi].wheelZ;
-      qSpin.setFromAxisAngle(AXIS_X, car.wheelRot);
-      qw.copy(q).multiply(qSpin);
-      const k = car.gi * 4;
-      let w = 0;
-      for (const sx of [-0.8, 0.8]) {
-        for (const sz of [wz, -wz]) {
-          off.set(sx, 0.33, sz).applyQuaternion(q).add(pos);
-          m4.compose(off, qw, one);
-          tires.setMatrixAt(k + w, m4);
-          rims.setMatrixAt(k + w, m4);
-          w++;
-        }
-      }
-      // fizika
+      q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, YAW[car.lane.axis + car.lane.dir]);
+      car.h.position.copy(pos);
+      car.h.quaternion.copy(q);
+      car.h.braking = car.braking;
       car.body.setNextKinematicTranslation({ x: pos.x, y: pos.y, z: pos.z });
       car.body.setNextKinematicRotation({ x: q.x, y: q.y, z: q.z, w: q.w });
     }
-    for (const m of meshes) m.instanceMatrix.needsUpdate = true;
-    rearMeshes.forEach((m) => m.instanceColor && (m.instanceColor.needsUpdate = true));
-
-    headMat.color.setRGB(1, 0.95, 0.85).multiplyScalar(0.8 + night * 4.5);
-    tailMat.color.setRGB(1, 0.08, 0.05).multiplyScalar(0.7 + night * 2.2);
-    beamMat.opacity = night * 0.22;
-    beams.visible = night > 0.05;
-
     lights.update(time);
   }
 
-  return { update, cars, lanes };
+  /** Shu nuqta yaqinidagi to'xtab turgan (yoki juda sekin) mashina — o'tirish uchun */
+  function stoppedNear(p, maxD = 3.2) {
+    let best = null;
+    let bd = maxD;
+    for (const car of cars) {
+      if (car.v > 0.4 || car.isBus) continue;
+      const d = car.h.position.distanceTo(p);
+      if (d < bd + car.len / 2) {
+        bd = d - car.len / 2;
+        best = car;
+      }
+    }
+    return best;
+  }
+
+  /** Mashinani yo'l harakatidan olib, o'yinchiga beradi (ko'rinish handle'i saqlanadi) */
+  function take(car) {
+    const i = cars.indexOf(car);
+    if (i < 0) return null;
+    cars.splice(i, 1);
+    car.lane.cars.splice(car.lane.cars.indexOf(car), 1);
+    world.removeRigidBody(car.body);
+    return car.h;
+  }
+
+  return { update, cars, lanes, stoppedNear, take, signalAt: (x, z, axis) => signal(x, z, axis, time) };
 }
 
 // ---------------------------------------------------------------- svetofor ustunlari
@@ -275,7 +251,6 @@ function buildTrafficLights(scene, physics) {
     for (const z of LINES) {
       const hw = roadWidthX() / 2;
       const hz = roadWidthZ(z) / 2;
-      // sharqqa ketayotganlar uchun (g'arbdan keladi): janubi-g'arbiy burchak, g'arbga qaragan
       heads.push({ x: x - hw - 1.2, z: z - hz - 0.9, yaw: -Math.PI / 2, ix: x, iz: z, axis: 'x' });
       heads.push({ x: x + hw + 1.2, z: z + hz + 0.9, yaw: Math.PI / 2, ix: x, iz: z, axis: 'x' });
       heads.push({ x: x + hw + 0.9, z: z - hz - 1.2, yaw: Math.PI, ix: x, iz: z, axis: 'z' });
@@ -331,4 +306,3 @@ function buildTrafficLights(scene, physics) {
   }
   return { update, heads };
 }
-

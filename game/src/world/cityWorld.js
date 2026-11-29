@@ -3,6 +3,8 @@ import { createSky } from './sky.js';
 import { createCity } from './city/index.js';
 import { createTraffic } from './traffic/index.js';
 import { createPeople } from './people/index.js';
+import { createCarRenderer } from '../vehicles/render.js';
+import { createParked } from '../vehicles/parked.js';
 
 // O'yin dunyosi: osmon + Toshkent Siti + ko'cha hayoti.
 // (Keyingi bosqichlarda boshqa tumanlar zona sifatida qo'shiladi.)
@@ -13,9 +15,23 @@ export function createCityWorld(physics, quality, renderer, tod, { npcModels = n
   const sky = createSky(scene, renderer, quality, tod);
   const city = createCity(scene, { physics, renderer, quality, tod });
 
-  let focus = null; // o'yinchi pozitsiyasi (oxirgi kadr)
-  const traffic = createTraffic(scene, { physics, quality, glowTex: city.glow, getPlayer: () => focus, camera });
-  const people = createPeople(scene, { physics, quality, blocks: city.blocks, benches: city.benches, models: npcModels, animGltf, getPlayer: () => focus, camera, genders: npcGenders });
+  let focus = null; // o'yinchi pozitsiyasi (oxirgi kadr; mashinada bo'lsa — mashina)
+  let extraObstacles = null; // vehicles: qoldirilgan va sherik mashinalari
+  const parkedDensity = quality.rank >= 2 ? 1 : quality.rank === 1 ? 0.75 : 0.5;
+  const carRenderer = createCarRenderer(scene, { maxCars: quality.cars + 8 + 260, glowTex: city.glow, shadows: quality.shadows });
+  const traffic = createTraffic(scene, {
+    physics,
+    quality,
+    renderer: carRenderer,
+    camera,
+    getObstacles: () => {
+      const list = focus ? [{ x: focus.x, z: focus.z, r: 0.4 }] : [];
+      return extraObstacles ? extraObstacles(list) : list;
+    },
+  });
+  const parked = createParked({ physics, renderer: carRenderer, lanes: traffic.lanes, density: parkedDensity });
+  let carSource = () => [];
+  const people = createPeople(scene, { physics, quality, blocks: city.blocks, benches: city.benches, models: npcModels, animGltf, getPlayer: () => focus, getCars: () => carSource(), camera, genders: npcGenders });
 
   function update(dt, t, playerPos) {
     focus = playerPos;
@@ -23,9 +39,15 @@ export function createCityWorld(physics, quality, renderer, tod, { npcModels = n
     city.update(dt, t);
     city.trees.update(dt, camera, tod);
     city.ground.update(dt, camera);
-    traffic.update(dt, tod.state.night);
+    traffic.update(dt);
+    parked.update(dt, camera.position);
+    carRenderer.update(tod.state.night);
     people.update(dt);
   }
 
-  return { scene, camera, sky, city, traffic, people, spawn: city.spawn, update, ready: city.ready };
+  return {
+    scene, camera, sky, city, traffic, parked, carRenderer, people, spawn: city.spawn, update, ready: city.ready,
+    setObstacleSource: (fn) => (extraObstacles = fn),
+    setCarSource: (fn) => (carSource = fn),
+  };
 }

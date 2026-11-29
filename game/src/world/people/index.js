@@ -22,7 +22,7 @@ const NEAR_R = 48; // shu masofagacha skinned
 const FAR_R = 140; // shu masofagacha siluet
 
 /** models: { m: {gltf, height}, f: {gltf, height} } — piyodalar uchun yengil (LOD) modellar */
-export function createPeople(scene, { physics, quality, blocks, benches, models, animGltf, getPlayer, camera, genders = ['f'] }) {
+export function createPeople(scene, { physics, quality, blocks, benches, models, animGltf, getPlayer, getCars = () => [], camera, genders = ['f'] }) {
   const rng = createRng(31337);
   const total = quality.pedsNear + quality.pedsFar;
 
@@ -136,7 +136,7 @@ export function createPeople(scene, { physics, quality, blocks, benches, models,
         // o'yinchi ichidan o'tib ketmasin
         av.body = physics.world.createRigidBody(physics.RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -60, 0));
         physics.world.createCollider(
-          physics.RAPIER.ColliderDesc.capsule(0.55, 0.28).setTranslation(0, 0.86, 0).setCollisionGroups(groups(GROUP.NPC, GROUP.PLAYER)),
+          physics.RAPIER.ColliderDesc.capsule(0.55, 0.28).setTranslation(0, 0.86, 0).setCollisionGroups(groups(GROUP.NPC, GROUP.PLAYER | GROUP.VEHICLE)),
           av.body,
         );
         av.owner = null;
@@ -221,8 +221,23 @@ export function createPeople(scene, { physics, quality, blocks, benches, models,
       relocate(px, pz);
     }
 
+    // 0) yaqinlashayotgan mashinadan qochish (trotuarga chiqqan o'yinchi mashinasi)
+    const movingCars = getCars();
     // 1) harakat
     for (const p of peds) {
+      for (const c of movingCars) {
+        const dx = p.x - c.x;
+        const dz = p.z - c.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 > 144) continue;
+        const sp = Math.hypot(c.vx, c.vz);
+        const along = (dx * c.vx + dz * c.vz) / sp; // mashina oldida qancha
+        const lat = (dx * c.vz - dz * c.vx) / sp; // yon masofa
+        if (along > -1 && Math.abs(lat) < 2.6 && p.kind !== 'sit') {
+          p.side = THREE.MathUtils.clamp(p.side + (lat >= 0 ? 1 : -1) * dt * 6 * (p.dir || 1), -2.2, 2.2);
+          p.pause = Math.max(p.pause, 0.8);
+        }
+      }
       if (p.kind === 'walk') {
         if (p.pause > 0) p.pause -= dt;
         else {

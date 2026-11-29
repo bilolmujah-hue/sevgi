@@ -15,7 +15,10 @@ export function createInput(canvas) {
     look: { dx: 0, dy: 0 }, // shu kadrdagi kamera surilishi (piksel)
     lookActive: false, // barmoq/sichqoncha kamerani aylantiryaptimi
     usingTouch: false,
+    handbrake: false, // bosib turiladi (Space yoki tugma)
+    horn: false, // bosib turiladi (H yoki tugma)
   };
+  const hold = { handbrake: false, horn: false }; // ekrandagi tugmalardan
 
   const keys = new Set();
   const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
@@ -103,6 +106,8 @@ export function createInput(canvas) {
     state.move.x = x;
     state.move.y = y;
     state.run = run;
+    state.handbrake = hold.handbrake || keys.has('Space');
+    state.horn = hold.horn || keys.has('KeyH');
     return state;
   }
 
@@ -113,5 +118,12 @@ export function createInput(canvas) {
     state.look.dy = 0;
   }
 
-  return { state, poll, endFrame, pressJump: () => (state.jump = true) };
+  return {
+    state,
+    poll,
+    endFrame,
+    pressJump: () => (state.jump = true),
+    setHold: (name, v) => (hold[name] = v),
+    isDown: (code) => keys.has(code),
+  };
 }

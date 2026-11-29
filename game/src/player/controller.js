@@ -66,8 +66,11 @@ export function createPlayerController(physics, spawn = { x: 0, y: 0, z: 0 }) {
     if (inp.jump) wantJump = true;
   }
 
+  let enabled = true;
+
   /** Qat'iy qadam (60 Hz) */
   function fixedUpdate(dt) {
+    if (!enabled) return; // mashinada yoki boshqa joyda (pozitsiyani tashqi tizim boshqaradi)
     prev.copy(curr);
 
     // Kamera yo'nalishiga nisbatan istalgan yo'nalish
@@ -160,5 +163,16 @@ export function createPlayerController(physics, spawn = { x: 0, y: 0, z: 0 }) {
     state.yaw = y;
   }
 
-  return { state, collider, setInput, interpolate, teleport, setYaw };
+  /** O'chirilganda: to'qnashmaydi, harakatlanmaydi (mashinada o'tirganda) */
+  function setEnabled(v) {
+    if (enabled === v) return;
+    enabled = v;
+    collider.setEnabled(v);
+    vel.set(0, 0, 0);
+    vy = 0;
+    state.speed = 0;
+    state.moving = false;
+  }
+
+  return { state, collider, setInput, interpolate, teleport, setYaw, setEnabled, get enabled() { return enabled; } };
 }
