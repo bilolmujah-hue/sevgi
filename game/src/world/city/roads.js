@@ -69,9 +69,14 @@ export function buildRoads({ buckets, physics, props }) {
         mark(x + s, z - wz / 2 - 2.2, 0.55, 3);
         mark(x + s, z + wz / 2 + 2.2, 0.55, 3);
       }
-      // to'xtash chiziqlari
-      mark(x - wx / 2 - 4.3, z + (z === 0 ? MEDIAN_W / 2 + 5 : LANE_W), 0.4, z === 0 ? 10 : LANE_W * 2 - 0.4);
-      mark(x + wx / 2 + 4.3, z - (z === 0 ? MEDIAN_W / 2 + 5 : LANE_W), 0.4, z === 0 ? 10 : LANE_W * 2 - 0.4);
+      // To'xtash chiziqlari. O'ng tomonlama harakat: sharqqa ketayotganlar janubiy (-z)
+      // tasmalarda, shimolga ketayotganlar g'arbiy (-x) tasmalarda.
+      const half = z === 0 ? MEDIAN_W / 2 + 5.25 : LANE_W;
+      const span = z === 0 ? 10.5 : LANE_W * 2 - 0.4;
+      mark(x - wx / 2 - 4.3, z - half, 0.4, span);
+      mark(x + wx / 2 + 4.3, z + half, 0.4, span);
+      mark(x - LANE_W, z - wz / 2 - 4.3, LANE_W * 2 - 0.4, 0.4);
+      mark(x + LANE_W, z + wz / 2 + 4.3, LANE_W * 2 - 0.4, 0.4);
     }
   }
 

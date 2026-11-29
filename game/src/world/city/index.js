@@ -107,8 +107,8 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
     shopMat.emissiveIntensity = 0.2 + win * 0.45;
     lightStripMat.color.setScalar(0.25 + night * 1.4);
     // Kechqurun asfalt biroz ho'l ko'rinadi (aks beradi)
-    const wet = 0.35 + night * 0.4;
-    road.asphalt.roughness = 1.0 - wet * 0.45;
+    const wet = 0.1 + night * 0.65;
+    road.asphalt.roughness = 1.0 - wet * 0.55;
     signs.update(night, wet, t);
     props.update(night, t);
     if (ledMesh) {
@@ -117,7 +117,7 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
     }
   }
 
-  return { update, spawn: SPAWN, blocks, buildMs };
+  return { update, spawn: SPAWN, blocks, buildMs, glow };
 }
 
 // ---------------------------------------------------------------- uzoqdagi shahar

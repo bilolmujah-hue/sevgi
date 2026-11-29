@@ -8,6 +8,10 @@ export const QUALITY = {
     id: 'low',
     label: 'Past',
     maxPixelRatio: 1,
+    // Ko'cha hayoti (telefondagi haqiqiy FPS'ga qarab sozlanadi)
+    cars: 14,
+    pedsNear: 4, // animatsiyali (skinned) piyodalar
+    pedsFar: 40, // arzon siluetlar
     shadows: false,
     shadowMapSize: 0,
     postprocessing: false,
@@ -17,6 +21,9 @@ export const QUALITY = {
     id: 'medium',
     label: "O'rta",
     maxPixelRatio: 1.25,
+    cars: 26,
+    pedsNear: 7,
+    pedsFar: 90,
     shadows: true,
     shadowMapSize: 1024,
     postprocessing: true,
@@ -26,6 +33,9 @@ export const QUALITY = {
     id: 'high',
     label: 'Yuqori',
     maxPixelRatio: 1.5,
+    cars: 40,
+    pedsNear: 12,
+    pedsFar: 140,
     shadows: true,
     shadowMapSize: 2048,
     postprocessing: true,
@@ -76,7 +86,14 @@ export function resolveQuality() {
     saved = localStorage.getItem(STORAGE_KEY);
   } catch {}
   const tier = QUALITY[param] ? param : QUALITY[saved] ? saved : detected.tier;
-  return { ...QUALITY[tier], gpu: detected.gpu, auto: !QUALITY[param] && !QUALITY[saved] };
+  const q = { ...QUALITY[tier], gpu: detected.gpu, auto: !QUALITY[param] && !QUALITY[saved] };
+  // Sozlash/sinov uchun: ?cars=20&pedsNear=6&pedsFar=80
+  const params = new URLSearchParams(location.search);
+  for (const k of ['cars', 'pedsNear', 'pedsFar']) {
+    const v = parseInt(params.get(k), 10);
+    if (Number.isFinite(v) && v >= 0) q[k] = Math.min(v, 200);
+  }
+  return q;
 }
 
 export function saveQuality(tier) {

@@ -68,16 +68,17 @@ export function makeGroundTextures() {
     256,
     256,
     (g, w, h) => {
-      g.fillStyle = '#d0d0d0';
+      g.fillStyle = '#ffffff';
       g.fillRect(0, 0, w, h);
+      // ko'lmaklar 0.75: material roughness bilan ko'paytiriladi (kunduzi ~1 → bilinmaydi, tunda ~0.45 → yaltiraydi)
       for (let i = 0; i < 9; i++) {
         const x = rng.range(0, w);
         const y = rng.range(0, h);
         const r = rng.range(14, 46);
         const gr = g.createRadialGradient(x, y, 0, x, y, r);
-        gr.addColorStop(0, 'rgba(40,40,40,0.95)');
-        gr.addColorStop(0.7, 'rgba(70,70,70,0.6)');
-        gr.addColorStop(1, 'rgba(208,208,208,0)');
+        gr.addColorStop(0, 'rgba(190,190,190,0.95)');
+        gr.addColorStop(0.7, 'rgba(215,215,215,0.6)');
+        gr.addColorStop(1, 'rgba(255,255,255,0)');
         g.fillStyle = gr;
         g.beginPath();
         g.ellipse(x, y, r * rng.range(1, 2.2), r, rng.range(0, 3), 0, 7);
