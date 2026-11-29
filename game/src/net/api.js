@@ -24,6 +24,16 @@ async function request(path, { method = 'GET', body, token } = {}) {
 
 /** O'yinga kirish. Qaytaradi: { offline, avatar, ism, error? } */
 export async function startSession() {
+  // Faqat lokal sinov yig'masida (VITE_DEV_LOGIN): ?dev=<chat_id> bilan dev serverga kirish.
+  // Prod yig'masida bu blok butunlay olib tashlanadi (import.meta.env doimiy).
+  if (import.meta.env.VITE_DEV_LOGIN) {
+    const dev = new URLSearchParams(location.search).get('dev');
+    if (dev) {
+      const r = await request('/api/game/dev/login', { method: 'POST', body: { chat_id: Number(dev) } });
+      session = { offline: false, token: r.data.token, chatId: r.data.chat_id, ism: r.data.ism, avatar: r.data.avatar };
+      return session;
+    }
+  }
   if (!inTelegram) {
     session = { offline: true, avatar: readLocal(), reason: 'telegram' };
     return session;

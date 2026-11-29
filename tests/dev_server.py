@@ -1,0 +1,66 @@
+"""
+FAQAT LOKAL SINOV UCHUN: o'yin API'sini (haqiqiy game_api kodi) xotiradagi soxta baza bilan ishga
+tushiradi va Telegram'siz kirish (dev login) beradi. Ikki brauzer oynasida "birga o'ynash"ni
+sinash uchun. Prod'ga (main.py) ulanmaydi, Railway'da ishga tushmaydi.
+
+    .venv/Scripts/python tests/dev_server.py        # http://localhost:8765
+"""
+
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.environ.update({"BOT_TOKEN": "123:DEV", "ADMIN_ID": "1", "DATABASE_URL": "postgresql://dev/dev", "JWT_SECRET": "dev-secret", "BOT_USERNAME": "sevgi_dev_bot"})
+
+from fastapi import FastAPI  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from pydantic import BaseModel  # noqa: E402
+
+import auth  # noqa: E402
+import game_api  # noqa: E402
+from fake_db import FakeDB  # noqa: E402
+
+fake = FakeDB({42: {"chat_id": 42, "ism": "Ali"}, 43: {"chat_id": 43, "ism": "Malika"}, 44: {"chat_id": 44, "ism": "Begona"}})
+game_api.db = fake
+messenger_log = []
+
+
+async def messenger_send(chat_id, data):
+    messenger_log.append((chat_id, data))
+    print(f"[messenjer → {chat_id}] {data}")
+
+
+game_api.set_messenger_sender(messenger_send)
+
+app = FastAPI(title="Sevgi Shahri DEV")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.include_router(game_api.router)
+
+
+class DevLogin(BaseModel):
+    chat_id: int
+
+
+@app.post("/api/game/dev/login")
+async def dev_login(d: DevLogin):
+    await fake.ensure_player(d.chat_id)
+    p = await fake.get_player(d.chat_id)
+    return {"token": auth.create_game_token(d.chat_id), "chat_id": d.chat_id, "ism": fake.users[d.chat_id]["ism"], "avatar": game_api._avatar_out(p)}
+
+
+@app.get("/api/dev/messenger_token")
+async def messenger_token(chat_id: int):
+    return {"token": auth.create_token(chat_id)}
+
+
+@app.get("/api/dev/messenger_log")
+async def get_log():
+    return [{"to": c, "data": d} for c, d in messenger_log]
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host="127.0.0.1", port=8765, log_level="warning")

@@ -557,9 +557,23 @@ body.dark .reaction-item { background: var(--bg-2); }
         <div class="user-profile-name" id="user-profile-name"></div>
         <div class="user-profile-username" id="user-profile-username"></div>
         <div class="user-profile-info" id="user-profile-info"></div>
-        <div class="modal-buttons" style="margin-top:16px;">
+        <button class="btn-primary" id="btn-game-invite" onclick="inviteToGame()" style="width:100%;margin-top:16px;padding:12px;border:0;border-radius:12px;font-weight:600;cursor:pointer;">🎮 Birga o'ynash</button>
+        <div class="modal-buttons" style="margin-top:10px;">
             <button class="btn-cancel" onclick="closeUserProfile()">Yopish</button>
             <button class="btn-primary" onclick="startChatFromProfile()">Xabar yozish</button>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== O'YIN TAKLIFI (Sevgi Shahri) ==================== -->
+<div id="game-invite-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="game-invite-title">
+    <div class="modal-box">
+        <div class="icon" style="font-size:34px;">💌</div>
+        <h3 id="game-invite-title">O'yinga taklif</h3>
+        <div class="subtitle">Sevgi Shahri — birga o'ynash</div>
+        <div class="modal-buttons" style="margin-top:16px;">
+            <button class="btn-cancel" onclick="declineGameInvite()">Rad etish</button>
+            <button class="btn-primary" onclick="acceptGameInvite()">Qabul qilish</button>
         </div>
     </div>
 </div>
@@ -1296,6 +1310,51 @@ function startChatFromProfile() {
     const u = _profileUser; closeUserProfile();
     openChat({ chat_id: u.chat_id, ism: u.ism, familya: u.familya, username: u.username, profil_rasm: u.profil_rasm, online: u.online, oxirgi_faollik: u.oxirgi_faollik });
 }
+// ==================== SEVGI SHAHRI: BIRGA O'YNASH ====================
+function openGameLink(link) {
+    const tg = window.Telegram?.WebApp;
+    if (tg?.openTelegramLink) tg.openTelegramLink(link);
+    else window.open(link, '_blank');
+}
+async function inviteToGame() {
+    if (!_profileUser) return;
+    const btn = document.getElementById('btn-game-invite');
+    btn.disabled = true;
+    const res = await apiFetch('/api/game/invite', { method: 'POST', body: JSON.stringify({ to_chat_id: _profileUser.chat_id }) });
+    btn.disabled = false;
+    if (!res || !res.link) { toast(res?.detail || "Taklif yuborilmadi"); return; }
+    toast("Taklif yuborildi 💌 O'yin ochilmoqda…");
+    closeUserProfile();
+    openGameLink(res.link);
+}
+let _gameInvite = null;
+let _gameInviteTimer = null;
+function showGameInvite(data) {
+    _gameInvite = data;
+    document.getElementById('game-invite-title').textContent = `${data.from_ism || "Do'stingiz"} sizni o'yinga taklif qilmoqda 💌`;
+    document.getElementById('game-invite-modal').classList.add('active');
+    clearTimeout(_gameInviteTimer);
+    _gameInviteTimer = setTimeout(hideGameInvite, (data.ttl || 300) * 1000);
+}
+function hideGameInvite() {
+    document.getElementById('game-invite-modal').classList.remove('active');
+    _gameInvite = null;
+    clearTimeout(_gameInviteTimer);
+}
+function acceptGameInvite() {
+    if (!_gameInvite) return;
+    const link = _gameInvite.link;
+    hideGameInvite();
+    openGameLink(link);
+}
+async function declineGameInvite() {
+    if (!_gameInvite) return;
+    const roomId = _gameInvite.room_id;
+    hideGameInvite();
+    await apiFetch('/api/game/invite/decline', { method: 'POST', body: JSON.stringify({ room_id: roomId }) });
+    toast('Taklif rad etildi');
+}
+
 function openChatPartnerProfile() {
     if (IS_GROUP) return;
     if (!CURRENT_CHAT) return;
@@ -2292,6 +2351,8 @@ function connectWS() {
     WS.onmessage = (e) => {
         try {
             const data = JSON.parse(e.data);
+            if (data.type === 'game_invite') showGameInvite(data);
+            if (data.type === 'game_invite_expired' && _gameInvite && _gameInvite.room_id === data.room_id) { hideGameInvite(); toast("O'yin taklifining muddati tugadi"); }
             if (data.type === 'new_message') {
                 if (CURRENT_CHAT && !IS_GROUP && data.message.from_chat === CURRENT_CHAT.chat_id) {
                     addMessageToDOM(data.message); markAsRead();

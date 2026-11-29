@@ -1,6 +1,8 @@
 import './ui/styles.css';
 import { installHeightFog } from './world/fog.js';
-import { initTelegram, requestFullscreen, onActiveChange, telegramInfo } from './core/telegram.js';
+import * as THREE from 'three';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { initTelegram, requestFullscreen, onActiveChange, telegramInfo, getStartParam } from './core/telegram.js';
 import { resolveQuality, isMobile, QUALITY } from './core/quality.js';
 import { createRenderer } from './core/renderer.js';
 import { createLoop } from './core/loop.js';
@@ -24,6 +26,8 @@ import { createAssetLoader } from './core/assets.js';
 import { startSession, saveAvatar } from './net/api.js';
 import { createCreator } from './ui/creator.js';
 import { createSettings } from './ui/settings.js';
+import { createCoop } from './net/coop.js';
+import { createCoopUi } from './ui/coop.js';
 
 installHeightFog(); // materiallar kompilyatsiya qilinishidan oldin
 
@@ -138,6 +142,35 @@ async function boot() {
     paused = false;
   };
   const settings = createSettings({ quality, onEditAvatar: () => openCreator(false), onOpenChange: (v) => (paused = v) });
+
+  // ---------------------------------------------------------------- birga o'ynash
+  const coopUi = createCoopUi(hud);
+  let dancePromise = null;
+  const coop = charFiles
+    ? createCoop({
+        player,
+        ui: coopUi,
+        benches: world.city.benches,
+        getMyCharacter: () => avatar,
+        loadDance: () => (dancePromise ??= assets.loadGLTF('models/anims/dance.glb')),
+        addDanceTo: (g) => {
+          for (const m of Object.values(models)) m.character.addAnimations(g);
+          coop.partner?.character.addAnimations(g);
+        },
+        createPartner: (partnerAvatar, ism) => {
+          const a = partnerAvatar ? normalizeAvatar(partnerAvatar) : randomAvatar(ism.length * 7919, charFiles.genders);
+          const g = models[a.gender] ? a.gender : charFiles.genders[0];
+          const character = createCharacter(charFiles.full[g], [charFiles.anim], { model: cloneSkinned(charFiles.full[g].scene), clips: models[g].character.clips, height: 1.68 });
+          const rig = createAvatarRig(character);
+          rig.apply({ ...a, gender: g });
+          character.root.add(nameTag(ism));
+          world.scene.add(character.root);
+          return { character, rig };
+        },
+      })
+    : null;
+  coopUi.bind(coop);
+  const roomId = (getStartParam().startsWith('room_') ? getStartParam().slice(5) : '') || new URLSearchParams(location.search).get('room') || '';
   if (session.offline && session.reason !== 'telegram') hud.toast(`${session.error}. Saqlash faqat shu qurilmada.`, 5000);
   const adaptive = createAdaptiveQuality({
     quality,
@@ -173,10 +206,18 @@ async function boot() {
       }
       if (paused) return;
       const inp = input.poll();
+      if (coop?.inputLocked()) {
+        inp.move.x = inp.move.y = 0;
+        inp.jump = false;
+      }
       player.setInput(inp, followCam.forwardYaw());
       const alpha = physics.step(dt);
       player.interpolate(alpha);
-      avatar.update(dt, player.state);
+      coop?.update(dt);
+      const fs = coop?.followSpeed();
+      avatar.update(dt, fs == null ? player.state : { ...player.state, speed: fs, grounded: true, airborne: 0 });
+      coop?.applyMyPose(dt, avatar);
+      coopUi.update();
       followCam.update(dt, player.state, inp);
 
       tod.update(dt);
@@ -198,12 +239,39 @@ async function boot() {
   onActiveChange((active) => (active ? loop.start() : loop.stop()));
 
   // Test va debug uchun (?debug bilan Playwright skriptlari ishlatadi)
-  window.__sevgi = { player, physics, input, tod, world, renderer, followCam, get avatar() { return avatar; }, models, creator, session, get myAvatar() { return myAvatar; } };
+  window.__sevgi = { player, physics, input, tod, world, renderer, followCam, get avatar() { return avatar; }, models, creator, session, coop, get myAvatar() { return myAvatar; } };
 
   renderer.compile(world.scene, world.camera);
   loop.start();
   requestAnimationFrame(() => loading.done());
-  if (needCreator) openCreator(true);
+  if (needCreator) await openCreator(true);
+  if (roomId && coop) {
+    if (session.offline) hud.toast("Birga o'ynash uchun o'yinni Telegram'dagi taklif havolasidan oching", 6000);
+    else await coop.join(roomId);
+  }
+}
+
+/** Sherik ismi boshi ustida */
+function nameTag(text) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(10,16,38,0.72)';
+  g.beginPath();
+  g.roundRect(8, 8, 240, 48, 24);
+  g.fill();
+  g.fillStyle = '#ffffff';
+  g.font = '600 28px system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.fillText(`💞 ${text}`.slice(0, 18), 128, 42);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, toneMapped: false, fog: false }));
+  s.scale.set(1.1, 0.28, 1);
+  s.position.y = 2.05;
+  s.renderOrder = 10;
+  return s;
 }
 
 boot().catch((e) => {

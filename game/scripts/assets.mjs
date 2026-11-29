@@ -107,6 +107,10 @@ if (existsSync(src('threejs/Michelle.glb'))) {
   // Piyodalar uchun yengil versiya: ~20% uchburchak, 256 px tekstura, animatsiyasiz
   await character(src('threejs/Michelle.glb'), out('characters/qiz_lod.glb'), {}, { lodRatio: 0.2, textureSize: 256 });
 }
+if (existsSync(src('threejs/Michelle.glb'))) {
+  // Raqs: alohida fayl, faqat birinchi marta raqsga tushganda yuklanadi (boshlang'ich yuklanishga kirmaydi)
+  await animations(src('threejs/Michelle.glb'), out('anims/dance.glb'), { SambaDance: 'Dance' });
+}
 if (existsSync(src('threejs/Soldier.glb'))) {
   await animations(src('threejs/Soldier.glb'), out('anims/base.glb'), { Idle: 'Idle', Walk: 'Walk', Run: 'Run' });
 }

@@ -63,6 +63,11 @@ export function onActiveChange(cb) {
   }
 }
 
+/** Mini App havolasidagi startapp parametri (t.me/<bot>/oyin?startapp=room_xxx) */
+export function getStartParam() {
+  return tg?.initDataUnsafe?.start_param || '';
+}
+
 /** Serverga yuboriladigan imzolangan initData (server uni tekshiradi) */
 export function getInitData() {
   return tg?.initData ?? '';

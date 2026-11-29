@@ -123,10 +123,19 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = Ma
     current = name;
   }
 
+  let curYaw = 0;
+  let forced = null; // tashqaridan majburlangan animatsiya (masalan raqs)
+
   /** Har kadr: harakat holati bo'yicha animatsiya tanlash */
   function update(dt, s) {
     root.position.copy(s.position);
     root.rotation.y = s.yaw + yawOffset;
+    curYaw = s.yaw;
+    if (forced && actions[forced]) {
+      play(forced);
+      mixer.update(dt);
+      return;
+    }
 
     if (!s.grounded && s.airborne > 0.15) {
       // Sakrash animatsiyasi hali yo'q (Mixamo'dan keladi): yugurishni sekinlatib ushlab turamiz
@@ -174,7 +183,57 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = Ma
     rotWorld(legs[3], _axis, 1.5 * w);
   }
 
-  return { root, holder, model, mixer, actions, clips, play, update, applySit, get current() { return current; } };
+  // ---------------------------------------------------------------- juftlik pozalari
+  const cb = {
+    spine2: findBone(model, 'Spine2'), head: findBone(model, 'Head'),
+    lArm: findBone(model, 'LeftArm'), rArm: findBone(model, 'RightArm'),
+    lFore: findBone(model, 'LeftForeArm'), rFore: findBone(model, 'RightForeArm'),
+  };
+  const _r = new THREE.Vector3();
+  const _f = new THREE.Vector3();
+  const _up = new THREE.Vector3(0, 1, 0);
+  /**
+   * Quchoqlash / yonoqdan o'pish / qo'l ushlash (0..1 og'irliklar). Prototipdagi usul: animatsiyadan
+   * keyin suyaklar dunyo o'qlari atrofida buriladi. holdSide: 1 = o'ng qo'l bilan, 0 = chap qo'l bilan.
+   */
+  function applyCouplePose({ hug = 0, kiss = 0, hold = 0, holdSide = 1, tilt = 1 } = {}) {
+    if (hug + kiss + hold < 0.01) return;
+    root.updateMatrixWorld(true);
+    _f.set(Math.sin(curYaw), 0, Math.cos(curYaw));
+    _r.set(-Math.cos(curYaw), 0, Math.sin(curYaw));
+    const armF = 1.25 * hug + 0.95 * kiss;
+    const armIn = 0.6 * hug + 0.45 * kiss;
+    const fore = 0.95 * hug + 0.75 * kiss;
+    rotWorld(cb.spine2, _r, 0.1 * hug + 0.18 * kiss);
+    rotWorld(cb.lArm, _r, armF);
+    rotWorld(cb.lArm, _up, -armIn);
+    rotWorld(cb.rArm, _r, armF);
+    rotWorld(cb.rArm, _up, armIn);
+    rotWorld(cb.lFore, _up, -fore);
+    rotWorld(cb.rFore, _up, fore);
+    rotWorld(cb.rArm, _f, -0.28 * hold * holdSide);
+    rotWorld(cb.lArm, _f, 0.28 * hold * (1 - holdSide));
+    rotWorld(cb.head, _r, 0.22 * kiss);
+    rotWorld(cb.head, _f, 0.28 * kiss * tilt);
+  }
+
+  /** Keyin yuklangan animatsiyalarni (masalan raqs) qo'shish */
+  function addAnimations(gltf) {
+    const srcQ = hipsParentQuat(gltf.scene);
+    const corr = targetParent.clone().invert().multiply(srcQ);
+    for (const clip of gltf.animations) {
+      if (actions[clip.name]) continue;
+      const c = retarget(clip, model, corr);
+      clips.push(c);
+      actions[c.name] = mixer.clipAction(c);
+    }
+  }
+
+  return {
+    root, holder, model, mixer, actions, clips, play, update, applySit, applyCouplePose, addAnimations,
+    setForced: (name) => (forced = name),
+    get current() { return current; },
+  };
 }
 
 function retarget(clip, model, hipsCorr) {
