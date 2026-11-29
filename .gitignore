@@ -31,3 +31,6 @@ game/assets-src/mixamo/
 game/assets-src/threejs/
 game/dist-dev/
 game/assets-src/textures/
+game/assets-src/hdri/
+game/assets-src/pbr/
+game/assets-src/models/

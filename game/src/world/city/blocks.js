@@ -26,6 +26,7 @@ export function buildBlocks(blocks, ctx) {
     const oy = rng.int(0, 7);
     buckets.add(style, facadeBox(x, y0, z, w, h, d, { floorH, ox, oy }), x, z);
     buckets.add('roof', box(x, y0 + h, z, w + 0.5, 0.6, d + 0.5, 6), x, z);
+    architecture(x, z, w, d, h, y0, style, floorH, ox, oy);
     // tomdagi texnik qutilar
     for (let i = 0; i < 2; i++) {
       const bw = rng.range(2, Math.min(7, w * 0.4));
@@ -36,6 +37,58 @@ export function buildBlocks(blocks, ctx) {
     if (crown) crownStrip(x, z, w, d, y0 + h + 0.6, crown);
     if (beacon) props.beacon(x, y0 + h + 4.5, z);
     return y0 + h;
+  }
+
+  /**
+   * Arxitektura detallari (hammasi 'trim'/'awning' chelaklariga birlashadi, draw call qo'shilmaydi):
+   * tom chetida parapet, fasad tepasida karniz, qavatlararo belbog' (tosh/g'isht), panel uylarda balkonlar.
+   */
+  function architecture(x, z, w, d, h, y0, style, floorH, ox, oy) {
+    const top = y0 + h + 0.6;
+    const glass = style.startsWith('glass');
+    // parapet: 0.25 m qalin, shisha minoralarda past (0.5), boshqalarda 0.95
+    const ph = glass ? 0.5 : 0.95;
+    const t = 0.25;
+    for (const g of [
+      box(x, top, z + d / 2 + 0.25 - t / 2, w + 0.5, ph, t),
+      box(x, top, z - d / 2 - 0.25 + t / 2, w + 0.5, ph, t),
+      box(x + w / 2 + 0.25 - t / 2, top, z, t, ph, d + 0.5 - 2 * t),
+      box(x - w / 2 - 0.25 + t / 2, top, z, t, ph, d + 0.5 - 2 * t),
+    ])
+      buckets.add('trim', g, x, z);
+    if (glass) return;
+    // karniz: fasad tepasida chiqib turgan profil (ikki pog'ona)
+    buckets.add('trim', box(x, y0 + h - 0.45, z, w + 0.7, 0.3, d + 0.7), x, z);
+    buckets.add('trim', box(x, y0 + h - 0.15, z, w + 0.9, 0.15, d + 0.9), x, z);
+    // birinchi qavat ustidagi belbog'
+    if (style === 'stone' || style === 'brick') buckets.add('trim', box(x, y0 + floorH - 0.12, z, w + 0.24, 0.22, d + 0.24), x, z);
+    // panel uy balkonlari: fasad teksturasidagi har 3-ustunga mos (col % 3 == 1)
+    if (style === 'panel') {
+      const bayW = 3.2;
+      const floors = Math.floor(h / floorH);
+      const sides = [
+        [x - w / 2, z + d / 2, 1, 0, 0, 1, w],
+        [x + w / 2, z - d / 2, -1, 0, 0, -1, w],
+      ];
+      for (const [sx, sz, dx, dz, nx, nz, len] of sides) {
+        const bays = Math.floor(len / bayW);
+        for (let k = 0; k < bays; k++) {
+          if (((k + ox) % 8) % 3 !== 1) continue;
+          const cx = sx + dx * (k + 0.5) * bayW;
+          const cz = sz + dz * (k + 0.5) * bayW;
+          for (let f = 1; f < floors; f++) {
+            if (((f + oy) % 8) % 4 === 3) continue; // ba'zi qavatlarda balkon yo'q (xilma-xillik)
+            const fy = y0 + f * floorH;
+            const bw = bayW * 0.86;
+            const bd = 1.1;
+            buckets.add('trim', box(cx + nx * (bd / 2), fy, cz + nz * (bd / 2), nz ? bw : bd, 0.14, nz ? bd : bw), x, z);
+            buckets.add('trim', box(cx + nx * (bd - 0.05), fy + 0.14, cz + nz * (bd - 0.05), nz ? bw : 0.08, 1.0, nz ? 0.08 : bw), x, z);
+            for (const sd of [-1, 1])
+              buckets.add('trim', box(cx + nx * (bd / 2) + (nz ? sd * (bw / 2 - 0.04) : 0), fy + 0.14, cz + nz * (bd / 2) + (nz ? 0 : sd * (bw / 2 - 0.04)), nz ? 0.08 : bd, 1.0, nz ? bd : 0.08), x, z);
+          }
+        }
+      }
+    }
   }
 
   function roundTower(x, z, r, h, style, { y0 = CURB_H, crown = null } = {}) {
@@ -107,6 +160,16 @@ export function buildBlocks(blocks, ctx) {
     buckets.add('awning', box(fx, CURB_H, fz, alongX ? w + 0.3 : 0.14, 2.65, alongX ? 0.14 : w + 0.3), x, z);
     buckets.add('shelterGlass', box(fx + nx * 0.06, CURB_H, fz + nz * 0.06, alongX ? w : 0.04, 2.4, alongX ? 0.04 : w), x, z);
     buckets.add('doorLight', box(fx + nx * 0.25, CURB_H + 2.7, fz + nz * 0.25, alongX ? w * 0.7 : 0.4, 0.06, alongX ? 0.4 : w * 0.7), x, z);
+    // soyabon (kozirek): beton plita + ikki yon tirgak
+    const cw = w + 1.6;
+    const cd = 1.5;
+    buckets.add('trim', box(fx + nx * (cd / 2), CURB_H + 2.95, fz + nz * (cd / 2), alongX ? cw : cd, 0.16, alongX ? cd : cw), x, z);
+    buckets.add('awning', box(fx + nx * (cd / 2), CURB_H + 3.11, fz + nz * (cd / 2), alongX ? cw - 0.1 : cd - 0.1, 0.04, alongX ? cd - 0.1 : cw - 0.1), x, z);
+    for (const s of [-1, 1]) {
+      const ox = alongX ? s * (cw / 2 - 0.1) : 0;
+      const oz = alongX ? 0 : s * (cw / 2 - 0.1);
+      buckets.add('awning', box(fx + nx * (cd - 0.1) + ox, CURB_H, fz + nz * (cd - 0.1) + oz, 0.07, 2.95, 0.07), x, z);
+    }
   }
 
   /** Bulvarga qaragan tomon (bulvar z=0) */

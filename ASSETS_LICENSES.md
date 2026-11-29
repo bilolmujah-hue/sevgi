@@ -16,6 +16,7 @@ Mixamo (bepul, Adobe shartlari), ambientCG va Poly Haven (CC0).
 | Barg atlaslari: LeafSet010 (chinor), LeafSet004 (terak), LeafSet013 (tol), LeafSet019 (archa), LeafSet005 (akatsiya), LeafSet024 (buta), LeafSet027 (tushgan barglar) | `game/public/textures/trees/*_leaves.webp`, `game/public/textures/leaves_fallen.webp` (qayta yig'ilgan "barg to'dalari") | https://ambientcg.com/list?q=LeafSet | ambientCG (Lennart Demes) | CC0 1.0 | 2026-11-29 |
 | Yer: Grass004, Ground111, Gravel043 | `game/public/textures/ground/*.webp` | https://ambientcg.com | ambientCG | CC0 1.0 | 2026-11-29 |
 | HDRI: canary_wharf (kun), sunset_jhbcentral (shom), shanghai_bund (tun) | `game/public/hdri/*.hdr` (512×256 ga kichraytirilgan, `scripts/hdri.mjs`) | https://polyhaven.com/hdris | Poly Haven (Andreas Mischok, Greg Zaal va b.) | CC0 1.0 | 2026-11-29 |
+| Shahar PBR (albedo + normal + ARM): red_brick, white_plaster_02, concrete_wall_003, concrete_tile_facade, asphalt_02, precast_stone_paving, metal_plate, wood_planks | `game/public/textures/pbr/*_{1k,2k}.webp` (`scripts/pbr.mjs`) | https://polyhaven.com/textures | Poly Haven | CC0 1.0 | 2026-11-29 |
 | Po'stloq: bark_platanus (chinor), bark_willow_02, pine_bark, bark_brown_02 | `game/public/textures/trees/bark_*.webp` | https://polyhaven.com/textures/bark | Poly Haven | CC0 1.0 | 2026-11-29 |
 
 > Teksturalar `python game/scripts/fetch_textures.py` bilan yuklab olinadi va `npm run textures` bilan

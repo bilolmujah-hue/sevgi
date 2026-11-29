@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Buckets, box, facadeBox, wallQuad } from './geometry.js';
-import { makeGroundTextures, makeFacadeTextures, makeShopfrontTextures, makeGlowTexture, setMaxAnisotropy } from './textures.js';
+import { makeGroundTextures, makeFacadeTextures, makeShopfrontTextures, makeGlowTexture, setMaxAnisotropy, FACADES } from './textures.js';
+import { loadPbr, applyPbr, setPbrAnisotropy } from './pbr.js';
+import { upgradeFacade, upgradeShopfront } from './facade.js';
 import { buildBlocks as planBlocks, SPAWN, EXTENT } from './layout.js';
 import { buildBlocks } from './blocks.js';
 import { buildRoads, makeRoadMaterials } from './roads.js';
@@ -106,6 +108,33 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
     ...road,
   };
 
+  // ---------------------------------------------------------------- fotosurat PBR (fonda yuklanadi)
+  // Kodda chizilgan teksturalar o'rniga Poly Haven (CC0) albedo + normal + ARM. Fasadlarda derazalar
+  // naqshi eski teksturadan, devor esa PBR'dan (facade.js: chuqur derazalar, tokchalar).
+  setPbrAnisotropy(renderer.capabilities.getMaxAnisotropy());
+  const usePbrFacade = quality.rank >= 1;
+  const FACADE_PBR = {
+    stone: ['white_plaster_02', { tint: '#e9e1d3', texMeters: 2.6, contrast: 0.35 }],
+    office: ['concrete_tile_facade', { tint: '#c9ced3', texMeters: 3.4, contrast: 0.7 }],
+    panel: ['concrete_wall_003', { tint: '#ddd3c0', texMeters: 3.0, contrast: 0.5 }],
+    brick: ['red_brick', { tint: '#ffffff', texMeters: 1.7 }],
+  };
+  if (usePbrFacade) {
+    upgradeShopfront(materials.shop);
+    for (const [key, [tex, opts]] of Object.entries(FACADE_PBR)) {
+      const f = FACADES[key];
+      loadPbr(tex, quality).then((set) => upgradeFacade(materials[key], set, { ...opts, winW: f.winW, winH: f.winH }));
+    }
+  }
+  // Yer va mayda qismlar (uvScale: trotuar 4 m, asfalt 7 m, bordyur 2 m, tom 6 m)
+  loadPbr('precast_stone_paving', quality).then((s) => applyPbr(materials.sidewalk, s, { repeat: 4 / 2.2, color: new THREE.Color(1.45, 1.42, 1.38) }));
+  loadPbr('asphalt_02', quality).then((s) => applyPbr(materials.asphalt, s, { repeat: 7 / 3.2, normalScale: 0.8 }));
+  loadPbr('concrete_wall_003', quality).then((s) => {
+    applyPbr(materials.curb, s, { repeat: 2 / 2.5, color: '#c9c5bc' });
+    applyPbr(materials.roof, s, { repeat: 6 / 3, color: '#a9a8a6' });
+    applyPbr(materials.trim, s, { repeat: 0.5, color: '#d6d0c4' });
+  });
+
   const meshes = buckets.build(materials, {
     castShadow: { shelterGlass: false, shelterSign: false, doorLight: false, asphalt: false, marking: false, markingYellow: false, sidewalk: false, grass: false, path: false, soil: false, lightStrip: false, skyline: false, water: false },
   });
@@ -134,7 +163,7 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
     // Derazalar shomda asta yonadi
     const win = Math.min(1, night * 1.15 + s.dusk * 0.25);
     for (const m of windowMats) m.emissiveIntensity = 0.03 + win * 0.8;
-    shopMat.emissiveIntensity = 0.2 + win * 0.45;
+    shopMat.emissiveIntensity = 0.38 + win * 0.6;
     lightStripMat.color.setScalar(0.25 + night * 1.4);
     // Kechqurun asfalt biroz ho'l ko'rinadi (aks beradi)
     const wet = 0.1 + night * 0.65;

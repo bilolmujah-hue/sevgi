@@ -42,6 +42,19 @@ POLYHAVEN = [
     ("bark_brown_02", "terak/akatsiya po'stlog'i"),
 ]
 
+# Poly Haven PBR materiallari (shahar): albedo + normal (GL) + ARM (AO/roughness/metal), 2K.
+# Keyin: node game/scripts/pbr.mjs (1K va 2K webp)
+PBR = [
+    ("red_brick", "g'isht fasad"),
+    ("white_plaster_02", "suvoq (mehmonxona, panel uy)"),
+    ("concrete_wall_003", "beton (ofis, bordyur)"),
+    ("concrete_tile_facade", "beton plitali fasad"),
+    ("asphalt_02", "asfalt"),
+    ("precast_stone_paving", "trotuar plitasi"),
+    ("metal_plate", "metall (ustun, quti)"),
+    ("wood_planks", "yog'och (skameyka)"),
+]
+
 # Poly Haven HDRI'lari (IBL): (asset_id, nima uchun). Keyin: node game/scripts/hdri.mjs
 HDRIS = [
     ("canary_wharf", "kunduzgi shahar osmoni"),
@@ -85,6 +98,22 @@ def fetch_polyhaven(asset):
     return f"{asset}: {n} fayl"
 
 
+def fetch_pbr(asset):
+    out = os.path.join(ROOT, "..", "pbr", asset)
+    if os.path.isdir(out) and len(os.listdir(out)) >= 3:
+        return f"{asset}: bor"
+    os.makedirs(out, exist_ok=True)
+    files = json.loads(get(f"https://api.polyhaven.com/files/{asset}"))
+    n = 0
+    for key, short in (("Diffuse", "diff"), ("nor_gl", "nor"), ("arm", "arm")):
+        url = files.get(key, {}).get("2k", {}).get("jpg", {}).get("url")
+        if url:
+            with open(os.path.join(out, f"{short}.jpg"), "wb") as f:
+                f.write(get(url))
+            n += 1
+    return f"{asset}: {n} fayl"
+
+
 def fetch_hdri(asset):
     out = os.path.join(ROOT, "..", "hdri")
     os.makedirs(out, exist_ok=True)
@@ -103,6 +132,8 @@ if __name__ == "__main__":
         print(f"ambientCG  {fetch_ambientcg(asset):28} — {why}")
     for asset, why in POLYHAVEN:
         print(f"Poly Haven {fetch_polyhaven(asset):28} — {why}")
+    for asset, why in PBR:
+        print(f"PBR        {fetch_pbr(asset):28} — {why}")
     for asset, why in HDRIS:
         print(f"HDRI       {fetch_hdri(asset):28} — {why}")
     sys.exit(0)

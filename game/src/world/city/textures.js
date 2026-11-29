@@ -117,7 +117,7 @@ export function makeGroundTextures() {
 
 // ---------------------------------------------------------------- fasadlar
 
-const FACADES = {
+export const FACADES = {
   // Shisha devor (Toshkent Siti minoralari): mullionlar, oraliq panellar
   glass: { wall: '#c8d4de', win: ['#9fb4c8', '#4a6078', '#1e2a38'], frame: '#8a96a0', mull: 2, winW: 0.92, winH: 0.78, lit: 0.42, litColors: ['#d6ecff', '#fff3dc', '#cfe0ff'] },
   // Oq tosh mehmonxona: chuqur to'rtburchak derazalar
