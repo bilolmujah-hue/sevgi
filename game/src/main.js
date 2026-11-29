@@ -78,6 +78,7 @@ async function boot() {
     animGltf: charFiles?.anim ?? null,
     npcGenders: charFiles ? [npcGender] : ['f'],
   });
+  await world.ready; // daraxtlar (Web Worker) tayyor bo'lsin
   loading.progress(0.75);
   const sp = world.spawn;
   const player = createPlayerController(physics, sp);

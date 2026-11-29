@@ -12,7 +12,8 @@
     "build": "vite build",
     "preview": "vite preview --host",
     "start": "serve dist --no-clipboard --listen tcp://0.0.0.0:${PORT:-3000}",
-    "assets": "node scripts/assets.mjs"
+    "assets": "node scripts/assets.mjs",
+    "textures": "node scripts/textures.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

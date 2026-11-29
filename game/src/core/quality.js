@@ -6,6 +6,7 @@ const STORAGE_KEY = 'sevgi.quality';
 export const QUALITY = {
   low: {
     id: 'low',
+    treeLod: [12, 30], // daraxt LOD0 / LOD1 masofasi (m), undan uzoqda impostor
     label: 'Past',
     maxPixelRatio: 1,
     // Ko'cha hayoti (telefondagi haqiqiy FPS'ga qarab sozlanadi)
@@ -20,6 +21,7 @@ export const QUALITY = {
   },
   medium: {
     id: 'medium',
+    treeLod: [16, 40], // daraxt LOD0 / LOD1 masofasi (m), undan uzoqda impostor
     label: "O'rta",
     maxPixelRatio: 1.25,
     cars: 26,
@@ -33,6 +35,7 @@ export const QUALITY = {
   },
   high: {
     id: 'high',
+    treeLod: [22, 50], // daraxt LOD0 / LOD1 masofasi (m), undan uzoqda impostor
     label: 'Yuqori',
     maxPixelRatio: 1.5,
     cars: 40,
@@ -47,6 +50,7 @@ export const QUALITY = {
   // Kompyuter (masalan Ryzen 7 + RTX 3050): to'liq ruxsat, katta soya xaritasi, ko'proq hayot
   ultra: {
     id: 'ultra',
+    treeLod: [32, 70], // daraxt LOD0 / LOD1 masofasi (m), undan uzoqda impostor
     label: 'Ultra',
     maxPixelRatio: 2,
     cars: 56,

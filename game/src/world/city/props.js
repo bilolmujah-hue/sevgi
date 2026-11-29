@@ -7,7 +7,7 @@ import { CURB_H } from './layout.js';
 
 export function createProps(physics, glowTex) {
   const lamps = []; // [x, y, z, yaw, double]
-  const trees = []; // [x, y, z, scale]
+  const trees = []; // {x, y, z, scale, species}
   const benches = []; // [x, y, z, yaw]
   const bins = []; // [x, y, z]
   const beacons = []; // [x, y, z] — minora tepasidagi qizil chiroqlar
@@ -15,13 +15,15 @@ export function createProps(physics, glowTex) {
 
   const api = {
     lamp: (x, z, yaw, y = CURB_H, double = false) => lamps.push([x, y, z, yaw, double]),
-    tree: (x, z, s = 1, y = CURB_H) => trees.push([x, y, z, s * rng.range(0.85, 1.15)]),
+    // Daraxtlar endi world/trees (ez-tree) tizimida chiziladi: bu yerda faqat joy va tur yig'iladi
+    tree: (x, z, s = 1, y = CURB_H, species = 'chinor') => trees.push({ x, y, z, scale: s * rng.range(0.9, 1.1), species }),
     bench: (x, z, yaw, y = CURB_H) => benches.push([x, y, z, yaw]),
     bin: (x, z, y = CURB_H) => bins.push([x, y, z]),
     beacon: (x, y, z) => beacons.push([x, y, z]),
     build,
     update: () => {},
     benches,
+    trees,
   };
 
   function build(scene) {
@@ -144,38 +146,6 @@ export function createProps(physics, glowTex) {
     haloPts.renderOrder = 3;
     scene.add(haloPts);
 
-    // ---------------- chinorlar (tana + 3 ta barg bo'lagi, har biri har xil rang)
-    const leafGeo = new THREE.IcosahedronGeometry(1, 1);
-    {
-      const pa = leafGeo.attributes.position;
-      const v = new THREE.Vector3();
-      for (let i = 0; i < pa.count; i++) {
-        v.fromBufferAttribute(pa, i);
-        const k = 1 + (Math.sin(v.x * 7.1) + Math.sin(v.y * 9.3 + 1) + Math.sin(v.z * 8.7 + 2)) * 0.08;
-        pa.setXYZ(i, v.x * k, v.y * k * 0.85, v.z * k);
-      }
-      leafGeo.computeVertexNormals();
-    }
-    const trunk = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.26, 3.2, 6), new THREE.MeshStandardMaterial({ color: '#6b5a4a', roughness: 1 }), trees.length));
-    const leaf = add(new THREE.InstancedMesh(leafGeo, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95 }), trees.length * 3));
-    const col = new THREE.Color();
-    trees.forEach(([x, y, z, s], i) => {
-      o.position.set(x, y + 1.6 * s, z);
-      o.rotation.set(0, 0, 0);
-      o.scale.setScalar(s);
-      put(trunk, i);
-      for (let j = 0; j < 3; j++) {
-        o.position.set(x + rng.range(-0.8, 0.8) * s, y + (3.6 + j * 0.7 + rng.range(0, 0.4)) * s, z + rng.range(-0.8, 0.8) * s);
-        const sc = s * rng.range(1.5, 2.1) * (1 - j * 0.15);
-        o.scale.set(sc, sc * rng.range(0.8, 1), sc);
-        o.rotation.set(rng.range(0, 3), rng.range(0, 3), 0);
-        put(leaf, i * 3 + j);
-        col.setHSL(rng.range(0.2, 0.3), rng.range(0.28, 0.45), rng.range(0.16, 0.26));
-        leaf.setColorAt(i * 3 + j, col);
-      }
-      physics.addCylinder({ x, y: y + 1.5, z }, 0.28, 1.5);
-    });
-
     // ---------------- skameykalar
     const wood = new THREE.MeshStandardMaterial({ color: '#8a5a35', roughness: 0.75 });
     const benchGeo = new THREE.BoxGeometry(1.9, 0.08, 0.5);
@@ -218,7 +188,6 @@ export function createProps(physics, glowTex) {
     beaconMesh.count = beacons.length;
 
     for (const m of meshes) if (m.instanceMatrix) m.instanceMatrix.needsUpdate = true;
-    if (leaf.instanceColor) leaf.instanceColor.needsUpdate = true;
 
     api.update = (night, t) => {
       headMat.color.setRGB(1, 0.86, 0.62).multiplyScalar(0.6 + night * 5);

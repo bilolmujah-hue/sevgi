@@ -7,6 +7,8 @@ import { CURB_H, SIDEWALK_W } from './layout.js';
 // ko'cha chiroqlari, daraxtlar, skameykalar va fizik to'siqlar.
 
 const SHOP_FLOOR = 4.2;
+// Trotuar daraxtlari: har kvartalda bitta tur (ko'cha bo'ylab bir xil, kvartallar orasida har xil)
+const STREET_TREES = ['chinor', 'akatsiya', 'terak', 'chinor'];
 const PODIUM_H = SHOP_FLOOR * 2;
 const SHOP_OPTS = { bayW: 4.5, floorH: SHOP_FLOOR, gridU: 4, gridV: 2 };
 
@@ -120,7 +122,14 @@ export function buildBlocks(blocks, ctx) {
         const boulevard = f.along === 'x' && Math.abs(Math.abs(f.z) - 12) < 0.5;
         if (trees && !boulevard && i < n - 1) {
           const [tx, tz] = pointOnFace(f, ((i + 1) / n) * 2 - 1);
-          props.tree(tx - f.nx * 2.3, tz - f.nz * 2.3, 0.9);
+          const px = tx - f.nx * 2.3;
+          const pz = tz - f.nz * 2.3;
+          props.tree(px, pz, 0.85, CURB_H, STREET_TREES[(b.i * 3 + b.j) % STREET_TREES.length]);
+          // daraxt tagida tuproq va temir panjara chetligi
+          buckets.add('soil', groundQuad(px, CURB_H + 0.012, pz, 1.5, 1.5, 1.5), px, pz);
+          for (const [dx, dz, w, d] of [[0, 0.75, 1.6, 0.06], [0, -0.75, 1.6, 0.06], [0.75, 0, 0.06, 1.6], [-0.75, 0, 0.06, 1.6]]) {
+            buckets.add('awning', box(px + dx, CURB_H, pz + dz, w, 0.03, d), px, pz);
+          }
         }
         if (rng.chance(0.35)) props.bin(x - f.nx * 0.8 + (f.along === 'x' ? 1.2 : 0), z - f.nz * 0.8 + (f.along === 'z' ? 1.2 : 0));
         if (benches && i % 2 === 0) {
@@ -216,6 +225,7 @@ export function buildBlocks(blocks, ctx) {
       signs.add('bar', clubX + 7.4, CURB_H + 4.5, pz + f.nz * 6.1, f.nx, f.nz, 0.9, NEON.cyan, { reflect: true });
       // Maydon o'rtasida favvora
       fountain(b.cx, pz + f.nz * 2, 4);
+      for (const s of [-1, 1]) ctx.flowerBeds.push({ x: b.cx + s * 11, z: pz + f.nz * 2, r: 1.6, y: CURB_H });
       for (const s of [-1, 1]) props.bench(b.cx + s * 7, pz + f.nz * 2, s * Math.PI / 2);
       streetEdge(b, { benches: true });
     },
@@ -233,12 +243,44 @@ export function buildBlocks(blocks, ctx) {
       buckets.add('path', groundQuad(b.cx, CURB_H + 0.03, b.cz, 4, b.d - SIDEWALK_W * 2, 4), b.cx, b.cz);
       buckets.add('path', groundQuad(b.cx, CURB_H + 0.035, b.cz, b.w - SIDEWALK_W * 2, 4, 4), b.cx, b.cz);
       fountain(b.cx, b.cz, 6);
-      // daraxtlar (yo'laklardan uzoqroq), skameykalar, chiroqlar
-      for (let i = 0; i < 46; i++) {
+      // Ochiq maysazorda yolg'iz katta chinor (keng shoxli, gumbazsimon toj) — parkning "qahramoni"
+      const heroX = b.cx + b.w * 0.25;
+      const heroZ = b.cz - b.d * 0.25;
+      props.tree(heroX, heroZ, 1.15, CURB_H, 'chinor');
+      // Maysazor (o't o'sadi) va favvora atrofida gulzorlar
+      ctx.grassRegions.push({
+        x0: b.x0 + SIDEWALK_W, x1: b.x1 - SIDEWALK_W, z0: b.z0 + SIDEWALK_W, z1: b.z1 - SIDEWALK_W, y: CURB_H + 0.02,
+        // xoch yo'laklar va favvora atrofida o't o'smaydi
+        holes: [
+          { x0: b.cx - 2.3, x1: b.cx + 2.3, z0: b.z0, z1: b.z1 },
+          { x0: b.x0, x1: b.x1, z0: b.cz - 2.3, z1: b.cz + 2.3 },
+          { x: b.cx, z: b.cz, r: 7.5 },
+        ],
+      });
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4 + Math.PI / 8;
+        ctx.flowerBeds.push({ x: b.cx + Math.cos(a) * 13.5, z: b.cz + Math.sin(a) * 13.5, r: 1.3, y: CURB_H + 0.02 });
+      }
+      // Favvora atrofida majnuntollar
+      for (let k = 0; k < 4; k++) {
+        const a = Math.PI / 4 + (k * Math.PI) / 2;
+        props.tree(b.cx + Math.cos(a) * 9.5, b.cz + Math.sin(a) * 9.5, 1, CURB_H, 'tol');
+      }
+      // Aralash bog' (yo'laklardan va yolg'iz chinordan uzoqroq)
+      const MIX = ['chinor', 'chinor', 'akatsiya', 'akatsiya', 'archa', 'archa', 'terak', 'tol'];
+      for (let i = 0; i < 34; i++) {
         const x = b.cx + rng.range(-b.w / 2 + 9, b.w / 2 - 9);
         const z = b.cz + rng.range(-b.d / 2 + 9, b.d / 2 - 9);
-        if (Math.abs(x - b.cx) < 4.5 || Math.abs(z - b.cz) < 4.5 || Math.hypot(x - b.cx, z - b.cz) < 11) continue;
-        props.tree(x, z, rng.range(1.0, 1.5));
+        if (Math.abs(x - b.cx) < 4.5 || Math.abs(z - b.cz) < 4.5 || Math.hypot(x - b.cx, z - b.cz) < 12) continue;
+        if (Math.hypot(x - heroX, z - heroZ) < 14) continue;
+        props.tree(x, z, rng.range(0.85, 1.1), CURB_H, rng.pick(MIX));
+      }
+      // Yo'laklar bo'ylab butalar
+      for (let k = 8; k < b.d / 2 - 8; k += 3.2) {
+        for (const s of [-1, 1]) {
+          props.tree(b.cx + 3.4, b.cz + s * k, 1, CURB_H, 'buta');
+          props.tree(b.cx + s * k, b.cz - 3.4, 1, CURB_H, 'buta');
+        }
       }
       for (const s of [-1, 1]) {
         for (const k of [12, 22]) {
@@ -290,7 +332,7 @@ export function buildBlocks(blocks, ctx) {
         const nz = r === 0 ? -1 : 1;
         if (rng.chance(0.7)) shopSign(rng.pick(SHOP_KEYS), b.cx + rng.range(-15, 15), z + nz * 6, 0, nz, rng.pick(COLORS));
       }
-      for (let i = 0; i < 8; i++) props.tree(b.cx + rng.range(-iw / 2 + 4, iw / 2 - 4), b.cz + rng.range(-6, 6), 1.1);
+      for (let i = 0; i < 8; i++) props.tree(b.cx + rng.range(-iw / 2 + 4, iw / 2 - 4), b.cz + rng.range(-6, 6), 0.9, CURB_H, i % 3 ? 'terak' : 'akatsiya');
       for (let i = 0; i < 3; i++) props.bench(b.cx - 12 + i * 12, b.cz, 0);
       streetEdge(b, { trees: true });
     },

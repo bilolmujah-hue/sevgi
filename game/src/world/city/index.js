@@ -8,8 +8,19 @@ import { buildRoads, makeRoadMaterials } from './roads.js';
 import { createSignSystem } from './signs.js';
 import { createProps } from './props.js';
 import { createRng } from './rng.js';
+import { createTrees } from '../trees/index.js';
+import { createGroundCover } from '../trees/ground.js';
 
 // Toshkent Siti: shaharni yig'adi va har kadr tun/kun bo'yicha yorug'liklarni yangilaydi.
+
+const groundLoader = new THREE.TextureLoader();
+function groundTex(name, srgb = true) {
+  const t = groundLoader.load(`textures/ground/${name}.webp`);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
 
 export function createCity(scene, { physics, renderer, quality, tod }) {
   const t0 = performance.now();
@@ -23,8 +34,10 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
   const leds = [];
 
   const blocks = planBlocks();
-  buildRoads({ buckets, physics, props });
-  buildBlocks(blocks, { buckets, physics, props, signs, leds });
+  const grassRegions = [];
+  const flowerBeds = [];
+  buildRoads({ buckets, physics, props, grassRegions });
+  buildBlocks(blocks, { buckets, physics, props, signs, leds, grassRegions, flowerBeds });
   buildSkyline(buckets);
 
   // ---------------------------------------------------------------- materiallar
@@ -75,8 +88,10 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
     trim: new THREE.MeshStandardMaterial({ color: '#b9b3a8', roughness: 0.7 }),
     awning: new THREE.MeshStandardMaterial({ color: '#2f343c', roughness: 0.5, metalness: 0.5 }),
     sidewalk: new THREE.MeshStandardMaterial({ map: tex.sidewalk, roughness: 0.85 }),
-    path: new THREE.MeshStandardMaterial({ map: tex.sidewalk, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1 }),
-    grass: new THREE.MeshStandardMaterial({ map: tex.grass, roughness: 1 }),
+    // Yer: CC0 teksturalar (ambientCG): o't, shag'al yo'lak, daraxt tagida tuproq
+    path: new THREE.MeshStandardMaterial({ map: groundTex('gravel_color'), normalMap: groundTex('gravel_normal', false), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1 }),
+    grass: new THREE.MeshStandardMaterial({ map: groundTex('grass_color'), normalMap: groundTex('grass_normal', false), roughness: 1, color: '#c8d8b0' }),
+    soil: new THREE.MeshStandardMaterial({ map: groundTex('soil_color'), normalMap: groundTex('soil_normal', false), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }),
     curb: new THREE.MeshStandardMaterial({ color: '#9a968e', roughness: 0.8 }),
     water: new THREE.MeshStandardMaterial({ color: '#1d5f7a', roughness: 0.04, metalness: 0.5, envMapIntensity: 1.6 }),
     lightStrip: lightStripMat,
@@ -85,7 +100,7 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
   };
 
   const meshes = buckets.build(materials, {
-    castShadow: { asphalt: false, marking: false, markingYellow: false, sidewalk: false, grass: false, path: false, lightStrip: false, skyline: false, water: false },
+    castShadow: { asphalt: false, marking: false, markingYellow: false, sidewalk: false, grass: false, path: false, soil: false, lightStrip: false, skyline: false, water: false },
   });
   meshes.forEach((m) => scene.add(m));
 
@@ -93,6 +108,14 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
   const propInfo = props.build(scene);
   const ledMesh = buildLeds(leds);
   if (ledMesh) scene.add(ledMesh);
+  // Daraxtlar: geometriya Web Worker'da yaratiladi (ready promise)
+  const trees = createTrees(scene, { physics, quality, list: props.trees, renderer });
+  const ground = createGroundCover(scene, {
+    quality,
+    regions: grassRegions,
+    flowerBeds,
+    trees: props.trees.filter((t) => t.species !== 'buta').map((t) => ({ x: t.x, y: t.y, z: t.z, r: t.species === 'terak' ? 1.4 : 2.6 })),
+  });
 
   const buildMs = Math.round(performance.now() - t0);
   console.info(`[shahar] ${buildMs} ms, ${meshes.length} mesh, ${propInfo.lampCount} chiroq, ${propInfo.treeCount} daraxt`);
@@ -117,7 +140,7 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
     }
   }
 
-  return { update, spawn: SPAWN, blocks, buildMs, glow, benches: props.benches };
+  return { update, spawn: SPAWN, blocks, buildMs, glow, benches: props.benches, trees, ground, ready: trees.ready };
 }
 
 // ---------------------------------------------------------------- uzoqdagi shahar

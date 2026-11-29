@@ -1,0 +1,87 @@
+"""
+CC0 teksturalarni yuklab olish (manbalar va litsenziyalar ASSETS_LICENSES.md da).
+Natija: game/assets-src/textures/<nom>/ (gitignore'da). Keyin `npm run assets` ularni
+o'yin uchun siqib public/textures/ ga yozadi.
+
+    python game/scripts/fetch_textures.py
+
+Manbalar (hammasi CC0):
+  ambientCG  https://ambientcg.com  — barg atlaslari (LeafSet), yer teksturalari
+  Poly Haven https://polyhaven.com  — po'stloq teksturalari
+"""
+
+import io
+import json
+import os
+import sys
+import urllib.request
+import zipfile
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets-src", "textures")
+UA = {"User-Agent": "sevgi-shahri-asset-fetch/1.0"}
+
+# ambientCG: (asset_id, nima uchun)
+AMBIENTCG = [
+    ("LeafSet010", "chinor barglari (panjasimon)"),
+    ("LeafSet004", "terak barglari (yuraksimon)"),
+    ("LeafSet013", "majnuntol barglari (ingichka)"),
+    ("LeafSet019", "archa ninalari"),
+    ("LeafSet005", "akatsiya barglari (murakkab)"),
+    ("LeafSet024", "buta barglari"),
+    ("LeafSet027", "kuzgi tushgan barglar (yerga)"),
+    ("Grass004", "o't"),
+    ("Ground111", "tuproq"),
+    ("Gravel043", "shag'al"),
+]
+
+# Poly Haven: (asset_id, nima uchun)
+POLYHAVEN = [
+    ("bark_platanus", "chinor po'stlog'i (Platanus)"),
+    ("bark_willow_02", "majnuntol po'stlog'i"),
+    ("pine_bark", "archa po'stlog'i"),
+    ("bark_brown_02", "terak/akatsiya po'stlog'i"),
+]
+
+
+def get(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+        return r.read()
+
+
+def fetch_ambientcg(asset):
+    out = os.path.join(ROOT, asset)
+    if os.path.isdir(out) and os.listdir(out):
+        return f"{asset}: bor"
+    data = get(f"https://ambientcg.com/get?file={asset}_1K-JPG.zip")
+    os.makedirs(out, exist_ok=True)
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for name in z.namelist():
+            if name.lower().endswith((".jpg", ".png")) and "preview" not in name.lower():
+                with open(os.path.join(out, os.path.basename(name)), "wb") as f:
+                    f.write(z.read(name))
+    return f"{asset}: {len(os.listdir(out))} fayl"
+
+
+def fetch_polyhaven(asset):
+    out = os.path.join(ROOT, asset)
+    if os.path.isdir(out) and os.listdir(out):
+        return f"{asset}: bor"
+    files = json.loads(get(f"https://api.polyhaven.com/files/{asset}"))
+    os.makedirs(out, exist_ok=True)
+    n = 0
+    for key, short in (("Diffuse", "diff"), ("nor_gl", "nor_gl"), ("Rough", "rough")):
+        url = files.get(key, {}).get("1k", {}).get("jpg", {}).get("url")
+        if url:
+            with open(os.path.join(out, f"{asset}_{short}_1k.jpg"), "wb") as f:
+                f.write(get(url))
+            n += 1
+    return f"{asset}: {n} fayl"
+
+
+if __name__ == "__main__":
+    os.makedirs(ROOT, exist_ok=True)
+    for asset, why in AMBIENTCG:
+        print(f"ambientCG  {fetch_ambientcg(asset):28} — {why}")
+    for asset, why in POLYHAVEN:
+        print(f"Poly Haven {fetch_polyhaven(asset):28} — {why}")
+    sys.exit(0)

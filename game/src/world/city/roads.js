@@ -5,7 +5,7 @@ import { LINES, EXTENT, PLAY_BOUND, MAIN_ROAD_W, ROAD_W, MEDIAN_W, LANE_W, CURB_
 // Ko'chalar: asfalt, yo'l chiziqlari, piyodalar o'tish joylari (zebra), bulvar ajratgichi,
 // shahar chegarasidagi ko'rinmas devorlar.
 
-export function buildRoads({ buckets, physics, props }) {
+export function buildRoads({ buckets, physics, props, grassRegions = [] }) {
   // Asfalt: bitta katta tekislik (kvartal plitalari uning ustida turadi)
   const size = EXTENT * 2 + 40;
   buckets.add('asphalt', groundQuad(0, 0, 0, size, size, 7), 0, 0);
@@ -88,8 +88,12 @@ export function buildRoads({ buckets, physics, props }) {
     const cx = (xa + xb) / 2;
     buckets.add('curb', box(cx, 0, 0, len, CURB_H, MEDIAN_W, 2), cx, 0);
     buckets.add('grass', box(cx, CURB_H, 0, len - 0.4, 0.02, MEDIAN_W - 0.4, 6), cx, 0);
+    grassRegions.push({ x0: xa + 0.3, x1: xb - 0.3, z0: -MEDIAN_W / 2 + 0.3, z1: MEDIAN_W / 2 - 0.3, y: CURB_H + 0.02 });
     physics.addBox({ x: cx, y: CURB_H / 2, z: 0 }, { x: len / 2, y: CURB_H / 2, z: MEDIAN_W / 2 });
-    for (let x = xa + 6; x < xb - 4; x += 14) props.tree(x, 0, 1.15);
+    for (let x = xa + 6; x < xb - 4; x += 14) {
+      props.tree(x, 0, 0.9, CURB_H, 'chinor');
+      if (x + 7 < xb - 4) props.tree(x + 7, 0, 1, CURB_H, 'buta');
+    }
     for (let x = xa + 13; x < xb - 6; x += 28) props.lamp(x, 0.6, 0, CURB_H, true);
   }
 

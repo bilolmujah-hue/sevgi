@@ -21,9 +21,11 @@ export function createCityWorld(physics, quality, renderer, tod, { npcGltf = nul
     focus = playerPos;
     sky.update(camera, playerPos, t);
     city.update(dt, t);
+    city.trees.update(dt, camera, tod);
+    city.ground.update(dt, camera);
     traffic.update(dt, tod.state.night);
     people.update(dt);
   }
 
-  return { scene, camera, sky, city, traffic, people, spawn: city.spawn, update };
+  return { scene, camera, sky, city, traffic, people, spawn: city.spawn, update, ready: city.ready };
 }
