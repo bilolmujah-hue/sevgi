@@ -3,6 +3,8 @@ PostgreSQL bilan ishlash
 asyncpg orqali
 """
 
+import json
+
 import asyncpg
 from datetime import datetime
 from config import config
@@ -156,6 +158,33 @@ CREATE TABLE IF NOT EXISTS app_settings (
 """
 
 
+# ==================== O'YIN (Sevgi Shahri) ====================
+# GAME_SPEC 5-bo'lim. Pul/uy/mashina holati faqat serverda hisoblanadi (keyingi bosqichlar).
+
+SQL_CREATE_PLAYERS = """
+CREATE TABLE IF NOT EXISTS players (
+    chat_id BIGINT PRIMARY KEY REFERENCES users(chat_id) ON DELETE CASCADE,
+    avatar_json JSONB,
+    avatar_sig TEXT,
+    money BIGINT NOT NULL DEFAULT 50000,
+    bank BIGINT NOT NULL DEFAULT 0,
+    level INTEGER NOT NULL DEFAULT 1,
+    xp INTEGER NOT NULL DEFAULT 0,
+    energy INTEGER NOT NULL DEFAULT 100,
+    last_pos JSONB,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+)
+"""
+
+# Ikki o'yinchi hech qachon bir xil ko'rinmasin: imzo noyob
+SQL_PLAYERS_SIG_INDEX = "CREATE UNIQUE INDEX IF NOT EXISTS players_avatar_sig_uniq ON players (avatar_sig) WHERE avatar_sig IS NOT NULL"
+
+
+class AvatarTaken(Exception):
+    """Aynan shu ko'rinish boshqa o'yinchida bor"""
+
+
 class Database:
     def __init__(self):
         self.pool = None
@@ -186,6 +215,8 @@ class Database:
             await conn.execute(SQL_CREATE_GROUP_MEMBERS)
             await conn.execute(SQL_CREATE_CHAT_SETTINGS)
             await conn.execute(SQL_CREATE_APP_SETTINGS)
+            await conn.execute(SQL_CREATE_PLAYERS)
+            await conn.execute(SQL_PLAYERS_SIG_INDEX)
 
             alters = [
                 "ALTER TABLE users ADD COLUMN IF NOT EXISTS tugilgan_kun DATE",
@@ -625,6 +656,31 @@ class Database:
     async def close(self):
         if self.pool:
             await self.pool.close()
+
+    # ==================== O'YIN ====================
+
+    async def get_player(self, chat_id):
+        async with self.pool.acquire() as conn:
+            return await conn.fetchrow("SELECT * FROM players WHERE chat_id = $1", chat_id)
+
+    async def ensure_player(self, chat_id):
+        async with self.pool.acquire() as conn:
+            await conn.execute("INSERT INTO players (chat_id) VALUES ($1) ON CONFLICT (chat_id) DO NOTHING", chat_id)
+
+    async def save_avatar(self, chat_id, avatar: dict, signature: str):
+        """Avatarni saqlaydi. Aynan shu ko'rinish boshqa o'yinchida bo'lsa AvatarTaken."""
+        async with self.pool.acquire() as conn:
+            try:
+                await conn.execute(
+                    """
+                    INSERT INTO players (chat_id, avatar_json, avatar_sig) VALUES ($1, $2::jsonb, $3)
+                    ON CONFLICT (chat_id) DO UPDATE
+                      SET avatar_json = EXCLUDED.avatar_json, avatar_sig = EXCLUDED.avatar_sig, updated_at = NOW()
+                    """,
+                    chat_id, json.dumps(avatar), signature,
+                )
+            except asyncpg.UniqueViolationError as e:
+                raise AvatarTaken() from e
 
 
 db = Database()

@@ -31,12 +31,30 @@ Agar nomi topilmasa, tavsifga mos boshqasini oling.
 |---|---|---|---|
 | `Yigit.fbx` | **Remy** (yoki Josh, Bryce) | Asosiy yigit: kundalik kiyim, 20–30 yosh | **1-bosqich uchun kerak** |
 | `Qiz.fbx` | **Sophie** (yoki Kaya, Megan) | Asosiy qiz: kundalik kiyim, 20–30 yosh | **1-bosqich uchun kerak** |
-| `NPC_1.fbx` | Malcolm | Piyoda: kostyumli erkak | 1-bosqich (piyodalar) |
-| `NPC_2.fbx` | Claire | Piyoda: ayol | 1-bosqich (piyodalar) |
-| `NPC_3.fbx` | Leonard | Piyoda: kattaroq yoshli erkak | 1-bosqich (piyodalar) |
-| `NPC_4.fbx` | Shannon (yoki Jody) | Piyoda: yosh ayol | 1-bosqich (piyodalar) |
+### NPC piyodalar (keyinroq: 4–6 ta)
 
-Piyodalarda xilma-xillik uchun 4 ta NPC yetarli: kiyim rangi kod ichida o'zgartiriladi.
+Har bir NPC o'yinda tasodifiy bo'y, gavda, soch, kiyim ranglari va aksessuar oladi
+(seed bilan, ekranda ikki bir xil odam chiqmaydi). Shuning uchun asos modellar **bir-biridan
+iloji boricha farq qilsin**: yoshi, gavdasi, kiyim uslubi.
+
+| Fayl nomi | Mixamo'da qidirish | Kim | Nega kerak |
+|---|---|---|---|
+| `NPC_1.fbx` | **Malcolm** | O'rta yoshli erkak, kostyum | Ofis xodimi, ertalab ishga shoshilganlar |
+| `NPC_2.fbx` | **Claire** | Ayol, ko'ylak yoki yubka | Yubkali/ko'ylakli siluet |
+| `NPC_3.fbx` | **Leonard** | Kattaroq yoshli erkak | Keksa yoshdagi piyodalar (otaxonlar) |
+| `NPC_4.fbx` | **Shannon** (yoki Jody) | Yosh ayol, sport/kundalik kiyim | Yoshlar, kechki bulvar |
+| `NPC_5.fbx` | **Brian** (yoki Big Vegas, Bryce) | To'laroq gavdali erkak | Gavda xilma-xilligi |
+| `NPC_6.fbx` | **Elizabeth** (yoki Kate, Megan) | O'rta yoshli ayol | Opa-singillar, onalar |
+
+Agar shu nomlar topilmasa: o'sha tavsifga mos, **oddiy zamonaviy kiyimdagi** boshqa personajni
+oling (harbiy, fantastik, zombi, robot emas).
+
+### Muhim: modelda qismlar alohida bo'lsin
+
+Yuklashdan oldin Mixamo oynasida personajni aylantirib ko'ring. Soch, ust kiyim, shim va oyoq
+kiyim **alohida qism** (alohida material) bo'lgani yaxshi: o'yinda ularning rangi alohida
+o'zgartiriladi. Sochi tana bilan bitta bo'lgan modelda soch turini almashtirib bo'lmaydi
+(yangi soch eskisining ustiga tushadi). Fayl kelgach men qismlarini tekshirib, xabar beraman.
 
 ---
 

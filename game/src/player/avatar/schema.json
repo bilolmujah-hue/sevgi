@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "fields": {
+    "gender": { "type": "enum", "values": ["m", "f"] },
+    "skin": { "type": "int", "min": 0, "max": 9 },
+    "hairStyle": { "type": "int", "min": 0, "max": 11 },
+    "hairColor": { "type": "int", "min": 0, "max": 11 },
+    "faceWidth": { "type": "int", "min": -10, "max": 10 },
+    "faceLength": { "type": "int", "min": -10, "max": 10 },
+    "height": { "type": "int", "min": -10, "max": 10 },
+    "shoulders": { "type": "int", "min": -10, "max": 10 },
+    "weight": { "type": "int", "min": -10, "max": 10 },
+    "beard": { "type": "int", "min": 0, "max": 5 },
+    "top": { "type": "int", "min": 0, "max": 15 },
+    "bottomType": { "type": "enum", "values": ["shim", "yubka"] },
+    "bottom": { "type": "int", "min": 0, "max": 15 },
+    "shoes": { "type": "int", "min": 0, "max": 11 },
+    "glasses": { "type": "int", "min": 0, "max": 3 },
+    "watch": { "type": "int", "min": 0, "max": 3 },
+    "bag": { "type": "int", "min": 0, "max": 3 },
+    "doppi": { "type": "int", "min": 0, "max": 1 },
+    "romol": { "type": "int", "min": 0, "max": 6 }
+  },
+  "rules": {
+    "beardOnlyMale": true,
+    "headwearExclusive": ["doppi", "romol"]
+  }
+}
