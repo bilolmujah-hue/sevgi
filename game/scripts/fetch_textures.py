@@ -55,6 +55,15 @@ PBR = [
     ("wood_planks", "yog'och (skameyka)"),
 ]
 
+# Poly Haven modellari (CC0), glTF 1K. Keyin: node game/scripts/models.mjs (soddalashtirish + siqish)
+MODELS = [
+    ("painted_wooden_bench", "skameyka"),
+    ("street_lamp_02", "ko'cha chiroq ustuni"),
+    ("metal_trash_can", "chiqindi qutisi"),
+    ("planter_box_01", "gul qutisi"),
+    ("concrete_road_barrier_02", "yo'l to'sig'i"),
+]
+
 # Poly Haven HDRI'lari (IBL): (asset_id, nima uchun). Keyin: node game/scripts/hdri.mjs
 HDRIS = [
     ("canary_wharf", "kunduzgi shahar osmoni"),
@@ -114,6 +123,23 @@ def fetch_pbr(asset):
     return f"{asset}: {n} fayl"
 
 
+def fetch_model(asset):
+    out = os.path.join(ROOT, "..", "models", asset)
+    if os.path.isdir(out) and os.listdir(out):
+        return f"{asset}: bor"
+    os.makedirs(out, exist_ok=True)
+    files = json.loads(get(f"https://api.polyhaven.com/files/{asset}"))
+    g = files["gltf"]["1k"]["gltf"]
+    with open(os.path.join(out, f"{asset}.gltf"), "wb") as f:
+        f.write(get(g["url"]))
+    for rel, info in g.get("include", {}).items():
+        dst = os.path.join(out, *rel.split("/"))
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        with open(dst, "wb") as f:
+            f.write(get(info["url"]))
+    return f"{asset}: {1 + len(g.get('include', {}))} fayl"
+
+
 def fetch_hdri(asset):
     out = os.path.join(ROOT, "..", "hdri")
     os.makedirs(out, exist_ok=True)
@@ -134,6 +160,8 @@ if __name__ == "__main__":
         print(f"Poly Haven {fetch_polyhaven(asset):28} — {why}")
     for asset, why in PBR:
         print(f"PBR        {fetch_pbr(asset):28} — {why}")
+    for asset, why in MODELS:
+        print(f"Model      {fetch_model(asset):28} — {why}")
     for asset, why in HDRIS:
         print(f"HDRI       {fetch_hdri(asset):28} — {why}")
     sys.exit(0)

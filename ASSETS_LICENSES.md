@@ -17,6 +17,7 @@ Mixamo (bepul, Adobe shartlari), ambientCG va Poly Haven (CC0).
 | Yer: Grass004, Ground111, Gravel043 | `game/public/textures/ground/*.webp` | https://ambientcg.com | ambientCG | CC0 1.0 | 2026-11-29 |
 | HDRI: canary_wharf (kun), sunset_jhbcentral (shom), shanghai_bund (tun) | `game/public/hdri/*.hdr` (512×256 ga kichraytirilgan, `scripts/hdri.mjs`) | https://polyhaven.com/hdris | Poly Haven (Andreas Mischok, Greg Zaal va b.) | CC0 1.0 | 2026-11-29 |
 | Shahar PBR (albedo + normal + ARM): red_brick, white_plaster_02, concrete_wall_003, concrete_tile_facade, asphalt_02, precast_stone_paving, metal_plate, wood_planks | `game/public/textures/pbr/*_{1k,2k}.webp` (`scripts/pbr.mjs`) | https://polyhaven.com/textures | Poly Haven | CC0 1.0 | 2026-11-29 |
+| Ko'cha jihozlari: painted_wooden_bench (skameyka), street_lamp_02 (chiroq boshi va qo'li), metal_trash_can (chiqindi qutisi), planter_box_01 (gul qutisi), concrete_road_barrier_02 (beton to'siq) | `game/public/models/props/*.glb` (meshopt bilan soddalashtirilgan va siqilgan, `scripts/models.mjs`) | https://polyhaven.com/models | Poly Haven | CC0 1.0 | 2026-11-29 |
 | Po'stloq: bark_platanus (chinor), bark_willow_02, pine_bark, bark_brown_02 | `game/public/textures/trees/bark_*.webp` | https://polyhaven.com/textures/bark | Poly Haven | CC0 1.0 | 2026-11-29 |
 
 > Teksturalar `python game/scripts/fetch_textures.py` bilan yuklab olinadi va `npm run textures` bilan

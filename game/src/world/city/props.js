@@ -1,15 +1,24 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { createRng } from './rng.js';
+import { loadPbr, applyPbr } from './pbr.js';
 import { CURB_H } from './layout.js';
 
 // Ko'cha jihozlari (hammasi InstancedMesh: har tur 1–3 draw call):
 //  chiroq ustunlari (+ tunda yorug'lik dog'i), chinorlar, skameykalar, urnalar, aviatsiya chiroqlari.
 
+const LAMP_S = 1.25; // chiroq boshi modeli masshtabi (qo'li ~1 m)
+const LAMP_REACH = 0.82; // ustundan chiroq ko'zigacha (m)
+const BENCH_YAW = Math.PI; // modelda suyanchiq +Z tomonda: o'yindagi skameykalarda -Z
+
 export function createProps(physics, glowTex) {
   const lamps = []; // [x, y, z, yaw, double]
   const trees = []; // {x, y, z, scale, species}
   const benches = []; // [x, y, z, yaw]
-  const bins = []; // [x, y, z]
+  const bins = []; // [x, y, z, yaw]
+  const planters = []; // [x, y, z, yaw]
+  const barriers = []; // [x, y, z, yaw]
   const beacons = []; // [x, y, z] — minora tepasidagi qizil chiroqlar
   const rng = createRng(77);
 
@@ -18,12 +27,14 @@ export function createProps(physics, glowTex) {
     // Daraxtlar endi world/trees (ez-tree) tizimida chiziladi: bu yerda faqat joy va tur yig'iladi
     tree: (x, z, s = 1, y = CURB_H, species = 'chinor') => trees.push({ x, y, z, scale: s * rng.range(0.9, 1.1), species }),
     bench: (x, z, yaw, y = CURB_H) => benches.push([x, y, z, yaw]),
-    bin: (x, z, y = CURB_H) => bins.push([x, y, z]),
+    bin: (x, z, y = CURB_H, yaw = 0) => bins.push([x, y, z, yaw]),
+    planter: (x, z, yaw = 0, y = CURB_H) => planters.push([x, y, z, yaw]),
+    barrier: (x, z, yaw = 0, y = 0) => barriers.push([x, y, z, yaw]),
     beacon: (x, y, z) => beacons.push([x, y, z]),
     /** Shu doira ichidagi jihozlarni olib tashlash (masalan avtobus bekati joyi) */
     clearAround(x, z, r) {
       const far = (px, pz) => (px - x) ** 2 + (pz - z) ** 2 > r * r;
-      for (const list of [lamps, benches, bins]) {
+      for (const list of [lamps, benches, bins, planters, barriers]) {
         for (let i = list.length - 1; i >= 0; i--) if (!far(list[i][0], list[i][2])) list.splice(i, 1);
       }
       for (let i = trees.length - 1; i >= 0; i--) if (!far(trees[i].x, trees[i].z)) trees.splice(i, 1);
@@ -34,7 +45,7 @@ export function createProps(physics, glowTex) {
     trees,
   };
 
-  function build(scene) {
+  function build(scene, quality) {
     const o = new THREE.Object3D();
     const meshes = [];
     const put = (im, i) => {
@@ -122,6 +133,7 @@ export function createProps(physics, glowTex) {
     const halos = [];
 
     let h = 0;
+    const lampModelMats = [];
     lamps.forEach(([x, y, z, yaw, dbl], i) => {
       o.position.set(x, y + 3.5, z);
       o.rotation.set(0, yaw, 0);
@@ -130,17 +142,26 @@ export function createProps(physics, glowTex) {
       for (const side of dbl ? [1, -1] : [1]) {
         const fx = Math.sin(yaw) * side;
         const fz = Math.cos(yaw) * side;
-        o.position.set(x + fx * 0.7, y + 6.95, z + fz * 0.7);
+        o.position.set(x + fx * 0.45, y + 6.95, z + fz * 0.45);
+        o.scale.set(1, 1, 0.6);
         put(arm, h);
-        o.position.set(x + fx * 1.4, y + 6.88, z + fz * 1.4);
+        o.scale.set(1, 1, 1);
+        o.position.set(x + fx * LAMP_REACH, y + 6.8, z + fz * LAMP_REACH);
         put(head, h);
-        o.position.set(x + fx * 1.6, y + 0.02, z + fz * 1.6);
+        o.position.set(x + fx * (LAMP_REACH + 0.2), y + 0.02, z + fz * (LAMP_REACH + 0.2));
         o.rotation.set(0, yaw, 0);
         o.scale.set(9, 1, 9);
         put(pools, h);
         o.scale.set(1, 1, 1);
         put(streaks, h);
-        halos.push(new THREE.Vector3(x + fx * 1.4, y + 6.7, z + fz * 1.4));
+        halos.push(new THREE.Vector3(x + fx * LAMP_REACH, y + 6.6, z + fz * LAMP_REACH));
+        // model (qo'l + chiroq boshi): ustun tepasiga, qo'li shu tomonga
+        o.position.set(x, y + 7.05 - 1.28 * LAMP_S, z);
+        o.rotation.set(0, side > 0 ? yaw : yaw + Math.PI, 0);
+        o.scale.setScalar(LAMP_S);
+        o.updateMatrix();
+        lampModelMats.push(o.matrix.clone());
+        o.scale.setScalar(1);
         h++;
       }
       physics.addCylinder({ x, y: y + 2, z }, 0.14, 2);
@@ -183,6 +204,69 @@ export function createProps(physics, glowTex) {
       o.scale.setScalar(1);
       put(binMesh, i);
     });
+    for (const [x, y, z, yaw] of planters) physics.addBox({ x, y: y + 0.35, z }, { x: 0.75, y: 0.35, z: 0.35 }, yaw);
+    for (const [x, y, z, yaw] of barriers) physics.addBox({ x, y: y + 0.55, z }, { x: 0.78, y: 0.55, z: 0.22 }, yaw);
+
+    // ---------------- haqiqiy modellar (Poly Haven, CC0): fonda yuklanadi, tayyor bo'lgach
+    // protsedural qutilar o'rnini egallaydi. Har model qismi = bitta InstancedMesh.
+    const mat4 = (x, y, z, yaw, sx, sy = sx, sz = sx) => {
+      o.position.set(x, y, z);
+      o.rotation.set(0, yaw, 0);
+      o.scale.set(sx, sy, sz);
+      o.updateMatrix();
+      return o.matrix.clone();
+    };
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    // BatchedMesh: har nusxa alohida frustum culling qilinadi (InstancedMesh butun shaharni chizardi:
+    // ~2M uchburchak) va kameradan uzoqdagilari yashiriladi; har material uchun bitta draw call.
+    const _p = new THREE.Vector3();
+    const swap = (file, matrices, hide, maxDist, cast = true) => {
+      if (!matrices.length) return;
+      loader
+        .loadAsync('models/props/' + file + '.glb')
+        .then((gltf) => {
+          gltf.scene.updateMatrixWorld(true);
+          const pos = matrices.map((m) => new THREE.Vector3().setFromMatrixPosition(m));
+          gltf.scene.traverse((m) => {
+            if (!m.isMesh) return;
+            const geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
+            m.material.envMapIntensity = 1;
+            const nv = geo.attributes.position.count;
+            const ni = geo.index ? geo.index.count : nv;
+            const bm = new THREE.BatchedMesh(matrices.length, nv, ni, m.material);
+            const gid = bm.addGeometry(geo);
+            matrices.forEach((mm) => bm.setMatrixAt(bm.addInstance(gid), mm));
+            bm.castShadow = cast;
+            bm.receiveShadow = true;
+            bm.perObjectFrustumCulled = true;
+            // masofa bo'yicha yashirish (0.25 s da bir marta), keyin BatchedMesh o'z culling'ini qiladi
+            let last = -1;
+            const orig = bm.onBeforeRender.bind(bm);
+            bm.onBeforeRender = (renderer, scene, camera, ...rest) => {
+              const now = performance.now();
+              if (now - last > 250 && camera.isPerspectiveCamera) {
+                last = now;
+                _p.copy(camera.position);
+                const d2 = maxDist * maxDist;
+                for (let i = 0; i < pos.length; i++) bm.setVisibleAt(i, pos[i].distanceToSquared(_p) < d2);
+              }
+              return orig(renderer, scene, camera, ...rest);
+            };
+            scene.add(bm);
+            meshes.push(bm);
+          });
+          for (const x of hide) x.visible = false;
+        })
+        .catch((e) => console.warn('[jihozlar] ' + file + ' yuklanmadi', e));
+    };
+    const far = (quality?.rank ?? 1) >= 2 ? 1 : 0.7; // telefonda yaqinroq
+    swap('street_lamp_02', lampModelMats, [], 120 * far, false);
+    swap('painted_wooden_bench', benches.map(([x, y, z, yaw]) => mat4(x, y, z, yaw + BENCH_YAW, 1.6, 1, 1.1)), [benchSeat, benchBack, benchLegs], 100 * far);
+    swap('metal_trash_can', bins.map(([x, y, z, yaw]) => mat4(x, y, z, yaw, 0.6)), [binMesh], 70 * far);
+    swap('planter_box_01', planters.map(([x, y, z, yaw]) => mat4(x, y, z, yaw, 1.6)), [], 80 * far);
+    swap('concrete_road_barrier_02', barriers.map(([x, y, z, yaw]) => mat4(x, y, z, yaw, 1)), [], 120 * far);
+    // ustunlar: metall PBR
+    loadPbr('metal_plate', quality).then((set) => applyPbr(metal, { ...set, metal: true }, { repeat: 1, color: '#3a3f47' }));
 
     // ---------------- aviatsiya chiroqlari (qizil, lipillaydi)
     const beaconMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.3, 0.2), fog: false });

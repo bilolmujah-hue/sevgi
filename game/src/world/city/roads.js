@@ -87,6 +87,8 @@ export function buildRoads({ buckets, physics, props, grassRegions = [] }) {
     const len = xb - xa;
     const cx = (xa + xb) / 2;
     buckets.add('curb', box(cx, 0, 0, len, CURB_H, MEDIAN_W, 2), cx, 0);
+    // ajratgich uchlarida beton to'siqlar (haqiqiy model, props.js)
+    for (const sx of [-1, 1]) props.barrier(cx + sx * (len / 2 - 1.2), 0, 0, CURB_H);
     buckets.add('grass', box(cx, CURB_H, 0, len - 0.4, 0.02, MEDIAN_W - 0.4, 6), cx, 0);
     grassRegions.push({ x0: xa + 0.3, x1: xb - 0.3, z0: -MEDIAN_W / 2 + 0.3, z1: MEDIAN_W / 2 - 0.3, y: CURB_H + 0.02 });
     physics.addBox({ x: cx, y: CURB_H / 2, z: 0 }, { x: len / 2, y: CURB_H / 2, z: MEDIAN_W / 2 });

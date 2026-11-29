@@ -205,10 +205,18 @@ export function buildBlocks(blocks, ctx) {
             buckets.add('awning', box(px + dx, CURB_H, pz + dz, w, 0.03, d), px, pz);
           }
         }
-        if (rng.chance(0.35)) props.bin(x - f.nx * 0.8 + (f.along === 'x' ? 1.2 : 0), z - f.nz * 0.8 + (f.along === 'z' ? 1.2 : 0));
+        if (rng.chance(0.35)) props.bin(x - f.nx * 0.8 + (f.along === 'x' ? 1.2 : 0), z - f.nz * 0.8 + (f.along === 'z' ? 1.2 : 0), CURB_H, f.along === 'x' ? 0 : Math.PI / 2);
         if (benches && i % 2 === 0) {
           const [bx, bz] = pointOnFace(f, t * 0.92 + 0.08);
           props.bench(bx - f.nx * 2.2, bz - f.nz * 2.2, yaw + Math.PI);
+          // skameyka yonida gul qutisi
+          const [qx, qz] = pointOnFace(f, t * 0.92 + 0.08 + 2.4 / f.len);
+          props.planter(qx - f.nx * 2.2, qz - f.nz * 2.2, f.along === 'x' ? 0 : Math.PI / 2);
+        }
+        // bulvar trotuarida daraxt o'rniga gul qutilari (vivesklarni to'smaydi)
+        if (boulevard && i < n - 1 && i % 2 === 1) {
+          const [tx, tz] = pointOnFace(f, ((i + 1) / n) * 2 - 1);
+          props.planter(tx - f.nx * 2.3, tz - f.nz * 2.3, 0);
         }
       }
     }

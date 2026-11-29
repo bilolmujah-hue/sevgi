@@ -141,7 +141,7 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
   meshes.forEach((m) => scene.add(m));
 
   signs.build(mergeGeometries).forEach((m) => scene.add(m));
-  const propInfo = props.build(scene);
+  const propInfo = props.build(scene, quality);
   const ledMesh = buildLeds(leds);
   if (ledMesh) scene.add(ledMesh);
   // Daraxtlar: geometriya Web Worker'da yaratiladi (ready promise)
