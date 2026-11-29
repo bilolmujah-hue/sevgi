@@ -74,7 +74,7 @@ export function createVehicles({ world, physics, player, input, hud, camera, get
     mine.push(c);
     // eski qoldirilgan mashinalar: uzoqdagisi yo'qoladi
     while (mine.length > MAX_MINE) {
-      const old = mine.find((m) => m !== c && m.h.position.distanceTo(player.state.position) > 40);
+      const old = mine.find((m) => m !== c && !m.ownedId && m.h.position.distanceTo(player.state.position) > 40);
       if (!old) break;
       mine.splice(mine.indexOf(old), 1);
       old.drv.dispose();
@@ -146,6 +146,48 @@ export function createVehicles({ world, physics, player, input, hud, camera, get
     riding = null;
     carHud.hide();
     followCam.setBehind(yawOf(quat), 0.15);
+  }
+
+  /** Sotib olingan mashinani o'yinchi yonidagi yo'l chetiga keltirish (avval to'xtash tasmasi) */
+  function spawnOwned(v) {
+    const old = mine.find((c) => c.ownedId === v.id);
+    if (old) {
+      if (old === driving) return old;
+      mine.splice(mine.indexOf(old), 1);
+      old.drv.dispose();
+      renderer.remove(old.h);
+    }
+    const p = player.state.position;
+    const YAW = { x1: Math.PI / 2, 'x-1': -Math.PI / 2, z1: 0, 'z-1': Math.PI };
+    const lanes = [...world.traffic.lanes].sort((a, b) => (b.parking - a.parking) || 0);
+    let best = null;
+    let bd = 1e9;
+    for (const lane of lanes) {
+      const across = Math.abs(lane.c - (lane.axis === 'x' ? p.z : p.x));
+      const ps = lane.axis === 'x' ? p.x : p.z;
+      const score = across + (lane.parking ? 0 : 25);
+      if (score >= bd) continue;
+      for (const off of [0, 6, -6, 12, -12, 18, -18]) {
+        const sc = ps + off;
+        if (lane.stops.some((st) => Math.abs(sc - st.cross) < 14)) continue;
+        const x = lane.axis === 'x' ? sc : lane.c;
+        const z = lane.axis === 'x' ? lane.c : sc;
+        if (world.parked.spots.some((sp) => !sp.taken && Math.hypot(sp.x - x, sp.z - z) < 5.5)) continue;
+        if (mine.some((c) => c.h.position.distanceTo(new THREE.Vector3(x, 0, z)) < 5.5)) continue;
+        bd = score;
+        best = { x, z, yaw: YAW[lane.axis + lane.dir] };
+        break;
+      }
+    }
+    if (!best) best = { x: p.x + 3, z: p.z, yaw: 0 };
+    const h = renderer.add(v.model, v.color);
+    h.position.set(best.x, 0.05, best.z);
+    h.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), best.yaw);
+    h.headlights = false;
+    const c = adopt(h);
+    c.ownedId = v.id;
+    c.drv.controls.handbrake = true;
+    return c;
   }
 
   // ---------------------------------------------------------------- yaqin mashinalar (o'zaro ta'sir)
@@ -368,6 +410,7 @@ export function createVehicles({ world, physics, player, input, hud, camera, get
   return {
     update,
     interactions,
+    spawnOwned,
     exit,
     netState,
     applyRemote,

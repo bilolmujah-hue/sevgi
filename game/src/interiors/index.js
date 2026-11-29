@@ -57,9 +57,35 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
       }
     }
     const it = { id, def, scene, content, origin, ctx };
+    // kvartira eshigi: faqat egasi (yoki xonadagi sherigi egasi bo'lsa) uchun ochiladi
+    if (ctx.aptDoor) {
+      const a = ctx.aptDoor;
+      const m = materials();
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.12, 0.98), m.wood);
+      mesh.position.set(a.x, a.y + 1.06, a.z);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), m.gold);
+      knob.position.set(-0.05, 0, 0.36);
+      mesh.add(knob);
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.12), new THREE.MeshBasicMaterial({ color: '#c9a24a' }));
+      plate.rotation.y = -Math.PI / 2;
+      plate.position.set(-0.04, 0.55, 0);
+      mesh.add(plate);
+      content.add(mesh);
+      const col = physics.addBox({ x: origin.x + a.x, y: origin.y + a.y + 1.1, z: origin.z + a.z }, { x: 0.08, y: 1.1, z: 0.5 });
+      it.aptDoor = { mesh, col, open: false, t: 0 };
+      setDoor(it);
+    }
     built.set(id, it);
     console.info(`[interyer] ${id}: ${Math.round(performance.now() - t0)} ms`);
     return it;
+  }
+
+  let aptAccess = false;
+  function setDoor(it) {
+    const d = it?.aptDoor;
+    if (!d) return;
+    d.open = aptAccess;
+    d.col.setEnabled(!aptAccess);
   }
 
   /** Lokal (interyer) → dunyo koordinata */
@@ -185,8 +211,14 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     openMenu: (kind) => actions.openMenu?.(kind),
   };
 
+  const providers = [];
   function interactions() {
     if (busy) return [];
+    const extra = () => {
+      if (!inside) return [];
+      const local = _v.copy(player.state.position).sub(inside.origin);
+      return providers.flatMap((f) => f(local, inside.id, seated?.seat || null));
+    };
     const p = player.state.position;
     if (!inside) {
       if (!player.enabled) return [];
@@ -195,9 +227,9 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
       }
       return [];
     }
-    if (seated) return [{ id: 'stand', label: seated.seat.lie ? "O'rnidan turish" : 'Turish', run: () => standUp() }];
+    if (seated) return [{ id: 'stand', label: seated.seat.lie ? "O'rnidan turish" : 'Turish', run: () => standUp() }, ...extra()];
+    const list = extra();
     const local = _v.copy(p).sub(inside.origin);
-    const list = [];
     for (const s of inside.def.spots) {
       if (s.kind === 'menu' && !actions.openMenu) continue;
       if (s.kind === 'shop' && !actions.openWardrobe) continue;
@@ -226,7 +258,15 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     moveCharacters();
     const local = _v.copy(player.state.position).sub(inside.origin);
     inside.def.update?.(dt, local);
+    const d = inside.aptDoor;
+    if (d) {
+      d.t += ((d.open ? 1 : 0) - d.t) * Math.min(1, dt * 4);
+      d.mesh.rotation.y = d.t * 1.45; // eshik ichkariga ochiladi
+      d.mesh.position.z = ctxDoor(inside).z + Math.sin(d.t * 1.45) * 0.49;
+      d.mesh.position.x = ctxDoor(inside).x + (1 - Math.cos(d.t * 1.45)) * 0.49;
+    }
   }
+  const ctxDoor = (it) => it.ctx.aptDoor;
 
   return {
     update,
@@ -251,5 +291,12 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     },
     activeScene,
     FLOOR_H,
+    fade,
+    addProvider: (f) => providers.push(f),
+    sceneOf: (id) => built.get(id)?.scene || null,
+    setAptAccess(v) {
+      aptAccess = !!v;
+      for (const it of built.values()) setDoor(it);
+    },
   };
 }

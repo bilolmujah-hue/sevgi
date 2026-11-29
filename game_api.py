@@ -41,6 +41,9 @@ async def game_user(authorization: Optional[str] = Header(None)) -> int:
     return chat_id
 
 
+CLOTH_FIELDS = ("top", "bottom", "bottomType", "shoes", "glasses", "watch", "bag", "doppi", "romol")
+
+
 def _avatar_out(row):
     if not row or row["avatar_json"] is None:
         return None
@@ -84,6 +87,14 @@ async def put_avatar(data: AvatarRequest, authorization: Optional[str] = Header(
         avatar = validate_avatar(data.avatar)
     except AvatarError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    # Birinchi saqlashdan keyin kiyim faqat do'konda (pul bilan) almashadi: /api/game/shop/clothes
+    old = _avatar_out(await db.get_player(chat_id))
+    if old:
+        fields = list(CLOTH_FIELDS)
+        if old.get("gender") != avatar.get("gender"):
+            fields = [f for f in fields if f not in ("bottomType", "romol", "doppi")]  # jins almashganda majburiy moslashuv
+        if any(old.get(f) != avatar.get(f) for f in fields):
+            raise HTTPException(status_code=402, detail="Kiyimni Navro'z savdo markazidagi do'kondan oling")
     try:
         await db.save_avatar(chat_id, avatar, avatar_signature(avatar))
     except AvatarTaken:

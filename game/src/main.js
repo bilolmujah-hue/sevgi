@@ -31,6 +31,8 @@ import { createCoopUi } from './ui/coop.js';
 import { createInteract } from './ui/interact.js';
 import { createVehicles } from './vehicles/index.js';
 import { createInteriors } from './interiors/index.js';
+import { createEconomy } from './economy/index.js';
+import { createLife } from './economy/life.js';
 
 installHeightFog(); // materiallar kompilyatsiya qilinishidan oldin
 
@@ -144,19 +146,33 @@ async function boot() {
     return ch;
   };
   let coopRef = null;
+  let lifeRef = null;
+  const economy = createEconomy({ getRoomId: () => coopRef?.roomId || '' });
   const interiors = createInteriors({
     physics, world, player, followCam, postfx, tod, hud, makeNpc,
     getAvatar: () => avatar,
     getPartnerRoot: () => coopRef?.partner?.character.root,
     actions: {
-      openWardrobe: () => openCreator(false, { shop: true }),
+      openWardrobe: () => openCreator(false, { shop: true, price: economy.state.online ? (o, n) => economy.clothCost(o, n) : null }),
+      openMenu: (kind) => lifeRef?.openMenu(kind),
     },
   });
   const creator = charFiles
     ? createCreator({
         renderer,
         models,
-        onSave: async (a) => {
+        onSave: async (a, { shop } = {}) => {
+          if (shop && economy.state.online) {
+            // kiyim do'koni: narxni server hisoblaydi va pulni yechadi
+            try {
+              const d = await economy.buyClothes(normalizeAvatar(a));
+              useAvatar(d.avatar);
+              if (d.cost) hud.toast(`🛍 Xarid: ${economy.fmt(d.cost)}`, 2500);
+              return { ok: true };
+            } catch (e) {
+              return { error: e.message };
+            }
+          }
           const res = await saveAvatar(normalizeAvatar(a));
           if (res.ok) useAvatar(a);
           return res;
@@ -166,6 +182,7 @@ async function boot() {
   let paused = false;
   const openCreator = async (firstRun, opts = {}) => {
     if (!creator) return;
+    if (!firstRun && !opts.shop && economy.state.online) opts.price = (o, n) => economy.clothCost(o, n); // kiyim bo'limi yashirinadi
     paused = true;
     const hudEl = document.getElementById('hud');
     hudEl.hidden = true; // soat, ⚙, tugmalar yaratish ekrani ustida ko'rinmasin
@@ -186,6 +203,7 @@ async function boot() {
         benches: world.city.benches,
         vehicles,
         interiors,
+        onServer: (m) => lifeRef?.onServer(m),
         getMyCharacter: () => avatar,
         loadDance: () => (dancePromise ??= assets.loadGLTF('models/anims/dance.glb')),
         addDanceTo: (g) => {
@@ -206,6 +224,10 @@ async function boot() {
     : null;
   coopUi.bind(coop);
   coopRef = coop;
+  const life = createLife({ economy, world, player, vehicles, interiors, hud, coop, makeNpc, fade: interiors.fade });
+  lifeRef = life;
+  interiors.addProvider((local, id, seat) => life.interiorActions(local, id, seat));
+  economy.refresh();
   const roomId = (getStartParam().startsWith('room_') ? getStartParam().slice(5) : '') || new URLSearchParams(location.search).get('room') || '';
   if (session.offline && session.reason !== 'telegram') hud.toast(`${session.error}. Saqlash faqat shu qurilmada.`, 5000);
   const adaptive = createAdaptiveQuality({
@@ -233,6 +255,7 @@ async function boot() {
   document.addEventListener('contextmenu', (e) => e.preventDefault());
 
   let frameDt = 0;
+  const camDir = new THREE.Vector3();
   const loop = createLoop(renderer, {
     update(dt, t) {
       frameDt = dt;
@@ -269,6 +292,8 @@ async function boot() {
       if (!vehicles.updateCamera(dt)) followCam.update(dt, player.state, inp);
       if (avatar.root) avatar.root.visible = !vehicles.hideSelf;
       interiors.update(dt);
+      world.camera.getWorldDirection(camDir);
+      life.update(dt, Math.atan2(camDir.x, camDir.z));
       interact.set(interiors.inside ? interiors.interactions() : [...vehicles.interactions(), ...interiors.interactions()]);
 
       tod.update(dt);
@@ -290,7 +315,7 @@ async function boot() {
   onActiveChange((active) => (active ? loop.start() : loop.stop()));
 
   // Test va debug uchun (?debug bilan Playwright skriptlari ishlatadi)
-  window.__sevgi = { player, physics, input, tod, world, renderer, followCam, vehicles, interact, interiors, get avatar() { return avatar; }, models, creator, session, coop, get myAvatar() { return myAvatar; } };
+  window.__sevgi = { player, physics, input, tod, world, renderer, followCam, vehicles, interact, interiors, economy, life, get avatar() { return avatar; }, models, creator, session, coop, get myAvatar() { return myAvatar; } };
 
   renderer.compile(world.scene, world.camera);
   loop.start();
@@ -298,7 +323,10 @@ async function boot() {
   if (needCreator) await openCreator(true);
   if (roomId && coop) {
     if (session.offline) hud.toast("Birga o'ynash uchun o'yinni Telegram'dagi taklif havolasidan oching", 6000);
-    else await coop.join(roomId);
+    else {
+      await coop.join(roomId);
+      economy.refresh(); // sherigingiz mulki (birga kirish uchun)
+    }
   }
 }
 

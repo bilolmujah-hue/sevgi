@@ -207,6 +207,68 @@ CREATE TABLE IF NOT EXISTS invites (
 SQL_INVITES_INDEX = "CREATE INDEX IF NOT EXISTS invites_room_idx ON invites (room_id)"
 
 
+# Iqtisod (GAME_SPEC 5, 8): pul faqat serverda; har o'zgarish transactions'ga yoziladi
+SQL_PLAYERS_ECON = [
+    "ALTER TABLE players ADD COLUMN IF NOT EXISTS hunger INTEGER NOT NULL DEFAULT 80",
+    "ALTER TABLE players ADD COLUMN IF NOT EXISTS needs_at TIMESTAMP NOT NULL DEFAULT NOW()",
+    "ALTER TABLE players ADD COLUMN IF NOT EXISTS econ_v INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE players ADD COLUMN IF NOT EXISTS last_sleep TIMESTAMP",
+]
+
+SQL_CREATE_TRANSACTIONS = """
+CREATE TABLE IF NOT EXISTS transactions (
+    id SERIAL PRIMARY KEY,
+    chat_id BIGINT NOT NULL,
+    amount BIGINT NOT NULL,
+    reason TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW()
+)
+"""
+
+SQL_CREATE_JOBS_LOG = """
+CREATE TABLE IF NOT EXISTS jobs_log (
+    id SERIAL PRIMARY KEY,
+    chat_id BIGINT NOT NULL,
+    job_type TEXT NOT NULL,
+    data JSONB,
+    reward BIGINT NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'active',
+    started_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    finished_at TIMESTAMP
+)
+"""
+
+SQL_CREATE_PROPERTIES = """
+CREATE TABLE IF NOT EXISTS properties (
+    id SERIAL PRIMARY KEY,
+    key TEXT NOT NULL,
+    type TEXT NOT NULL DEFAULT 'kvartira',
+    district TEXT NOT NULL DEFAULT 'Toshkent Siti',
+    price BIGINT NOT NULL,
+    owner_chat_id BIGINT NOT NULL,
+    co_owner_chat_id BIGINT,
+    furniture_json JSONB,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW()
+)
+"""
+
+SQL_CREATE_VEHICLES = """
+CREATE TABLE IF NOT EXISTS vehicles (
+    id SERIAL PRIMARY KEY,
+    owner_chat_id BIGINT NOT NULL,
+    model TEXT NOT NULL,
+    color TEXT NOT NULL,
+    tuning_json JSONB,
+    fuel INTEGER NOT NULL DEFAULT 100,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW()
+)
+"""
+
+
+class NotEnoughMoney(Exception):
+    """Hisobda pul yetarli emas"""
+
+
 class AvatarTaken(Exception):
     """Aynan shu ko'rinish boshqa o'yinchida bor"""
 
@@ -246,6 +308,12 @@ class Database:
             await conn.execute(SQL_CREATE_GAME_ROOMS)
             await conn.execute(SQL_CREATE_INVITES)
             await conn.execute(SQL_INVITES_INDEX)
+            for q in SQL_PLAYERS_ECON:
+                await conn.execute(q)
+            await conn.execute(SQL_CREATE_TRANSACTIONS)
+            await conn.execute(SQL_CREATE_JOBS_LOG)
+            await conn.execute(SQL_CREATE_PROPERTIES)
+            await conn.execute(SQL_CREATE_VEHICLES)
 
             alters = [
                 "ALTER TABLE users ADD COLUMN IF NOT EXISTS tugilgan_kun DATE",
@@ -750,6 +818,99 @@ class Database:
     async def set_room_status(self, room_id, status):
         async with self.pool.acquire() as conn:
             await conn.execute("UPDATE game_rooms SET status = $2 WHERE id = $1", room_id, status)
+
+    # ==================== IQTISOD ====================
+
+    async def change_money(self, chat_id, amount, reason, conn=None):
+        """Atomik: balans manfiy bo'lmaydi. Qaytaradi yangi balans, pul yetmasa NotEnoughMoney"""
+        async def run(c):
+            row = await c.fetchrow(
+                "UPDATE players SET money = money + $2, updated_at = NOW() WHERE chat_id = $1 AND money + $2 >= 0 RETURNING money",
+                chat_id, amount,
+            )
+            if row is None:
+                raise NotEnoughMoney()
+            await c.execute("INSERT INTO transactions (chat_id, amount, reason) VALUES ($1, $2, $3)", chat_id, amount, reason)
+            return row["money"]
+        if conn is not None:
+            return await run(conn)
+        async with self.pool.acquire() as c:
+            async with c.transaction():
+                return await run(c)
+
+    async def set_needs(self, chat_id, energy, hunger, slept=False):
+        async with self.pool.acquire() as conn:
+            extra = ", last_sleep = NOW()" if slept else ""
+            await conn.execute(f"UPDATE players SET energy = $2, hunger = $3, needs_at = NOW(){extra} WHERE chat_id = $1", chat_id, energy, hunger)
+
+    async def mark_econ(self, chat_id, version):
+        """Bir martalik belgi (masalan boshlang'ich sovg'a). True — hozir belgilandi"""
+        async with self.pool.acquire() as conn:
+            r = await conn.execute("UPDATE players SET econ_v = $2 WHERE chat_id = $1 AND econ_v < $2", chat_id, version)
+            return r.split()[-1] != "0"
+
+    async def list_properties(self, chat_id):
+        async with self.pool.acquire() as conn:
+            return await conn.fetch("SELECT * FROM properties WHERE owner_chat_id = $1 OR co_owner_chat_id = $1 ORDER BY id", chat_id)
+
+    async def buy_property(self, key, price, buyers, co_owner=None):
+        """buyers: [(chat_id, ulush)] — bitta tranzaksiyada (kimdadir pul yetmasa hech kim to'lamaydi)"""
+        async with self.pool.acquire() as conn:
+            async with conn.transaction():
+                for chat_id, share in buyers:
+                    await self.change_money(chat_id, -share, f"kvartira:{key}", conn=conn)
+                return await conn.fetchrow(
+                    "INSERT INTO properties (key, price, owner_chat_id, co_owner_chat_id) VALUES ($1, $2, $3, $4) RETURNING *",
+                    key, price, buyers[0][0], co_owner,
+                )
+
+    async def list_vehicles(self, chat_id):
+        async with self.pool.acquire() as conn:
+            return await conn.fetch("SELECT * FROM vehicles WHERE owner_chat_id = $1 ORDER BY id", chat_id)
+
+    async def buy_vehicle(self, chat_id, model, color, price):
+        async with self.pool.acquire() as conn:
+            async with conn.transaction():
+                money = await self.change_money(chat_id, -price, f"mashina:{model}", conn=conn)
+                row = await conn.fetchrow("INSERT INTO vehicles (owner_chat_id, model, color) VALUES ($1, $2, $3) RETURNING *", chat_id, model, color)
+                return row, money
+
+    async def start_job(self, chat_id, job_type, data):
+        async with self.pool.acquire() as conn:
+            async with conn.transaction():
+                await conn.execute("UPDATE jobs_log SET status = 'cancelled', finished_at = NOW() WHERE chat_id = $1 AND status = 'active'", chat_id)
+                return await conn.fetchrow(
+                    "INSERT INTO jobs_log (chat_id, job_type, data) VALUES ($1, $2, $3::jsonb) RETURNING *",
+                    chat_id, job_type, json.dumps(data),
+                )
+
+    async def active_job(self, chat_id):
+        async with self.pool.acquire() as conn:
+            return await conn.fetchrow(
+                "SELECT *, EXTRACT(EPOCH FROM (NOW() - started_at)) AS elapsed FROM jobs_log WHERE chat_id = $1 AND status = 'active' ORDER BY id DESC LIMIT 1",
+                chat_id,
+            )
+
+    async def finish_job(self, job_id, chat_id, status, reward, reason):
+        """Ishni yopadi va mukofotni beradi (bitta tranzaksiya). Qaytaradi yangi balans yoki None (allaqachon yopilgan)"""
+        async with self.pool.acquire() as conn:
+            async with conn.transaction():
+                r = await conn.execute(
+                    "UPDATE jobs_log SET status = $3, reward = $4, finished_at = NOW() WHERE id = $1 AND chat_id = $2 AND status = 'active'",
+                    job_id, chat_id, status, reward,
+                )
+                if r.split()[-1] == "0":
+                    return None
+                if reward:
+                    return await self.change_money(chat_id, reward, reason, conn=conn)
+                return await conn.fetchval("SELECT money FROM players WHERE chat_id = $1", chat_id)
+
+    async def jobs_done_since(self, chat_id, seconds):
+        async with self.pool.acquire() as conn:
+            return await conn.fetchval(
+                "SELECT COUNT(*) FROM jobs_log WHERE chat_id = $1 AND status = 'done' AND finished_at > NOW() - make_interval(secs => $2)",
+                chat_id, seconds,
+            )
 
 
 db = Database()

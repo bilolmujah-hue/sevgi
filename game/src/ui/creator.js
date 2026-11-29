@@ -197,9 +197,17 @@ export function createCreator({ renderer, models, onSave }) {
   const noRecolor = `<p class="ctl-note">Bu modelda teri va kiyim bitta qism: rangini alohida o'zgartirib bo'lmaydi. Remy/Sophie modellari kelganda bu yerda ranglar ochiladi.</p>`;
 
   let original = null;
+  let isFirst = false;
+  let priceOf = null; // (eski, yangi) → narx; berilsa iqtisod yoqilgan
   let mode = 'full'; // 'full' — personaj yaratish, 'shop' — kiyim do'koni (faqat kiyim va aksessuar)
   function render() {
-    for (const b of tabsEl.children) b.hidden = mode === 'shop' && !['kiyim', 'aks'].includes(b.dataset.tab);
+    // do'konda faqat kiyim; keyingi tahrirlashda kiyim bo'limi yo'q (kiyim faqat do'kondan, pul bilan)
+    const clothTab = (t) => ['kiyim', 'aks'].includes(t);
+    for (const b of tabsEl.children) b.hidden = mode === 'shop' ? !clothTab(b.dataset.tab) : !isFirst && !!priceOf && clothTab(b.dataset.tab);
+    if (mode === 'shop' && priceOf) {
+      const cost = priceOf(original, av);
+      $('[data-act="save"]').textContent = cost ? `Sotib olish · ${cost.toLocaleString('ru-RU')} so'm` : 'Kiyib olish';
+    }
     gBox.hidden = mode === 'shop';
     for (const b of gBox.children) {
       b.setAttribute('aria-pressed', String(b.dataset.g === av.gender));
@@ -290,7 +298,7 @@ export function createCreator({ renderer, models, onSave }) {
     if (b.dataset.act === 'save') {
       b.disabled = true;
       msg.textContent = 'Saqlanmoqda…';
-      const res = await onSave(av);
+      const res = await onSave(av, { shop: mode === 'shop' });
       b.disabled = false;
       if (res.ok) {
         msg.textContent = res.local ? 'Saqlandi (faqat shu qurilmada: o\'yin Telegram tashqarisida ochilgan).' : 'Saqlandi.';
@@ -327,8 +335,10 @@ export function createCreator({ renderer, models, onSave }) {
 
   // ---------------------------------------------------------------- ochish/yopish
   let onClose = null;
-  function show(current, { firstRun = false, shop = false, price = 0 } = {}) {
+  function show(current, { firstRun = false, shop = false, price = null } = {}) {
     mode = shop ? 'shop' : 'full';
+    isFirst = firstRun;
+    priceOf = price;
     original = normalizeAvatar(current || av);
     $('[data-act="random"]').textContent = shop ? 'Yopish' : '🎲 Tasodifiy';
     av = normalizeAvatar(current || av);
@@ -342,7 +352,7 @@ export function createCreator({ renderer, models, onSave }) {
     tab = shop ? 'kiyim' : 'tana';
     framing = 'body';
     $('.creator-head h1').textContent = shop ? "Kiyim do'koni" : firstRun ? 'Siz kimsiz?' : 'Personajingiz';
-    $('[data-act="save"]').textContent = shop ? (price ? `Sotib olish · ${price.toLocaleString('uz')} so'm` : 'Kiyib olish') : firstRun ? 'Boshlash' : 'Saqlash';
+    $('[data-act="save"]').textContent = shop ? 'Kiyib olish' : firstRun ? 'Boshlash' : 'Saqlash';
     msg.textContent = '';
     root.hidden = false;
     frame();

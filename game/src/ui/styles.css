@@ -391,3 +391,38 @@ body.debug .hud-clock { top: calc(var(--safe-top) + 112px); }
 }
 .fade.on { opacity: 1; pointer-events: auto; }
 .creator [hidden] { display: none !important; }
+
+/* ---------- Hayot HUD: pul, ehtiyojlar, vazifa, xarita, telefon ---------- */
+.life-money {
+  position: absolute; top: calc(var(--safe-top) + 10px); right: calc(var(--safe-right) + 62px);
+  padding: 7px 12px; display: flex; gap: 6px; align-items: center; font-size: 14px; font-variant-numeric: tabular-nums;
+}
+.life-money.flash.up { animation: flashUp 0.9s; }
+.life-money.flash.down { animation: flashDown 0.9s; }
+@keyframes flashUp { 30% { background: rgba(60, 190, 110, 0.85); } }
+@keyframes flashDown { 30% { background: rgba(220, 70, 70, 0.85); } }
+.life-needs {
+  position: absolute; top: calc(var(--safe-top) + 54px); left: calc(var(--safe-left) + 12px);
+  padding: 5px 10px; display: flex; gap: 10px; font-size: 13px;
+}
+.life-needs span { display: flex; align-items: center; gap: 4px; }
+.life-needs i { display: block; width: 46px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.18); overflow: hidden; }
+.life-needs u { display: block; height: 100%; background: #6fd08c; text-decoration: none; transition: width 0.4s; }
+.life-needs u.low { background: #ff6b6b; }
+.life-task {
+  position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--safe-top) + 100px);
+  max-width: calc(100% - 24px); padding: 8px 14px; font-size: 14px; font-weight: 600; text-align: center;
+}
+#hud.driving .life-task { top: calc(var(--safe-top) + 52px); }
+.life-map {
+  position: absolute; top: calc(var(--safe-top) + 54px); right: calc(var(--safe-right) + 10px);
+  width: 120px; height: 120px; pointer-events: none;
+}
+.life-phone {
+  position: absolute; top: calc(var(--safe-top) + 182px); right: calc(var(--safe-right) + 10px);
+  width: 46px; height: 46px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.15);
+  background: var(--glass); font-size: 22px; cursor: pointer; pointer-events: auto;
+}
+.life-money[hidden], .life-needs[hidden], .life-task[hidden], .life-map[hidden] { display: none; }
+@media (min-width: 900px) { .life-map { width: 160px; height: 160px; } .life-phone { top: calc(var(--safe-top) + 222px); } }
+.menu-item .dot { display:inline-block; width:14px; height:14px; border-radius:50%; vertical-align:-2px; margin-right:6px; border:1px solid rgba(255,255,255,0.4); }

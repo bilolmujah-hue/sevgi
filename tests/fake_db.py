@@ -13,13 +13,20 @@ class FakeDB:
         self.rooms = {}
         self.invites = []
         self.blocks = set()
+        self.transactions = []
+        self.jobs = []
+        self.properties = []
+        self.vehicles = []
 
     # ---- foydalanuvchi / o'yinchi
     async def get_user(self, chat_id):
         return self.users.get(chat_id)
 
+    def _new_player(self, chat_id):
+        return {"chat_id": chat_id, "avatar_json": None, "avatar_sig": None, "money": 50000, "energy": 100, "hunger": 80, "needs_at": datetime.now(), "econ_v": 0, "last_sleep": None}
+
     async def ensure_player(self, chat_id):
-        self.players.setdefault(chat_id, {"chat_id": chat_id, "avatar_json": None, "avatar_sig": None, "money": 50000})
+        self.players.setdefault(chat_id, self._new_player(chat_id))
 
     async def get_player(self, chat_id):
         return self.players.get(chat_id)
@@ -28,7 +35,7 @@ class FakeDB:
         for cid, p in self.players.items():
             if cid != chat_id and p["avatar_sig"] == sig:
                 raise database.AvatarTaken()
-        self.players.setdefault(chat_id, {"chat_id": chat_id, "money": 50000})
+        self.players.setdefault(chat_id, self._new_player(chat_id))
         self.players[chat_id].update(avatar_json=json.dumps(avatar), avatar_sig=sig)
 
     async def is_blocked(self, chat_id, blocked_chat):
@@ -66,3 +73,73 @@ class FakeDB:
     async def set_room_status(self, room_id, status):
         if room_id in self.rooms:
             self.rooms[room_id]["status"] = status
+
+    # ---- iqtisod (database.Database bilan bir xil ma'no)
+    async def change_money(self, chat_id, amount, reason, conn=None):
+        p = self.players[chat_id]
+        if p["money"] + amount < 0:
+            raise database.NotEnoughMoney()
+        p["money"] += amount
+        self.transactions.append({"chat_id": chat_id, "amount": amount, "reason": reason})
+        return p["money"]
+
+    async def set_needs(self, chat_id, energy, hunger, slept=False):
+        p = self.players[chat_id]
+        p.update(energy=energy, hunger=hunger, needs_at=datetime.now())
+        if slept:
+            p["last_sleep"] = datetime.now()
+
+    async def mark_econ(self, chat_id, version):
+        p = self.players[chat_id]
+        if p["econ_v"] >= version:
+            return False
+        p["econ_v"] = version
+        return True
+
+    async def list_properties(self, chat_id):
+        return [r for r in self.properties if chat_id in (r["owner_chat_id"], r["co_owner_chat_id"])]
+
+    async def buy_property(self, key, price, buyers, co_owner=None):
+        if any(self.players[c]["money"] < share for c, share in buyers):
+            raise database.NotEnoughMoney()
+        for c, share in buyers:
+            await self.change_money(c, -share, f"kvartira:{key}")
+        row = {"id": len(self.properties) + 1, "key": key, "price": price, "owner_chat_id": buyers[0][0], "co_owner_chat_id": co_owner}
+        self.properties.append(row)
+        return row
+
+    async def list_vehicles(self, chat_id):
+        return [r for r in self.vehicles if r["owner_chat_id"] == chat_id]
+
+    async def buy_vehicle(self, chat_id, model, color, price):
+        money = await self.change_money(chat_id, -price, f"mashina:{model}")
+        row = {"id": len(self.vehicles) + 1, "owner_chat_id": chat_id, "model": model, "color": color}
+        self.vehicles.append(row)
+        return row, money
+
+    async def start_job(self, chat_id, job_type, data):
+        for j in self.jobs:
+            if j["chat_id"] == chat_id and j["status"] == "active":
+                j["status"] = "cancelled"
+        row = {"id": len(self.jobs) + 1, "chat_id": chat_id, "job_type": job_type, "data": data, "status": "active", "started_at": datetime.now(), "finished_at": None, "reward": 0}
+        self.jobs.append(row)
+        return row
+
+    async def active_job(self, chat_id):
+        for j in reversed(self.jobs):
+            if j["chat_id"] == chat_id and j["status"] == "active":
+                return {**j, "elapsed": (datetime.now() - j["started_at"]).total_seconds()}
+        return None
+
+    async def finish_job(self, job_id, chat_id, status, reward, reason):
+        for j in self.jobs:
+            if j["id"] == job_id and j["chat_id"] == chat_id and j["status"] == "active":
+                j.update(status=status, reward=reward, finished_at=datetime.now())
+                if reward:
+                    return await self.change_money(chat_id, reward, reason)
+                return self.players[chat_id]["money"]
+        return None
+
+    async def jobs_done_since(self, chat_id, seconds):
+        lim = datetime.now() - timedelta(seconds=seconds)
+        return sum(1 for j in self.jobs if j["chat_id"] == chat_id and j["status"] == "done" and j["finished_at"] > lim)

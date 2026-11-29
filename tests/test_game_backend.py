@@ -278,3 +278,111 @@ class RoomTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(HAVE_API, "fastapi yo'q")
+class EconomyTests(unittest.TestCase):
+    """Pul faqat serverda: narx/mukofot katalogdan, ish vaqti tekshiriladi, har o'zgarish yoziladi"""
+
+    def setUp(self):
+        import game_economy
+        from datetime import timedelta
+        self.econ = game_economy
+        self.td = timedelta
+        self.fake = FakeDB()
+        game_api.db = self.fake
+        app = FastAPI()
+        app.include_router(game_api.router)
+        app.include_router(game_economy.router)
+        self.c = TestClient(app)
+
+    def h(self, uid):
+        return {"Authorization": "Bearer " + auth.create_game_token(uid)}
+
+    def money(self, uid):
+        return self.c.get("/api/game/state", headers=self.h(uid)).json()["money"]
+
+    def test_welcome_bonus_once_and_logged(self):
+        m1 = self.money(42)
+        self.assertEqual(m1, 50000 + self.econ.WELCOME_BONUS)
+        self.assertEqual(self.money(42), m1)
+        self.assertEqual(sum(1 for t in self.fake.transactions if t["chat_id"] == 42), 1)
+
+    def test_food_price_from_server_and_hunger(self):
+        m = self.money(42)
+        self.fake.players[42]["hunger"] = 30
+        r = self.c.post("/api/game/food", headers=self.h(42), json={"place": "cafe", "item": "osh", "price": 1})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["money"], m - 35000)  # klient yuborgan narx e'tiborsiz
+        self.assertGreater(r.json()["needs"]["hunger"], 80)
+        self.assertEqual(self.c.post("/api/game/food", headers=self.h(42), json={"place": "cafe", "item": "pizza"}).status_code, 400)
+
+    def test_not_enough_money(self):
+        self.money(42)
+        self.fake.players[42]["money"] = 1000
+        self.assertEqual(self.c.post("/api/game/car/buy", headers=self.h(42), json={"model": "malibu", "color": "#1b1d21"}).status_code, 402)
+        self.assertEqual(self.fake.players[42]["money"], 1000)
+        self.assertEqual(self.c.post("/api/game/car/buy", headers=self.h(42), json={"model": "ferrari", "color": "#1b1d21"}).status_code, 400)
+
+    def test_buy_car(self):
+        self.money(42)
+        self.fake.players[42]["money"] = m = 5_000_000
+        r = self.c.post("/api/game/car/buy", headers=self.h(42), json={"model": "spark", "color": "#4f86b8"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["money"], m - self.econ.CARS["spark"])
+        st = self.c.get("/api/game/state", headers=self.h(42)).json()
+        self.assertEqual(st["vehicles"][0]["model"], "spark")
+
+    def test_job_too_fast_rejected_then_valid(self):
+        self.money(42)
+        j = self.c.post("/api/game/jobs/start", headers=self.h(42), json={"type": "taxi"}).json()
+        self.assertGreater(j["distance"], 60)
+        r = self.c.post("/api/game/jobs/finish", headers=self.h(42), json={"job_id": j["id"]})
+        self.assertEqual(r.status_code, 422)  # darhol tugatib bo'lmaydi (teleport)
+        j = self.c.post("/api/game/jobs/start", headers=self.h(42), json={"type": "taxi"}).json()
+        self.fake.jobs[-1]["started_at"] -= self.td(seconds=j["distance"] / 10)
+        m = self.money(42)
+        r = self.c.post("/api/game/jobs/finish", headers=self.h(42), json={"job_id": j["id"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["money"], m + j["reward"])
+        # ikkinchi marta shu ishni topshirib bo'lmaydi
+        self.assertEqual(self.c.post("/api/game/jobs/finish", headers=self.h(42), json={"job_id": j["id"]}).status_code, 404)
+
+    def test_property_alone_and_with_partner(self):
+        price = self.econ.PROPERTIES["apt-5-18"]["price"]
+        for u in (42, 43):
+            self.money(u)
+            self.fake.players[u]["money"] = 10_000_000
+        # yolg'iz: pul yetmaydi
+        self.assertEqual(self.c.post("/api/game/property/buy", headers=self.h(42), json={"key": "apt-5-18"}).status_code, 402)
+        room = "R1"
+        self.fake.rooms[room] = {"id": room, "player_a": 42, "player_b": 43, "status": "active"}
+        r = self.c.post("/api/game/property/buy", headers=self.h(42), json={"key": "apt-5-18", "room_id": room, "with_partner": True})
+        self.assertEqual(r.status_code, 200, r.text)
+        oid = r.json()["offer_id"]
+        # begona taklifga javob bera olmaydi
+        self.assertEqual(self.c.post("/api/game/property/offer", headers=self.h(44), json={"offer_id": oid, "accept": True}).status_code, 404)
+        r = self.c.post("/api/game/property/offer", headers=self.h(43), json={"offer_id": oid, "accept": True})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.fake.players[42]["money"], 10_000_000 - (price - price // 2))
+        self.assertEqual(self.fake.players[43]["money"], 10_000_000 - price // 2)
+        st = self.c.get("/api/game/state", headers=self.h(43)).json()
+        self.assertEqual(st["properties"][0]["key"], "apt-5-18")
+        # uxlash: egasi bo'lgan uyda ishlaydi, boshqa uyda yo'q
+        self.assertEqual(self.c.post("/api/game/sleep", headers=self.h(43), json={"key": "apt-5-18"}).status_code, 200)
+        self.assertEqual(self.c.post("/api/game/sleep", headers=self.h(44), json={"key": "apt-5-18"}).status_code, 403)
+
+    def test_clothes_only_in_shop_and_paid(self):
+        h = self.h(42)
+        self.money(42)
+        self.assertEqual(self.c.put("/api/game/avatar", headers=h, json={"avatar": valid_avatar()}).status_code, 200)
+        # yaratish ekranida kiyim tekin o'zgarmaydi
+        self.assertEqual(self.c.put("/api/game/avatar", headers=h, json={"avatar": valid_avatar(top=9)}).status_code, 402)
+        self.assertEqual(self.c.put("/api/game/avatar", headers=h, json={"avatar": valid_avatar(hairColor=4)}).status_code, 200)
+        m = self.money(42)
+        r = self.c.post("/api/game/shop/clothes", headers=h, json={"avatar": valid_avatar(hairColor=4, top=9, shoes=3)})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["cost"], self.econ.CLOTH_PRICES["top"] + self.econ.CLOTH_PRICES["shoes"])
+        self.assertEqual(r.json()["money"], m - r.json()["cost"])
+        # do'konda soch/yuz o'zgarmaydi
+        self.assertEqual(self.c.post("/api/game/shop/clothes", headers=h, json={"avatar": valid_avatar(hairColor=1, top=9, shoes=3)}).status_code, 400)

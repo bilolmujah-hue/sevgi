@@ -20,6 +20,7 @@ from pydantic import BaseModel  # noqa: E402
 
 import auth  # noqa: E402
 import game_api  # noqa: E402
+import game_economy  # noqa: E402
 from fake_db import FakeDB  # noqa: E402
 
 fake = FakeDB({42: {"chat_id": 42, "ism": "Ali"}, 43: {"chat_id": 43, "ism": "Malika"}, 44: {"chat_id": 44, "ism": "Begona"}})
@@ -37,6 +38,7 @@ game_api.set_messenger_sender(messenger_send)
 app = FastAPI(title="Sevgi Shahri DEV")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(game_api.router)
+app.include_router(game_economy.router)
 
 
 class DevLogin(BaseModel):
@@ -60,7 +62,22 @@ async def get_log():
     return [{"to": c, "data": d} for c, d in messenger_log]
 
 
+class DevMoney(BaseModel):
+    chat_id: int
+    money: int
+
+
+@app.post("/api/game/dev/money")
+async def dev_money(d: DevMoney):
+    """FAQAT LOKAL SINOV: balansni o'rnatish (prod'da bu endpoint yo'q)"""
+    await fake.ensure_player(d.chat_id)
+    fake.players[d.chat_id]["money"] = d.money
+    fake.players[d.chat_id]["econ_v"] = 1
+    return {"ok": True}
+
+
 if __name__ == "__main__":
     import uvicorn
 
     uvicorn.run(app, host="127.0.0.1", port=8765, log_level="warning")
+

@@ -38,6 +38,7 @@ from scheduler import start_scheduler
 
 from bot import bot as tg_bot, dp as tg_dp
 from game_api import router as game_router
+from game_economy import router as economy_router
 
 
 # ==================== LIFESPAN ====================
@@ -80,6 +81,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Sevgi Bot API", lifespan=lifespan)
 app.include_router(game_router)  # Sevgi Shahri o'yini: /api/game/...
+app.include_router(economy_router)  # o'yin iqtisodi: pul, ishlar, do'konlar (faqat serverda)
 
 app.add_middleware(
     CORSMiddleware,

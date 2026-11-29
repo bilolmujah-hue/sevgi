@@ -179,6 +179,7 @@ export function createCoop(deps) {
         onAct(m);
         break;
       default:
+        deps.onServer?.(m); // masalan birga sotib olish taklifi (offer)
     }
   }
 
@@ -394,6 +395,8 @@ export function createCoop(deps) {
     availableActions,
     stop: () => stopAction(true),
     inputLocked,
+    ask: (text, cb) => ui.ask(text, 40, cb),
+    get roomId() { return room?.room_id || ''; },
     /** Qo'l ushlab ergashganda animatsiya tezligi sherikniki bo'ladi (o'zi teleport qilinadi) */
     followSpeed: () => (action?.name === 'hold' && action.role === 'follow' ? pState.speed : null),
     get partnerOnline() { return partnerOnline; },
