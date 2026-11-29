@@ -10,6 +10,7 @@ Mixamo (bepul, Adobe shartlari), ambientCG va Poly Haven (CC0).
 | Asset | Fayl (repoda) | Manba (URL) | Muallif | Litsenziya | Qo'shilgan sana |
 |---|---|---|---|---|---|
 | Michelle (personaj, vaqtincha) | `game/public/models/characters/qiz.glb` | https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf (Michelle.glb) | Mixamo (Adobe), three.js misollari orqali | Mixamo shartlari: o'yin ichida bepul ishlatish; xom faylni alohida tarqatish mumkin emas | 2026-11-29 |
+| Yigit: Ready Player Me avatari (vaqtincha) | `game/public/models/characters/yigit.glb`, `yigit_lod.glb` | https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf (readyplayer.me.glb) | Ready Player Me, three.js misollari orqali | three.js reposida alohida litsenziya ko'rsatilmagan (Ready Player Me shartlari). Faqat vaqtincha: Mixamo Remy kelganda almashtiriladi (MIXAMO.md) | 2026-11-29 |
 | Idle/Walk/Run animatsiyalari | `game/public/models/anims/base.glb` | https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf (Soldier.glb, faqat animatsiyalar) | Mixamo (Adobe), three.js misollari orqali | Mixamo shartlari (yuqoridagidek) | 2026-11-29 |
 
 | Barg atlaslari: LeafSet010 (chinor), LeafSet004 (terak), LeafSet013 (tol), LeafSet019 (archa), LeafSet005 (akatsiya), LeafSet024 (buta), LeafSet027 (tushgan barglar) | `game/public/textures/trees/*_leaves.webp`, `game/public/textures/leaves_fallen.webp` (qayta yig'ilgan "barg to'dalari") | https://ambientcg.com/list?q=LeafSet | ambientCG (Lennart Demes) | CC0 1.0 | 2026-11-29 |

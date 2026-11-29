@@ -21,7 +21,8 @@ const PATH_INSET = 3.6; // bordyurdan (m): chiroq/daraxtlardan ichkarida, fasadd
 const NEAR_R = 48; // shu masofagacha skinned
 const FAR_R = 140; // shu masofagacha siluet
 
-export function createPeople(scene, { physics, quality, blocks, benches, lodGltf, animGltf, getPlayer, camera, genders = ['f'] }) {
+/** models: { m: {gltf, height}, f: {gltf, height} } — piyodalar uchun yengil (LOD) modellar */
+export function createPeople(scene, { physics, quality, blocks, benches, models, animGltf, getPlayer, camera, genders = ['f'] }) {
   const rng = createRng(31337);
   const total = quality.pedsNear + quality.pedsFar;
 
@@ -112,29 +113,35 @@ export function createPeople(scene, { physics, quality, blocks, benches, lodGltf
   }
 
   // ---------------------------------------------------------------- skinned pool
+  // Har jins uchun alohida pool (har xil skelet/model): yaqin piyoda o'z jinsidagi bo'sh modelni oladi
   const pool = [];
-  let clips = null;
-  if (lodGltf && quality.pedsNear > 0) {
-    for (let i = 0; i < quality.pedsNear; i++) {
-      const model = cloneSkinned(lodGltf.scene);
-      const av = createCharacter(lodGltf, [animGltf], { model, clips, height: 1.66 });
-      clips = av.clips;
-      av.rig = createAvatarRig(av, { castShadow: false }); // animatsiyadan oldin (bind poza)
-      av.root.visible = false;
-      // Soya chizmaydi: har skinned piyoda soya xaritasida yana bir marta render bo'lardi
-      // (~7k uchburchak + 1 draw call har biri) — byudjetdan oshardi
-      av.root.traverse((o) => {
-        if (o.isMesh) o.castShadow = false;
-      });
-      scene.add(av.root);
-      // o'yinchi ichidan o'tib ketmasin
-      av.body = physics.world.createRigidBody(physics.RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -60, 0));
-      physics.world.createCollider(
-        physics.RAPIER.ColliderDesc.capsule(0.55, 0.28).setTranslation(0, 0.86, 0).setCollisionGroups(groups(GROUP.NPC, GROUP.PLAYER)),
-        av.body,
-      );
-      av.owner = null;
-      pool.push(av);
+  const modelGenders = models ? genders.filter((g) => models[g]) : [];
+  if (modelGenders.length && quality.pedsNear > 0) {
+    const perGender = Math.max(1, Math.ceil(quality.pedsNear / modelGenders.length));
+    for (const g of modelGenders) {
+      const { gltf, height } = models[g];
+      let clips = null;
+      for (let i = 0; i < perGender; i++) {
+        const model = cloneSkinned(gltf.scene);
+        const av = createCharacter(gltf, [animGltf], { model, clips, height: height - 0.02 });
+        clips = av.clips;
+        av.gender = g;
+        av.rig = createAvatarRig(av, { castShadow: false }); // animatsiyadan oldin (bind poza)
+        av.root.visible = false;
+        // Soya chizmaydi: har skinned piyoda soya xaritasida yana bir marta render bo'lardi
+        av.root.traverse((o) => {
+          if (o.isMesh) o.castShadow = false;
+        });
+        scene.add(av.root);
+        // o'yinchi ichidan o'tib ketmasin
+        av.body = physics.world.createRigidBody(physics.RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -60, 0));
+        physics.world.createCollider(
+          physics.RAPIER.ColliderDesc.capsule(0.55, 0.28).setTranslation(0, 0.86, 0).setCollisionGroups(groups(GROUP.NPC, GROUP.PLAYER)),
+          av.body,
+        );
+        av.owner = null;
+        pool.push(av);
+      }
     }
   }
 
@@ -248,8 +255,8 @@ export function createPeople(scene, { physics, quality, blocks, benches, lodGltf
     }
     for (const p of wanted) {
       if (p.avatar) continue;
-      const av = pool.find((a) => !a.owner);
-      if (!av) break;
+      const av = pool.find((a) => !a.owner && a.gender === p.look.gender);
+      if (!av) continue; // shu jinsdagi bo'sh model yo'q
       av.owner = p;
       p.avatar = av;
       av.root.visible = true;
@@ -302,7 +309,7 @@ export function createPeople(scene, { physics, quality, blocks, benches, lodGltf
       if (!taken.has(avatarKey(p.look))) continue;
       let a;
       do a = randomAvatar(seed++, genders);
-      while (taken.has(avatarKey(a)) || used.has(avatarKey(a)));
+      while (a.gender !== p.look.gender || taken.has(avatarKey(a)) || used.has(avatarKey(a))); // jins o'zgarmaydi: model pool'i jinsga bog'liq
       used.add(avatarKey(a));
       p.look = a;
       p.cloth.set(CLOTH[a.top]);

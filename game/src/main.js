@@ -57,11 +57,13 @@ async function boot() {
     ]);
     const full = {};
     const lod = {};
+    const height = {};
     genders.forEach((g, i) => {
       full[g] = gltfs[i];
       lod[g] = gltfs[genders.length + i];
+      height[g] = manifest.characters[g].height || (g === 'm' ? 1.78 : 1.68);
     });
-    return { genders, anim, full, lod };
+    return { genders, anim, full, lod, height };
   })().catch((e) => {
     console.warn("Personaj yuklanmadi, vaqtinchalik ko'rinish ishlatiladi", e);
     return null;
@@ -72,11 +74,10 @@ async function boot() {
   loading.progress(0.6);
 
   const tod = createTimeOfDay();
-  const npcGender = charFiles?.genders[0];
   const world = createCityWorld(physics, quality, renderer, tod, {
-    npcGltf: charFiles ? charFiles.lod[npcGender] : null,
+    npcModels: charFiles ? Object.fromEntries(charFiles.genders.map((g) => [g, { gltf: charFiles.lod[g], height: charFiles.height[g] }])) : null,
     animGltf: charFiles?.anim ?? null,
-    npcGenders: charFiles ? [npcGender] : ['f'],
+    npcGenders: charFiles ? charFiles.genders : ['f'],
   });
   await world.ready; // daraxtlar (Web Worker) tayyor bo'lsin
   loading.progress(0.75);
@@ -89,7 +90,7 @@ async function boot() {
   let myAvatar = null;
   if (charFiles) {
     for (const g of charFiles.genders) {
-      const character = createCharacter(charFiles.full[g], [charFiles.anim], { height: 1.68 });
+      const character = createCharacter(charFiles.full[g], [charFiles.anim], { height: charFiles.height[g] });
       const rig = createAvatarRig(character); // animatsiyadan oldin
       character.root.visible = false;
       world.scene.add(character.root);
@@ -161,7 +162,7 @@ async function boot() {
         createPartner: (partnerAvatar, ism) => {
           const a = partnerAvatar ? normalizeAvatar(partnerAvatar) : randomAvatar(ism.length * 7919, charFiles.genders);
           const g = models[a.gender] ? a.gender : charFiles.genders[0];
-          const character = createCharacter(charFiles.full[g], [charFiles.anim], { model: cloneSkinned(charFiles.full[g].scene), clips: models[g].character.clips, height: 1.68 });
+          const character = createCharacter(charFiles.full[g], [charFiles.anim], { model: cloneSkinned(charFiles.full[g].scene), clips: models[g].character.clips, height: charFiles.height[g] });
           const rig = createAvatarRig(character);
           rig.apply({ ...a, gender: g });
           character.root.add(nameTag(ism));

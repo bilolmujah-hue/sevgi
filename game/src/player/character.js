@@ -3,20 +3,15 @@ import * as THREE from 'three';
 // Mixamo personaji: model + boshqa fayldagi animatsiyalarni shu skeletga moslash (retarget)
 // va harakat holatiga qarab animatsiyalarni silliq almashtirish.
 //
-// Retarget: ikkala fayl ham Mixamo skeletida (mixamorig*), faqat aylanish (quaternion)
-// treklari ko'chiriladi. Son suyagi (Hips) ota-ona yo'nalishi har xil bo'lishi mumkin,
-// shuning uchun unga tuzatma kvaternion qo'llanadi (prototipdagi usul).
+// Retarget: suyak nomlari Mixamo'niki (mixamorig* yoki prefikssiz, masalan Ready Player Me).
+// Faqat aylanish treklari ko'chiriladi. Suyaklarning rest (bind) burilishlari modellar orasida
+// farq qilishi mumkin (RPM'da umurtqa, bo'yin, qo'llar boshqacha), shuning uchun har suyak uchun
+// rest pozaga nisbatan qayta hisoblanadi:  q' = A · q · B,
+//   A = Wt(ota)⁻¹ · Ws(ota),  B = Ws⁻¹ · Wt   (W: rest pozadagi dunyo aylanishi, s: manba, t: model).
+// Ya'ni har suyakning dunyo fazosidagi "restdan farqi" manbadagidek bo'ladi. Manba va model
+// har xil tomonga qaragan bo'lsa, avval manba shu farqqa buriladi (R).
 
 const FADE = 0.22;
-
-/** Animatsiya faylidagi Hips ota-onasining dunyo aylanishi (retarget tuzatmasi uchun) */
-function hipsParentQuat(root) {
-  root.updateMatrixWorld(true);
-  const hips = findBone(root, 'Hips');
-  const q = new THREE.Quaternion();
-  hips?.parent?.getWorldQuaternion(q);
-  return q;
-}
 
 export function findBone(root, name) {
   let found = null;
@@ -30,8 +25,8 @@ export function findBone(root, name) {
  * gltf: personaj (three GLTF natijasi), animGltfs: animatsiya fayllari ro'yxati
  * height: personaj bo'yi (m)
  */
-export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = Math.PI, model: givenModel = null, clips: givenClips = null, materialTint = null } = {}) {
-  // yawOffset: retargetdan keyin bu model -Z ga qaraydi, o'yin esa +Z ni "oldinga" deb hisoblaydi
+export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = null, model: givenModel = null, clips: givenClips = null, materialTint = null } = {}) {
+  // yawOffset: o'yin +Z ni "oldinga" deb hisoblaydi; berilmasa Idle'dagi haqiqiy yo'nalishdan o'lchanadi
   const model = givenModel || gltf.scene;
   model.traverse((o) => {
     if (o.isMesh) {
@@ -87,23 +82,20 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = Ma
   model.position.y -= b.y - 0.03;
   model.updateMatrixWorld(true);
 
-  // Retarget tuzatmasi
-  const pq = new THREE.Quaternion();
-  const mq = new THREE.Quaternion();
-  hips.parent.getWorldQuaternion(pq);
-  model.getWorldQuaternion(mq);
-  const targetParent = pq.clone().premultiply(mq.clone().invert());
+  const restSnapshot = snapshotRest(model);
 
   // Kliplar: berilgan bo'lsa (bir xil skeletli nusxalar uchun) qayta ishlatiladi
   let clips = givenClips;
   if (!clips) {
     clips = [];
     for (const ag of animGltfs) {
-      const srcQ = hipsParentQuat(ag.scene);
-      const corr = targetParent.clone().invert().multiply(srcQ);
-      for (const clip of ag.animations) clips.push(retarget(clip, model, corr));
+      const rt = createRetargeter(ag.scene, model);
+      for (const clip of ag.animations) clips.push(rt(clip));
     }
-    for (const clip of gltf.animations || []) clips.push(retarget(clip, model, new THREE.Quaternion()));
+    if (gltf.animations?.length) {
+      const rt = createRetargeter(gltf.scene, model);
+      for (const clip of gltf.animations) clips.push(rt(clip));
+    }
   }
 
   const mixer = new THREE.AnimationMixer(model);
@@ -111,6 +103,7 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = Ma
   for (const c of clips) actions[c.name] = mixer.clipAction(c);
   let current = 'Idle';
   actions.Idle?.play();
+  if (yawOffset == null) yawOffset = measureYawOffset(model, mixer);
 
   function play(name, timeScale = 1) {
     const next = actions[name];
@@ -218,12 +211,14 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = Ma
   }
 
   /** Keyin yuklangan animatsiyalarni (masalan raqs) qo'shish */
+  let lateRt = null;
   function addAnimations(gltf) {
-    const srcQ = hipsParentQuat(gltf.scene);
-    const corr = targetParent.clone().invert().multiply(srcQ);
     for (const clip of gltf.animations) {
       if (actions[clip.name]) continue;
-      const c = retarget(clip, model, corr);
+      // Retarget rest pozaga bog'liq: model hozir animatsiyada, shuning uchun saqlangan rest ishlatiladi
+      lateRt ??= new Map();
+      if (!lateRt.has(gltf)) lateRt.set(gltf, createRetargeter(gltf.scene, model, restSnapshot));
+      const c = lateRt.get(gltf)(clip);
       clips.push(c);
       actions[c.name] = mixer.clipAction(c);
     }
@@ -236,21 +231,94 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = Ma
   };
 }
 
-function retarget(clip, model, hipsCorr) {
-  const tracks = [];
-  for (const t of clip.tracks) {
-    if (!t.name.endsWith('.quaternion')) continue; // pozitsiya treklari boshqa masshtabda: olinmaydi
-    const boneName = t.name.split('.')[0].replace(/^mixamorig[:_]?/, '');
-    const bone = findBone(model, boneName);
-    if (!bone) continue;
-    const k = t.clone();
-    k.name = `${bone.name}.quaternion`;
-    if (boneName === 'Hips' && hipsCorr) {
-      const v = k.values;
-      const q = new THREE.Quaternion();
-      for (let i = 0; i < v.length; i += 4) q.fromArray(v, i).premultiply(hipsCorr).toArray(v, i);
-    }
-    tracks.push(k);
+const boneKey = (name) => name.replace(/^mixamorig[:_]?/, '');
+
+/** Suyak nomi → tugun (prefikssiz). onlyBones: faqat haqiqiy Bone (skinned model uchun) */
+function nodeMap(root, onlyBones) {
+  const m = new Map();
+  root.traverse((o) => {
+    if (onlyBones && !o.isBone) return;
+    const k = boneKey(o.name);
+    if (k && !m.has(k)) m.set(k, o);
+  });
+  return m;
+}
+
+/** Rest pozadagi dunyo aylanishlari (model keyin animatsiyaga tushsa ham shular ishlatiladi) */
+function snapshotRest(model) {
+  model.updateMatrixWorld(true);
+  const snap = new Map();
+  for (const [k, b] of nodeMap(model, true)) {
+    snap.set(k, {
+      w: b.getWorldQuaternion(new THREE.Quaternion()),
+      pw: b.parent.getWorldQuaternion(new THREE.Quaternion()),
+      pos: b.getWorldPosition(new THREE.Vector3()),
+    });
   }
-  return new THREE.AnimationClip(clip.name, clip.duration, tracks);
+  return snap;
+}
+
+const _UP = new THREE.Vector3(0, 1, 0);
+/** Gorizontal "oldinga" yo'nalish: chap son − o'ng son → chap × yuqori */
+function facingOf(lpos, rpos) {
+  const left = lpos.clone().sub(rpos);
+  left.y = 0;
+  left.normalize();
+  return new THREE.Vector3().crossVectors(left, _UP).normalize();
+}
+
+/** Manba (animatsiya fayli sahnasi) → model uchun klip o'giruvchi */
+function createRetargeter(srcRoot, model, rest = snapshotRest(model)) {
+  srcRoot.updateMatrixWorld(true);
+  const src = nodeMap(srcRoot, false);
+  const wp = (o) => o.getWorldPosition(new THREE.Vector3());
+  // manba va model qarab turgan tomon orasidagi farq (Y o'qi atrofida)
+  let R = new THREE.Quaternion();
+  if (src.get('LeftUpLeg') && src.get('RightUpLeg') && rest.get('LeftUpLeg') && rest.get('RightUpLeg')) {
+    const fs = facingOf(wp(src.get('LeftUpLeg')), wp(src.get('RightUpLeg')));
+    const ft = facingOf(rest.get('LeftUpLeg').pos, rest.get('RightUpLeg').pos);
+    R = new THREE.Quaternion().setFromUnitVectors(fs, ft);
+  }
+  const conv = new Map(); // suyak nomi → {A, B, name}
+  const modelBones = nodeMap(model, true);
+  for (const [k, r] of rest) {
+    const s = src.get(k);
+    if (!s) continue;
+    const Ws = s.getWorldQuaternion(new THREE.Quaternion()).premultiply(R);
+    const Wsp = s.parent ? s.parent.getWorldQuaternion(new THREE.Quaternion()).premultiply(R) : R.clone();
+    const A = r.pw.clone().invert().multiply(Wsp);
+    const B = Ws.invert().multiply(r.w);
+    conv.set(k, { A, B, name: modelBones.get(k).name });
+  }
+  const q = new THREE.Quaternion();
+  return (clip) => {
+    const tracks = [];
+    for (const t of clip.tracks) {
+      if (!t.name.endsWith('.quaternion')) continue; // pozitsiya treklari boshqa masshtabda: olinmaydi
+      const c = conv.get(boneKey(t.name.split('.')[0]));
+      if (!c) continue;
+      const k = t.clone();
+      k.name = `${c.name}.quaternion`;
+      const v = k.values;
+      for (let i = 0; i < v.length; i += 4) q.fromArray(v, i).premultiply(c.A).multiply(c.B).toArray(v, i);
+      tracks.push(k);
+    }
+    return new THREE.AnimationClip(clip.name, clip.duration, tracks);
+  };
+}
+
+/** Idle'ning birinchi kadrida model qaysi tomonga qaraydi → o'yinda +Z ga qaratish uchun burilish.
+ *  Suyaklar keyin rest holatiga qaytariladi (avatar qismlari bind pozada biriktiriladi). */
+function measureYawOffset(model, mixer) {
+  const bones = nodeMap(model, true);
+  const l = bones.get('LeftUpLeg');
+  const r = bones.get('RightUpLeg');
+  if (!l || !r) return Math.PI;
+  const saved = [...bones.values()].map((b) => [b, b.quaternion.clone()]);
+  mixer.update(0);
+  model.updateMatrixWorld(true);
+  const f = facingOf(l.getWorldPosition(new THREE.Vector3()), r.getWorldPosition(new THREE.Vector3()));
+  for (const [b, q] of saved) b.quaternion.copy(q);
+  model.updateMatrixWorld(true);
+  return -Math.atan2(f.x, f.z);
 }

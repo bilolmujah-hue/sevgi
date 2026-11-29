@@ -99,16 +99,32 @@ async function animations(input, output, keep) {
   await write(doc, output);
 }
 
-// ---------------------------------------------------------------- three.js Mixamo modellari
+// ---------------------------------------------------------------- personajlar
+// Har jins uchun manbalar ustuvorlik tartibida: birinchi topilgani ishlatiladi. Remy/Sophie
+// (Mixamo) kelganda ularni Blender'da .glb qilib `assets-src/mixamo/characters/` ga qo'ying:
+// shu skript o'zi ularni oladi, o'yin kodi o'zgarmaydi (MIXAMO.md).
+const CHARACTERS = [
+  { gender: 'm', out: 'yigit', height: 1.78, sources: ['mixamo/characters/Yigit.glb', 'threejs/readyplayer.me.glb'] },
+  { gender: 'f', out: 'qiz', height: 1.68, sources: ['mixamo/characters/Qiz.glb', 'threejs/Michelle.glb'] },
+];
 
-if (existsSync(src('threejs/Michelle.glb'))) {
-  // Raqs (SambaDance) olinmaydi: ~1.4 MB, faqat 6-bosqichda (klub) kerak, u yerga Mixamo raqslari keladi
-  await character(src('threejs/Michelle.glb'), out('characters/qiz.glb'));
+const manifest = { characters: {} };
+for (const c of CHARACTERS) {
+  const source = c.sources.find((f) => existsSync(src(f)));
+  if (!source) {
+    console.log(`personaj ${c.out}: manba yo'q (${c.sources.join(', ')})`);
+    continue;
+  }
+  // Raqs personaj fayliga kirmaydi: alohida anims/dance.glb (kerak bo'lganda yuklanadi)
+  await character(src(source), out(`characters/${c.out}.glb`));
   // Piyodalar uchun yengil versiya: ~20% uchburchak, 256 px tekstura, animatsiyasiz
-  await character(src('threejs/Michelle.glb'), out('characters/qiz_lod.glb'), {}, { lodRatio: 0.2, textureSize: 256 });
+  await character(src(source), out(`characters/${c.out}_lod.glb`), {}, { lodRatio: 0.2, textureSize: 256 });
+  manifest.characters[c.gender] = { full: `characters/${c.out}.glb`, lod: `characters/${c.out}_lod.glb`, height: c.height, source: source.split('/').pop() };
 }
+
+// ---------------------------------------------------------------- animatsiyalar
 if (existsSync(src('threejs/Michelle.glb'))) {
-  // Raqs: alohida fayl, faqat birinchi marta raqsga tushganda yuklanadi (boshlang'ich yuklanishga kirmaydi)
+  // Raqs: alohida fayl, faqat birinchi marta raqsga tushganda yuklanadi
   await animations(src('threejs/Michelle.glb'), out('anims/dance.glb'), { SambaDance: 'Dance' });
 }
 if (existsSync(src('threejs/Soldier.glb'))) {
@@ -116,22 +132,16 @@ if (existsSync(src('threejs/Soldier.glb'))) {
 }
 
 // ---------------------------------------------------------------- Mixamo (foydalanuvchi yuklagan)
-
 const mixamoDir = src('mixamo');
 if (existsSync(mixamoDir)) {
   const fbx = readdirSync(mixamoDir, { recursive: true }).filter((f) => String(f).toLowerCase().endsWith('.fbx'));
   if (fbx.length) {
-    console.log(`\nMixamo: ${fbx.length} ta .fbx topildi. FBX → glTF konvertatsiyasi keyingi qadamda`);
-    console.log("qo'shiladi (fbx2gltf). Hozircha ular ishlatilmaydi.");
+    console.log(`\nMixamo: ${fbx.length} ta .fbx topildi. Blender'da File → Export → glTF 2.0 (.glb) qilib`);
+    console.log("shu papkaga qo'ying (masalan Yigit.glb): skript .glb ni o'zi oladi.");
   }
 }
 
-// ---------------------------------------------------------------- manifest
-// O'yin qaysi jinsning modeli borligini shundan biladi (yo'q jins tanlovda ko'rsatilmaydi).
-// Mixamo Yigit/Qiz kelganda ular shu yerga yoziladi.
-const manifest = { characters: {} };
-if (existsSync(out('characters/qiz.glb'))) manifest.characters.f = { full: 'characters/qiz.glb', lod: 'characters/qiz_lod.glb' };
-if (existsSync(out('characters/yigit.glb'))) manifest.characters.m = { full: 'characters/yigit.glb', lod: 'characters/yigit_lod.glb' };
+// O'yin qaysi jinsning modeli borligini manifestdan biladi (yo'q jins tanlovda ko'rsatilmaydi)
 writeFileSync(out('manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
 console.log(`  → manifest: jinslar ${Object.keys(manifest.characters).join(', ') || "yo'q"}`);
 

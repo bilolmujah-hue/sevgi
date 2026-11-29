@@ -16,7 +16,8 @@ import {
 
 const PART_RULES = [
   ['ignore', /eye|lash|brow|teeth|tooth|tongue|cornea|iris/i],
-  ['hair', /hair|soch/i],
+  ['beard', /beard|moustache|mustache/i], // modelning o'z soqoli: tanlangan soqol bilan almashadi
+  ['hair', /hair|soch|headwear|hat|cap/i], // bosh kiyimi (masalan RPM shlyapasi) ham soch o'rniga yashiriladi
   ['shoes', /shoe|boot|sneaker|feet|foot/i],
   ['bottom', /bottom|pant|trouser|jean|short|skirt/i],
   ['top', /top|shirt|jacket|hoodie|sweater|coat|blouse|vest|torso|cloth/i],
@@ -90,6 +91,7 @@ export function createAvatarRig(character, { castShadow = true } = {}) {
   // ---- materiallarni qismlarga ajratish
   const parts = { skin: [], hair: [], top: [], bottom: [], shoes: [] };
   const hairMeshes = [];
+  const beardMeshes = [];
   model.traverse((o) => {
     if (!o.isMesh) return;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
@@ -97,6 +99,7 @@ export function createAvatarRig(character, { castShadow = true } = {}) {
       const p = classify(m.name) || classify(o.name);
       if (p && parts[p]) parts[p].push(m);
       if (p === 'hair') hairMeshes.push(o);
+      if (p === 'beard') beardMeshes.push(o);
     }
   });
   const partCount = Object.values(parts).filter((l) => l.length).length;
@@ -217,6 +220,7 @@ export function createAvatarRig(character, { castShadow = true } = {}) {
     const hg = cached(`hair${a.hairStyle}`, () => hairGeometry(a.hairStyle));
     if (hg && !a.romol) attach(bones.head, new THREE.Mesh(hg, mat(`hair${a.hairColor}`, () => std(hairColor, { roughness: 0.5 }))), headCenter, headQuat, headR);
     for (const m of hairMeshes) m.visible = false; // modelning o'z sochi o'rniga tanlangan soch
+    for (const m of beardMeshes) m.visible = false; // o'z soqoli o'rniga tanlangan soqol (yoki yo'q)
 
     // ---------------- soqol
     const beardType = a.gender === 'm' ? a.beard : 0;

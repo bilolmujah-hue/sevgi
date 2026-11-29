@@ -1,8 +1,16 @@
 {
   "characters": {
+    "m": {
+      "full": "characters/yigit.glb",
+      "lod": "characters/yigit_lod.glb",
+      "height": 1.78,
+      "source": "readyplayer.me.glb"
+    },
     "f": {
       "full": "characters/qiz.glb",
-      "lod": "characters/qiz_lod.glb"
+      "lod": "characters/qiz_lod.glb",
+      "height": 1.68,
+      "source": "Michelle.glb"
     }
   }
 }

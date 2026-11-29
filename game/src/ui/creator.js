@@ -4,6 +4,7 @@ import {
   defaultAvatar, normalizeAvatar,
 } from '../player/avatar/options.js';
 import { randomAvatar } from '../player/avatar/random.js';
+import { findBone } from '../player/character.js';
 
 // Personaj yaratish ekrani: "Siz kimsiz?", aylanib turgan 3D personaj va sozlamalar.
 // Faqat haqiqatan ishlaydigan sozlamalar ko'rsatiladi (masalan, modelda kiyim alohida material
@@ -40,19 +41,17 @@ export function createCreator({ renderer, models, onSave }) {
 
   // Bosh balandligi (kadrlash uchun), har model uchun
   const headYOf = (character) => {
-    let y = 1.5;
-    character.model.traverse((o) => {
-      if (/Head$/.test(o.name) && !/Top/.test(o.name)) {
-        const p = character.root.position.clone();
-        const s = character.root.quaternion.clone();
-        character.root.position.set(0, 0, 0);
-        character.root.quaternion.identity();
-        character.root.updateMatrixWorld(true);
-        y = o.getWorldPosition(new THREE.Vector3()).y + 0.08;
-        character.root.position.copy(p);
-        character.root.quaternion.copy(s);
-      }
-    });
+    // Faqat suyak: RPM modelida "Wolf3D_Head" mesh ham bor (u bosh emas, y=0 da turadi)
+    const head = findBone(character.model, 'Head');
+    if (!head) return 1.5;
+    const p = character.root.position.clone();
+    const s = character.root.quaternion.clone();
+    character.root.position.set(0, 0, 0);
+    character.root.quaternion.identity();
+    character.root.updateMatrixWorld(true);
+    const y = head.getWorldPosition(new THREE.Vector3()).y + 0.08;
+    character.root.position.copy(p);
+    character.root.quaternion.copy(s);
     return y;
   };
   let headY = 1.5;
@@ -68,6 +67,7 @@ export function createCreator({ renderer, models, onSave }) {
     if (!homes.has(character)) homes.set(character, character.root.parent);
     headY = headYOf(character);
     scene.add(character.root);
+    character.root.visible = true; // o'yinda tanlanmagan jins modeli yashirin turadi
     character.root.position.set(0, 0, 0);
   }
 
@@ -139,7 +139,15 @@ export function createCreator({ renderer, models, onSave }) {
     const b = e.target.closest('button');
     if (!b) return;
     use(b.dataset.g);
-    set({ gender: b.dataset.g, beard: b.dataset.g === 'm' ? av.beard : 0 });
+    const m = b.dataset.g === 'm';
+    // Jinsga mos: yigitda yubka va ro'mol, qizda soqol bo'lmaydi; soch turi ham mosiga o'tadi
+    set({
+      gender: b.dataset.g,
+      beard: m ? av.beard : 0,
+      bottomType: m ? 'shim' : av.bottomType,
+      romol: m ? 0 : av.romol,
+      hairStyle: m && av.hairStyle >= 6 ? 2 : !m && av.hairStyle <= 3 ? 6 : av.hairStyle,
+    });
     frame();
   });
 
@@ -213,7 +221,7 @@ export function createCreator({ renderer, models, onSave }) {
       html += swatches('hairColor', 'Soch rangi', HAIR_COLOR);
       if (av.romol) html += `<p class="ctl-note">Ro'mol o'ralgan: soch ko'rinmaydi.</p>`;
     } else if (tab === 'kiyim') {
-      html += chips('bottomType', 'Past', ['Shim', 'Yubka'], { values: ['shim', 'yubka'] });
+      if (av.gender === 'f') html += chips('bottomType', 'Past', ['Shim', 'Yubka'], { values: ['shim', 'yubka'] });
       if (av.bottomType === 'yubka' || rc) html += swatches('bottom', av.bottomType === 'yubka' ? 'Yubka rangi' : 'Shim rangi', CLOTH);
       if (rc) {
         html += swatches('top', 'Ust kiyim', CLOTH);
@@ -223,7 +231,8 @@ export function createCreator({ renderer, models, onSave }) {
       html += chips('glasses', "Ko'zoynak", GLASSES);
       html += chips('watch', 'Soat', WATCHES);
       html += chips('bag', 'Sumka', BAGS);
-      html += chips('headwear', 'Bosh kiyimi', ["Yo'q", "Do'ppi", "Ro'mol"], { values: ['none', 'doppi', 'romol'] });
+      if (av.gender === 'm') html += chips('headwear', 'Bosh kiyimi', ["Yo'q", "Do'ppi"], { values: ['none', 'doppi'] });
+      else html += chips('headwear', 'Bosh kiyimi', ["Yo'q", "Do'ppi", "Ro'mol"], { values: ['none', 'doppi', 'romol'] });
       if (av.romol) html += swatches('romol', "Ro'mol rangi", ROMOL_COLORS.slice(1).map((c) => (c === 'atlas' ? 'conic-gradient(#c8203a,#f2c230,#1d6fb0,#2e8a4a,#c8203a)' : c)).map((c, i) => c), 1);
     }
     body.innerHTML = html;

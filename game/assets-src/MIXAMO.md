@@ -113,6 +113,20 @@ suyaklarni protsedural aylantirib qilinadi.
 
 ## Hozircha nima ishlatiladi
 
-Siz yuklaguningizcha o'yin three.js repozitoriyasidagi Mixamo modellaridan foydalanadi
-(`Michelle.glb` va `Soldier.glb` animatsiyalari, prototipdagidek). Yangi fayllar
-kelganda kod o'zgarmaydi: faqat `public/models/` dagi fayllar almashadi.
+Siz yuklaguningizcha o'yin three.js repozitoriyasidagi modellardan foydalanadi:
+- **Yigit:** `readyplayer.me.glb` (Ready Player Me, Mixamo nomli skelet; soch, soqol, kiyim alohida qism)
+- **Qiz:** `Michelle.glb` (Mixamo)
+- Animatsiyalar: `Soldier.glb` (Idle/Walk/Run) va Michelle'ning raqsi
+
+Animatsiyalar har modelga **rest pozaga nisbatan** bog'lanadi (`src/player/character.js`), shuning
+uchun suyaklarining boshlang'ich burilishi Mixamo'dan farq qiladigan model ham to'g'ri harakatlanadi.
+
+## Remy / Sophie kelganda (kod o'zgarmaydi)
+
+1. Mixamo'dan FBX yuklang (yuqoridagi sozlamalar bilan).
+2. Blender'da: File → Import → FBX, keyin File → Export → glTF 2.0, format **glTF Binary (.glb)**.
+3. Faylni `game/assets-src/mixamo/characters/Yigit.glb` (yoki `Qiz.glb`) qilib qo'ying.
+4. `cd game && npm run assets` — skript `.glb` ni avtomatik oladi (readyplayer.me / Michelle o'rniga),
+   siqadi, piyodalar uchun yengil LOD yasaydi va `public/models/manifest.json` ni yangilaydi.
+
+Manba tartibi `scripts/assets.mjs` dagi `CHARACTERS` ro'yxatida. Bo'y ham shu yerda (yigit 1.78 m, qiz 1.68 m).
