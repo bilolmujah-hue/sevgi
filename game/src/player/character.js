@@ -46,7 +46,7 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = nu
           metalnessMap: m.metalnessMap,
           roughness: Math.max(m.roughness ?? 1, 0.45),
           metalness: Math.min(m.metalness ?? 0, 0.2),
-          envMapIntensity: 0.6,
+          envMapIntensity: 1.0,
           side: THREE.FrontSide,
         });
       o.material = Array.isArray(o.material) ? o.material.map(toStd) : toStd(o.material);

@@ -26,3 +26,7 @@ Xaridlar: kafe/food court ovqati (to'qlik oshadi), kvartira (yolg'iz yoki sherik
 ### 2. Erkak personaj: oyoq va qo'llar (2026-11-29)
 Retarget faqat "restdan farq"ni ko'chirardi, rest pozalar esa har xil (RPM A-pozada, Soldier T-pozada): qo'llar oldinga bukilib "yelka qisgan"dek, oyoqlar keng kerilib turardi. Endi har klip 30 kadr/s da "bake" qilinadi: yelka/qo'l/bilak/son/boldir/panja manba suyagi yo'nalishiga buriladi (swing), Soldier'ning "askar" turishi esa har oyoq uchun tabiiy og'ishga keltiriladi (panja yerga tekis qoladi). Runtime xarajat yo'q.
 O'lchov (oyoqlar orasi / son bo'g'imlari orasi): idle 3.65 → 2.2, yurish 2.94 → 2.7; qo'llar tanaga yaqin osiladi. Skrinshotlar: `game/docs/realizm/poza/` (idle, yurish, yugurish, qiz, "oldin" bilan).
+
+### 1. Yorug'lik: HDRI va IBL (2026-11-29)
+Topilgan asosiy sabab: eski kodda `scene.environment` hech qachon yaratilmagan (vaqt farqi hisobida xato), shuning uchun personaj, mashina va shisha IBL'siz — qop-qora edi. Endi Poly Haven'ning 3 ta HDRI'si (CC0: canary_wharf kun, sunset_jhbcentral shom, shanghai_bund tun; 512×256, har biri 0.5 MB, fonda yuklanadi) quyosh balandligiga qarab aralashtiriladi, HDRI quyoshi o'yindagi quyosh azimutiga buriladi, qaynoq nuqta kesiladi va PMREM orqali environment bo'ladi (har 15 o'yin daqiqasida).
+Personaj uchun kamera ortidan yumshoq fill va qarama-qarshi tomondan rim nuri (shomda iliq, tunda ko'kish), RPM materiallari envMapIntensity 1.0. Yarim-sfera yorug'ligi IBL bilan 25% ga tushirildi (ikki marta yoritmasin). Past rejimda IBL o'chiq (avvalgidek).

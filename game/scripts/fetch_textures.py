@@ -42,6 +42,13 @@ POLYHAVEN = [
     ("bark_brown_02", "terak/akatsiya po'stlog'i"),
 ]
 
+# Poly Haven HDRI'lari (IBL): (asset_id, nima uchun). Keyin: node game/scripts/hdri.mjs
+HDRIS = [
+    ("canary_wharf", "kunduzgi shahar osmoni"),
+    ("sunset_jhbcentral", "shomgi shahar"),
+    ("shanghai_bund", "tungi shahar"),
+]
+
 
 def get(url):
     with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
@@ -78,10 +85,24 @@ def fetch_polyhaven(asset):
     return f"{asset}: {n} fayl"
 
 
+def fetch_hdri(asset):
+    out = os.path.join(ROOT, "..", "hdri")
+    os.makedirs(out, exist_ok=True)
+    path = os.path.join(out, f"{asset}_1k.hdr")
+    if os.path.exists(path):
+        return f"{asset}: bor"
+    files = json.loads(get(f"https://api.polyhaven.com/files/{asset}"))
+    with open(path, "wb") as f:
+        f.write(get(files["hdri"]["1k"]["hdr"]["url"]))
+    return f"{asset}: yuklandi"
+
+
 if __name__ == "__main__":
     os.makedirs(ROOT, exist_ok=True)
     for asset, why in AMBIENTCG:
         print(f"ambientCG  {fetch_ambientcg(asset):28} — {why}")
     for asset, why in POLYHAVEN:
         print(f"Poly Haven {fetch_polyhaven(asset):28} — {why}")
+    for asset, why in HDRIS:
+        print(f"HDRI       {fetch_hdri(asset):28} — {why}")
     sys.exit(0)

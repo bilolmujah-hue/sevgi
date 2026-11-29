@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 
 // Osmon gumbazi (gradient, quyosh, oy, yulduzlar, bulutlar), quyosh va oy yorug'ligi,
 // atrof yorug'ligi, tuman va PBR aks uchun env-map. Hammasi timeOfDay holatidan boshqariladi.
@@ -114,26 +115,106 @@ export function createSky(scene, renderer, quality, tod) {
   const moon = new THREE.DirectionalLight('#8fa6ff', 0);
   scene.add(moon, moon.target);
 
-  // PBR aks uchun env-map: osmonni alohida sahnada PMREM'ga aylantiramiz.
-  // Har 0.5 o'yin soatida (≈1 real daqiqa) yangilanadi. Past rejimda o'chiq.
+  // ---------------------------------------------------------------- IBL (atrof yorug'ligi va aks)
+  // Poly Haven HDRI'lari (CC0): kunduzgi, shomgi va tungi shahar. Vaqtga qarab aralashtiriladi,
+  // HDRI quyoshi o'yindagi quyosh azimutiga buriladi, quyosh "qaynoq nuqtasi" kesiladi (to'g'ridan-to'g'ri
+  // nurni DirectionalLight beradi), har biri o'rtacha yorqinlik bo'yicha normallashtiriladi.
+  // Natija PMREM'ga aylantiriladi (scene.environment): materiallarga diffuz IBL va aks.
+  // HDRI'lar yuklanguncha (yoki Past rejimda) protsedural osmon ishlatiladi.
   const useEnv = quality.id !== 'low';
   const pmrem = useEnv ? new THREE.PMREMGenerator(renderer) : null;
   const envScene = new THREE.Scene();
-  envScene.add(new THREE.Mesh(skyGeo, skyMat));
+  const proceduralEnv = new THREE.Mesh(skyGeo, skyMat);
+  envScene.add(proceduralEnv);
+  const hdrUniforms = {
+    uDay: { value: null },
+    uDusk: { value: null },
+    uNightTex: { value: null },
+    uW: { value: new THREE.Vector3(1, 0, 0) }, // og'irliklar: kun, shom, tun
+    uK: { value: new THREE.Vector3(1, 1, 1) }, // normallashtirish
+    uRot: { value: new THREE.Vector3() }, // har HDRI uchun u siljishi
+    uIntensity: { value: 1 },
+    uTint: { value: new THREE.Color(1, 1, 1) },
+  };
+  const hdrMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: hdrUniforms,
+    vertexShader: HDR_VERT,
+    fragmentShader: HDR_FRAG,
+  });
+  const hdrMesh = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 24), hdrMat);
+  let hdrReady = false;
+  const hdrAzimuth = [0, 0, 0]; // HDRI'dagi quyosh (eng yorug' nuqta) azimuti
   let envRT = null;
-  let envHour = -99;
+  let envHour = null;
+  const showEnv = new URLSearchParams(location.search).has('env'); // debug: HDRI aralashmasi fon sifatida
+  if (useEnv) {
+    const loader = new HDRLoader().setDataType(THREE.HalfFloatType);
+    Promise.all(HDRI_FILES.map((f) => loader.loadAsync(`hdri/${f}.hdr`)))
+      .then((texs) => {
+        texs.forEach((t, i) => {
+          t.wrapS = THREE.RepeatWrapping;
+          t.minFilter = t.magFilter = THREE.LinearFilter;
+          t.generateMipmaps = false;
+          const { k, az } = analyzeHdr(t);
+          hdrUniforms.uK.value.setComponent(i, k);
+          hdrAzimuth[i] = az;
+        });
+        hdrUniforms.uDay.value = texs[0];
+        hdrUniforms.uDusk.value = texs[1];
+        hdrUniforms.uNightTex.value = texs[2];
+        envScene.remove(proceduralEnv);
+        envScene.add(hdrMesh);
+        hdrReady = true;
+        envHour = null; // darhol qayta yaratiladi
+      })
+      .catch((e) => console.warn('HDRI yuklanmadi, protsedural osmon ishlatiladi', e));
+  }
 
+  const _tint = new THREE.Color();
   function refreshEnv(hour) {
     if (!pmrem) return;
-    let dh = Math.abs(hour - envHour);
-    dh = Math.min(dh, 24 - dh);
-    if (dh < 0.5) return;
+    // (eski xato: envHour=-99 bo'lganda 24−dh manfiy chiqib, env hech qachon yaratilmasdi)
+    if (envHour !== null) {
+      let dh = Math.abs(hour - envHour) % 24;
+      dh = Math.min(dh, 24 - dh);
+      if (dh < 0.25) return;
+    }
     envHour = hour;
+    if (hdrReady) {
+      const s = tod.state;
+      // quyosh balandligi bo'yicha: ufqdan past (-0.25) — tun, ufq atrofi — shom, baland — kun
+      const el = s.sunDir.y;
+      const up = THREE.MathUtils.smoothstep(el, -0.25, -0.04);
+      const wn = 1 - up;
+      const wd = up * (1 - THREE.MathUtils.smoothstep(el, 0.06, 0.32));
+      const wday = Math.max(0, 1 - wn - wd);
+      hdrUniforms.uW.value.set(wday, wd, wn);
+      hdrUniforms.uIntensity.value = wday * ENV_DAY + wd * ENV_DUSK + wn * ENV_NIGHT;
+      // HDRI quyoshini o'yindagi quyosh azimutiga burish (shader: u = atan(z,x)/2π + 0.5 − rot)
+      const sunAz = Math.atan2(s.sunDir.z, s.sunDir.x);
+      for (let i = 0; i < 3; i++) hdrUniforms.uRot.value.setComponent(i, (sunAz - hdrAzimuth[i]) / (Math.PI * 2));
+      // Kun palitrasidan yengil tus (shom iliq, tun ko'kish), oq balans tabiiy qoladi
+      _tint.copy(s.hemiSky);
+      const l = 0.2126 * _tint.r + 0.7152 * _tint.g + 0.0722 * _tint.b || 1;
+      _tint.multiplyScalar(1 / l).lerp(WHITE, 0.72);
+      hdrUniforms.uTint.value.copy(_tint);
+    }
     const old = envRT;
-    envRT = pmrem.fromScene(envScene, 0, 1, 2000);
+    envRT = pmrem.fromScene(envScene, 0, 0.1, 2000);
     scene.environment = envRT.texture;
+    if (showEnv && hdrReady) scene.background = envRT.texture;
     old?.dispose();
   }
+
+  // ---------------------------------------------------------------- personaj uchun yumshoq yorug'lik
+  // Kamera ortidan to'ldiruvchi (fill) va qarama-qarshi tomondan kontur (rim) nuri: personaj
+  // hech qachon qop-qora bo'lmaydi (soyada, tunda, quyoshga teskari qaraganda). Soya tashlamaydi.
+  const fill = new THREE.DirectionalLight('#fff4e8', 0);
+  const rim = new THREE.DirectionalLight('#ffd9b0', 0);
+  scene.add(fill, fill.target, rim, rim.target);
+  const _cd = new THREE.Vector3();
 
   /** focus: o'yinchi pozitsiyasi (soya kamerasi unga ergashadi) */
   function update(camera, focus, time) {
@@ -152,7 +233,8 @@ export function createSky(scene, renderer, quality, tod) {
 
     hemi.color.copy(s.hemiSky);
     hemi.groundColor.copy(s.hemiGround);
-    hemi.intensity = s.hemiIntensity;
+    // IBL bor bo'lsa atrof yorug'ligini u beradi: yarim-sfera faqat yengil to'ldiruvchi
+    hemi.intensity = s.hemiIntensity * (hdrReady ? HEMI_WITH_IBL : 1);
 
     sun.color.copy(s.sunColor);
     sun.intensity = s.sunIntensity;
@@ -161,15 +243,96 @@ export function createSky(scene, renderer, quality, tod) {
     moon.visible = s.night > 0.01;
 
     dome.position.copy(camera.position);
+    dome.visible = !(showEnv && hdrReady);
     if (focus) {
       sun.target.position.copy(focus);
       sun.position.copy(focus).addScaledVector(s.sunDir, 140);
       moon.target.position.copy(focus);
       moon.position.copy(focus).addScaledVector(s.moonDir, 80);
+      // fill: kameradan personajga (biroz yuqoridan); rim: personaj orqasidan kameraga
+      _cd.copy(camera.position).sub(focus).setY(0).normalize();
+      fill.target.position.set(focus.x, focus.y + 1.2, focus.z);
+      fill.position.copy(fill.target.position).addScaledVector(_cd, 10);
+      fill.position.y += 4;
+      rim.target.position.copy(fill.target.position);
+      rim.position.copy(fill.target.position).addScaledVector(_cd, -10);
+      rim.position.y += 5;
     }
+    fill.intensity = 0.3 + 0.4 * s.night + 0.2 * s.dusk;
+    rim.intensity = 0.2 + 0.9 * s.dusk + 0.5 * s.night;
+    rim.color.copy(s.night > 0.5 ? NIGHT_RIM : s.sunColor);
 
     refreshEnv(s.hour);
   }
 
-  return { sun, moon, hemi, update };
+  return { sun, moon, hemi, fill, rim, update };
+}
+
+const HDRI_FILES = ['canary_wharf', 'sunset_jhbcentral', 'shanghai_bund']; // kun, shom, tun
+// Vaqtga qarab IBL kuchi: kunduz 1, shomda pasayadi, tunda shahar chiroqlari darajasida
+const ENV_DAY = 0.85;
+const ENV_DUSK = 0.62;
+const ENV_NIGHT = 0.12;
+const HEMI_WITH_IBL = 0.25;
+const WHITE = new THREE.Color(1, 1, 1);
+const NIGHT_RIM = new THREE.Color('#9fb4ff');
+
+const HDR_VERT = /* glsl */ `
+  varying vec3 vDir;
+  void main() {
+    vDir = position;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+const HDR_FRAG = /* glsl */ `
+  uniform sampler2D uDay, uDusk, uNightTex;
+  uniform vec3 uW, uK, uRot, uTint;
+  uniform float uIntensity;
+  varying vec3 vDir;
+  const float CLAMP = 4.0; // quyosh qaynoq nuqtasi kesiladi (o'rtacha ~0.55)
+  vec3 samp(sampler2D t, vec3 d, float rot, float k) {
+    vec2 uv = vec2(atan(d.z, d.x) * 0.15915494 + 0.5 - rot, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5);
+    return min(texture2D(t, uv).rgb * k, vec3(CLAMP));
+  }
+  void main() {
+    vec3 d = normalize(vDir);
+    vec3 c = vec3(0.0);
+    if (uW.x > 0.001) c += samp(uDay, d, uRot.x, uK.x) * uW.x;
+    if (uW.y > 0.001) c += samp(uDusk, d, uRot.y, uK.y) * uW.y;
+    if (uW.z > 0.001) c += samp(uNightTex, d, uRot.z, uK.z) * uW.z;
+    gl_FragColor = vec4(c * uTint * uIntensity, 1.0);
+  }
+`;
+
+/** HDRI: kesilgan o'rtacha yorqinlik (kenglik og'irligi bilan) → normallashtirish, eng yorug' nuqta azimuti */
+function analyzeHdr(tex) {
+  const { width: w, height: h, data } = tex.image;
+  const f = THREE.DataUtils.fromHalfFloat;
+  const lum = new Float32Array(w * h);
+  const wy = new Float32Array(h);
+  let best = -1;
+  let bx = 0;
+  let wsum = 0;
+  let mean = 0;
+  for (let y = 0; y < h; y++) {
+    wy[y] = Math.cos(((y + 0.5) / h - 0.5) * Math.PI);
+    wsum += wy[y] * w;
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const l = 0.2126 * f(data[i]) + 0.7152 * f(data[i + 1]) + 0.0722 * f(data[i + 2]);
+      lum[y * w + x] = l;
+      mean += l * wy[y];
+      if (l > best) {
+        best = l;
+        bx = x;
+      }
+    }
+  }
+  mean /= wsum;
+  // qaynoq nuqtalar (quyosh) shader'dagidek kesilgan holda o'rtacha
+  let sum = 0;
+  const cap = mean * 7;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) sum += Math.min(lum[y * w + x], cap) * wy[y];
+  const avg = sum / wsum;
+  return { k: 0.55 / Math.max(avg, 1e-4), az: ((bx + 0.5) / w - 0.5) * Math.PI * 2 };
 }
