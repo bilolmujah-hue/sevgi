@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { materials, sofa, chair, table, bed, plant, ceilingLamp, windowPane, textPanel } from './builder.js';
+import { buildHome } from '../home/index.js';
 
 // Interyerlar (lokal koordinatalarda; menejer ularni shahardan uzoqdagi alohida joyga qo'yadi).
 // Har biri qaytaradi:
@@ -71,116 +72,51 @@ export function buildApartmentBuilding(scene, b, ctx) {
     b.box(m.metal, 0, y, liftZ + 0.03, 1.2, 2.2, 0.05);
     b.box(m.black, 0, y, liftZ + 0.06, 0.02, 2.2, 0.02);
   }
-  // ---------------- kvartira (5-qavat, yo'lakning sharqiy eshigidan): x 6..16, z -10..1
+  // ---------------- kvartira (5-qavat, 18-xonadon): home/ modulida (mebel serverdan, bezash rejimi)
   const ay = (APT_FLOOR - 1) * FLOOR_H;
-  const R = { y0: ay, h: FLOOR_H };
-  // yo'lak (dahliz): x 6..9, z -5..-1
-  b.room(6, 9, -5, -1, { ...R, floor: m.parquet, wall: m.wallCream, holes: [{ side: 'w', at: 2, w: 1.0, h: 2.15 }, { side: 'e', at: 2, w: 1.4, h: 2.3 }, { side: 's', at: 1.5, w: 0.9, h: 2.15 }, { side: 'n', at: 1.5, w: 0.8, h: 2.15 }] });
-  // mehmonxona: x 9..16, z -5..1
-  b.room(9, 16, -5, 1, { ...R, floor: m.parquet, wall: m.wallCream, skip: ['w'], holes: [{ side: 's', at: 3.5, w: 1.2, h: 2.2 }, { side: 'e', at: 3, w: 2.2, h: 1.5, y: 0.8 }] });
-  windowPane(b, 16, ay + 0.8, -2, 2.2, 1.5, -Math.PI / 2);
-  b.box(m.carpet, 12.5, ay + 0.005, -1.6, 3.2, 0.01, 2.2);
-  seats.push(...sofa(b, 12.5, -3.4, 0, ay, m.fabric, 2.2));
-  table(b, 12.5, -1.9, 1.1, 0.6, ay, m.wood);
-  // televizor (shimoliy devorda) — yoqiladi
-  b.box(m.wood, 12.5, ay, 0.62, 2.0, 0.5, 0.45, { solid: true });
-  const tvCanvas = document.createElement('canvas');
-  tvCanvas.width = 256;
-  tvCanvas.height = 144;
-  const tvTex = new THREE.CanvasTexture(tvCanvas);
-  tvTex.colorSpace = THREE.SRGBColorSpace;
-  const tvMat = new THREE.MeshBasicMaterial({ color: '#05070a' });
-  const tv = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.85), tvMat);
-  tv.rotation.y = Math.PI;
-  tv.position.set(12.5, ay + 1.3, 0.86);
-  scene.add(tv);
-  b.box(m.black, 12.5, ay + 0.86, 0.9, 1.58, 0.92, 0.04);
-  plant(b, 15.4, 0.4, ay);
-  // oshxona: x 9..16, z -10..-5
-  b.room(9, 16, -10, -5, { ...R, floor: m.tileWhite, wall: m.wallWhite, skip: ['n', 'w'], holes: [{ side: 'e', at: 2.5, w: 1.6, h: 1.3, y: 1.0 }] });
-  windowPane(b, 16, ay + 1.0, -7.5, 1.6, 1.3, -Math.PI / 2);
-  b.box(m.white, 10.4, ay, -9.6, 2.4, 0.9, 0.6, { solid: true }); // shkaf
-  b.box(m.marble, 10.4, ay + 0.9, -9.6, 2.45, 0.04, 0.62);
-  b.box(m.darkMetal, 12.2, ay, -9.6, 0.6, 0.9, 0.6, { solid: true }); // plita
-  b.box(m.black, 12.2, ay + 0.9, -9.6, 0.55, 0.02, 0.55);
-  b.box(m.white, 15.4, ay, -9.55, 0.7, 1.85, 0.7, { solid: true }); // muzlatgich
-  b.box(m.metal, 15.02, ay + 0.9, -9.18, 0.03, 0.5, 0.03);
-  table(b, 12.5, -7.2, 1.2, 0.8, ay, m.woodLight);
-  seats.push(chair(b, 12.5, -6.45, Math.PI, ay), chair(b, 12.5, -7.95, 0, ay));
-  // yotoqxona: x 6..9, z -10..-5
-  b.room(6, 9, -10, -5, { ...R, floor: m.parquet, wall: m.wallCream, skip: ['n'], holes: [{ side: 's', at: 1.5, w: 1.2, h: 1.2, y: 1.0 }] });
-  windowPane(b, 7.5, ay + 1.0, -10, 1.2, 1.2, 0);
-  seats.push(...bed(b, 7.5, -8.75, 0, ay));
-  b.box(m.wood, 8.65, ay, -9.6, 0.45, 0.55, 0.45, { solid: true }); // tumbochka
-  // hammom: x 6..9, z -1..1
-  b.room(6, 9, -1, 1, { ...R, floor: m.tileWhite, wall: m.tileWhite, skip: ['s'] });
-  b.box(m.white, 7.0, ay, 0.55, 1.6, 0.55, 0.75, { solid: true }); // vanna
-  b.box(m.tileDark, 7.0, ay + 0.45, 0.55, 1.45, 0.08, 0.6);
-  b.box(m.white, 8.6, ay, 0.5, 0.45, 0.42, 0.55, { solid: true }); // unitaz
-  b.box(m.white, 8.7, ay + 0.75, -0.4, 0.4, 0.12, 0.5); // rakovina
-  b.box(m.metal, 8.93, ay + 1.2, -0.4, 0.02, 0.6, 0.45); // oyna
-  // chiroqlar (yoqib-o'chiriladi)
-  const LAMPS = [[12.5, -2], [12.5, -7.5], [7.5, -7.5], [7.5, -3], [7.5, 0]];
-  const aptLights = warmLights(scene, LAMPS.map(([x, z]) => [x, ay + 2.6, z]), { hemi: 0 });
-  for (const [x, z] of LAMPS) ceilingLamp(b, x, z, ay + FLOOR_H);
-  // umumiy yorug'lik (podyezd, yo'laklar)
-  scene.add(new THREE.HemisphereLight('#f4f0e8', '#5a5a60', 1.25));
-  for (let f = 1; f <= 9; f++) {
+  const home = buildHome(scene, b, ctx, ay, { quality: ctx.quality, origin: b.origin, physics: ctx.physics });
+  seats.push(...home.fixedSeats);
+  // mebel o'rindiqlari (divan, kreslo) — bezashda o'zgaradi: ro'yxat joyida yangilanadi
+  const fixedCount = seats.length;
+  home.api.furniture.onChange(() => {
+    seats.length = fixedCount;
+    seats.push(...home.api.furniture.seats());
+  });
+  // umumiy yorug'lik (podyezd, yo'laklar): qavat chiroqlari o'yinchi turgan qavatga ergashadi
+  // (9 ta o'rniga 2 ta nur — har bir piksel hamma nurlarni hisoblaydi)
+  const hemi = new THREE.HemisphereLight('#f4f0e8', '#5a5a60', 1.0);
+  scene.add(hemi);
+  const hallLights = [0, 1].map(() => {
     const l = new THREE.PointLight('#ffe8c8', 11, 12, 1.5);
-    l.position.set(0, (f - 1) * FLOOR_H + 2.6, -4);
     scene.add(l);
-  }
+    return l;
+  });
 
-  let lightsOn = true;
-  let tvOn = false;
-  let tvT = 0;
-  const lampMat = m.lampShade;
   spots.push(
     { x: 0, y: 0, z: -0.6, r: 1.1, label: () => 'Chiqish', run: (api) => api.exit() },
     ...Array.from({ length: 9 }, (_, i) => ({ x: 0, y: i * FLOOR_H, z: -7.2, r: 1.4, label: () => 'Lift', run: (api) => api.lift(9, (f) => ({ x: 0, y: (f - 1) * FLOOR_H, z: -7.0, yaw: 0 }), i + 1) })),
-    { x: 6.8, y: ay, z: -3.6, r: 1.3, label: () => (lightsOn ? "Chiroqni o'chirish" : 'Chiroqni yoqish'), run: () => {
-      lightsOn = !lightsOn;
-      aptLights.forEach((l) => (l.visible = lightsOn));
-    } },
-    { x: 12.5, y: ay, z: -2.6, r: 1.7, label: () => (tvOn ? "Televizorni o'chirish" : 'Televizorni yoqish'), run: () => {
-      tvOn = !tvOn;
-      tvMat.map = tvOn ? tvTex : null;
-      tvMat.color.set(tvOn ? '#ffffff' : '#05070a');
-      tvMat.needsUpdate = true;
-    } },
   );
   ctx.aptDoor = { x: 6, y: ay, z: -3, inside: { x: 7.2, z: -3 }, outside: { x: 5.2, z: -3 } };
 
   return {
     spawn: { x: 0, y: 0, z: -2.0, yaw: Math.PI },
+    // uyda paydo bo'lish (mehmonxonada, bir-biriga qarab): mezbon va mehmon
+    homeSpawn: [{ x: 12.2, y: ay, z: -0.9, yaw: Math.PI / 2 }, { x: 13.8, y: ay, z: -0.9, yaw: -Math.PI / 2 }],
     seats,
     spots,
     ambience: 'home',
-    update(dt) {
-      lampMat.color.setRGB(1.6, 1.35, 1.0);
-      if (!tvOn) return;
-      tvT += dt;
-      const g = tvCanvas.getContext('2d');
-      // "Sevgi TV": oddiy animatsiya (ko'k fon, harakatlanuvchi shakllar, yozuv)
-      const hue = (tvT * 20) % 360;
-      g.fillStyle = `hsl(${hue},45%,25%)`;
-      g.fillRect(0, 0, 256, 144);
-      for (let i = 0; i < 5; i++) {
-        g.fillStyle = `hsla(${(hue + i * 60) % 360},70%,60%,0.7)`;
-        const x = 128 + Math.sin(tvT * (0.7 + i * 0.3) + i) * 90;
-        const y = 72 + Math.cos(tvT * (0.5 + i * 0.2) + i * 2) * 40;
-        g.beginPath();
-        g.arc(x, y, 14 + i * 3, 0, Math.PI * 2);
-        g.fill();
-      }
-      g.fillStyle = '#fff';
-      g.font = 'bold 22px system-ui';
-      g.fillText('Sevgi TV', 12, 30);
-      g.font = '14px system-ui';
-      g.fillText(`Yangiliklar · ${new Date().toLocaleTimeString('uz', { hour: '2-digit', minute: '2-digit' })}`, 12, 130);
-      tvTex.needsUpdate = true;
+    provider: home.provider,
+    castShadows: true,
+    update(dt, local, extra) {
+      // qavat chiroqlari: o'yinchi qavati va pastki/ustki qavat
+      const f = Math.max(0, Math.min(8, Math.round(local.y / FLOOR_H)));
+      hallLights[0].position.set(0, f * FLOOR_H + 2.6, -4);
+      hallLights[1].position.set(0, (f === 0 ? 1 : f - 1) * FLOOR_H + 2.6, -4);
+      const inApt = local.x > 6 && Math.abs(local.y - ay) < 1.5;
+      hallLights[0].intensity = inApt ? 3 : 11;
+      if (!inApt) hemi.intensity = 1.0;
+      home.update(dt, local, extra.tod, { hemi: inApt ? hemi : null, kettleBoil: extra.kettleBoil });
     },
-    get lightsOn() { return lightsOn; },
   };
 }
 
@@ -307,7 +243,7 @@ export function buildMall(scene, b, ctx) {
   shop(-20, -10, -13, -2, 0, 'Kiyim do\'koni', m.wallCream);
   shop(10, 20, -13, -2, 0, 'Telefonlar', m.wallPaint);
   shop(-20, -10, -29.8, -16, MALL_UP, 'Poyabzal', m.wallCream);
-  shop(10, 20, -29.8, -16, MALL_UP, 'Kitoblar', m.wallGreen);
+  shop(10, 20, -29.8, -16, MALL_UP, 'Gul va shokolad', m.wallGreen);
   // kiyim do'koni ichi: osma kiyimlar (rangli), oyna, kiyinish xonasi
   const cols = ['#c0392b', '#1f3d6b', '#2f5a43', '#e8c547', '#f2f2ee', '#1c1d22', '#d98aa8', '#7a5230'];
   const clothMats = cols.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
@@ -375,6 +311,7 @@ export function buildMall(scene, b, ctx) {
       { x: -5, y: MALL_UP, z: -15.6, r: 1.4, label: () => 'Lift (1-qavat)', run: (api) => api.teleport({ x: -5, y: 0, z: -13.2, yaw: 0 }) },
       { x: -16, y: 0, z: -9, r: 3.2, kind: 'shop', label: () => 'Kiyim tanlash', run: (api) => api.openWardrobe() },
       { x: 0, y: 0, z: -28.2, r: 1.8, kind: 'menu', label: () => 'Food court (ovqat buyurish)', run: (api) => api.openMenu('foodcourt') },
+      { x: 15, y: MALL_UP, z: -21, r: 3.2, kind: 'menu', label: () => "🌹 Gul va shokolad (sovg'a)", run: (api) => api.openMenu('gift') },
     ],
     ambience: 'mall',
     update(dt, local) {

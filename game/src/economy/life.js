@@ -12,10 +12,11 @@ const CAFE_TABLES = [[-5, -3.2], [-5, -6.6], [0, -3.2], [0, -6.6], [5, -3.2], [5
 
 export function createLife({ economy, world, player, vehicles, interiors, hud, coop, makeNpc, fade, getRoomId }) {
   const lifeHud = createLifeHud({ onPhone: () => phone() });
+  let homeRef = null;
   economy.onChange((s) => {
     lifeHud.setMoney(s.online, s.money, economy.fmt);
     lifeHud.setNeeds(s.needs);
-    interiors.setAptAccess(economy.canEnter(APT));
+    interiors.setAptAccess(!s.online || economy.canEnter(APT)); // server yo'q bo'lsa ham o'z uyiga kira oladi
   });
   const offline = () => hud.toast("Pul va xaridlar server bilan ishlaydi: o'yinni Telegram'dan oching", 4000);
   const fail = (e) => hud.toast(e.message || 'Xato', 3000);
@@ -211,8 +212,6 @@ export function createLife({ economy, world, player, vehicles, interiors, hud, c
         if (coop?.partnerOnline) list.push({ id: 'buy-apt2', label: `Sherigim bilan birga · har biri ${economy.fmt(pr.price / 2)}`, run: () => buyApartment(true) });
       } else list.push({ id: 'apt-off', label: 'Kvartira sotuvda (server bilan aloqa kerak)', run: offline });
     }
-    // karavotda: uxlash (o'z uyida)
-    if (inside === 'home' && seat?.lie && economy.canEnter(APT)) list.push({ id: 'sleep', label: 'Uxlash (energiya tiklanadi)', run: () => sleep() });
     return list;
   }
 
@@ -268,7 +267,7 @@ export function createLife({ economy, world, player, vehicles, interiors, hud, c
       { label: '💼 Ishlar', value: 'jobs', sub: job ? 'faol ish bor' : '' },
       { label: '🚗 Avtosalon', value: 'cars' },
       { label: '🔑 Mening mashinalarim', value: 'garage', sub: `${st.vehicles.length} ta` },
-      { label: "🏠 Ko'chmas mulk", value: 'home' },
+      { label: "🏠 Mening uyim", value: 'home' },
     ];
     const v = await showMenu({ title: '📱 Telefon', note: st.online ? `Hisob: ${economy.fmt(st.money)} · ⚡${st.needs.energy}% · 🍽${st.needs.hunger}%` : "Server bilan aloqa yo'q: pul amallari ishlamaydi", items });
     if (v === 'jobs') jobsMenu();
@@ -331,12 +330,17 @@ export function createLife({ economy, world, player, vehicles, interiors, hud, c
     const own = economy.owns(APT);
     const co = economy.canEnter(APT) && !own;
     const home = world.city.doors.find((d) => d.id === 'home');
+    const h = homeRef?.home;
     const v = await showMenu({
-      title: "🏠 Ko'chmas mulk",
-      note: own ? 'Sizning kvartirangiz: podyezd, lift → 5-qavat, 18-xonadon' : co ? "Sherigingizning kvartirasi (birga kira olasiz)" : pr ? `${pr.label} · ${economy.fmt(pr.price)}. Sotib olish: podyezd → lift → 5-qavat, eshik oldida` : '',
-      items: [{ label: "📍 Xaritada ko'rsatish", value: 'show' }],
+      title: '🏠 Mening uyim',
+      note: own || co || !economy.state.online ? `Kvartira: podyezd, lift → 5-qavat, 18-xonadon${h ? ` · uy darajasi ${h.level}/5` : ''}` : pr ? `${pr.label}` : '',
+      items: [
+        { label: "📍 Xaritada ko'rsatish", value: 'show' },
+        { label: '🛋 Uyni bezash', sub: interiors.inside === 'home' ? 'mebelni ko\'chirish, sotib olish' : 'avval uyga kiring', value: 'decor', disabled: interiors.inside !== 'home' },
+      ],
     });
     if (v === 'show' && home) setTarget({ x: home.x, z: home.z });
+    if (v === 'decor') homeRef?.enterDecor();
   }
 
   // ---------------------------------------------------------------- server xabarlari (sherik taklifi)
@@ -378,5 +382,5 @@ export function createLife({ economy, world, player, vehicles, interiors, hud, c
     lifeHud.drawMap(dt, { x: p.x, z: p.z, yaw: camYaw, visible: !interiors.inside, markers });
   }
 
-  return { update, interiorActions, openMenu, onServer, phone, get job() { return job; }, setTarget };
+  return { update, interiorActions, openMenu, onServer, phone, get job() { return job; }, setTarget, setHome: (h) => (homeRef = h) };
 }

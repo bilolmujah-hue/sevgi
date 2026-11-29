@@ -1,4 +1,3 @@
-import { ACTIONS } from '../net/coop.js';
 
 // Birga o'ynash interfeysi: kutish banneri, ❤ juftlik harakatlari tugmasi va ro'yxati,
 // "Qabul / Rad" so'rov oynasi, harakatni to'xtatish tugmasi.
@@ -50,7 +49,7 @@ export function createCoopUi(hud) {
   heart.addEventListener('click', () => {
     if (!coop) return;
     const list = coop.availableActions();
-    sheet.innerHTML = list.map((k) => `<button type="button" role="menuitem" data-act="${k}">${ACTIONS[k].label}</button>`).join('');
+    sheet.innerHTML = list.map((k) => `<button type="button" role="menuitem" data-act="${k}">${coop.labelOf(k)}</button>`).join('');
     sheet.hidden = !list.length || !sheet.hidden;
   });
   sheet.addEventListener('click', (e) => {
@@ -103,9 +102,9 @@ export function createCoopUi(hud) {
       askBox.hidden = false;
       askTimer = setTimeout(() => answer(false), timeout * 1000);
     },
-    setActionActive(name) {
+    setActionActive(name, role, label) {
       endBtn.hidden = !name;
-      if (name) endBtn.textContent = END_LABEL[name] || "To'xtatish";
+      if (name) endBtn.textContent = label || END_LABEL[name] || "To'xtatish";
       sheet.hidden = true;
     },
     /** Har kadr (arzon): ❤ tugmasi faqat harakat taklif qilsa bo'lganda */

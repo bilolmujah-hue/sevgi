@@ -19,7 +19,7 @@ const DEFS = {
 const IDS = Object.keys(DEFS);
 const originOf = (id) => new THREE.Vector3(6000 + IDS.indexOf(id) * 400, 0, 6000);
 
-export function createInteriors({ physics, world, player, followCam, postfx, tod, hud, makeNpc, getAvatar, getPartnerRoot, actions = {} }) {
+export function createInteriors({ physics, world, player, followCam, postfx, tod, hud, makeNpc, getAvatar, getPartnerRoot, quality, actions = {} }) {
   const doors = world.city.doors;
   const built = new Map();
   const fade = createFade();
@@ -39,10 +39,12 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     content.position.copy(origin);
     scene.add(content);
     const b = createBuilder(origin);
-    const ctx = { makeNpc };
+    const ctx = { makeNpc, quality, physics };
     const def = DEFS[id].build(content, b, ctx);
     b.build(content);
     b.colliders(physics);
+    if (def.castShadows) content.traverse((o) => o.isMesh && !o.material.transparent && (o.castShadow = true));
+    if (def.provider) providers.push((local, inId, seat) => (inId === id ? def.provider(local, inId, seat) : []));
     // qabulxona xodimi (ofis)
     if (def.receptionist && makeNpc) {
       const r = makeNpc(31337, { gender: 'f', top: 1 });
@@ -125,6 +127,30 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     busy = false;
   }
 
+  /** Interyerga to'g'ridan-to'g'ri kirish (eshiksiz): masalan o'yin uyda boshlanadi */
+  async function enterAt(id, p, { fadeIn = false } = {}) {
+    const door = doors.find((d) => d.id === id);
+    if (!door) return false;
+    if (inside) {
+      if (inside.id === id) {
+        teleportLocal(inside, p);
+        return true;
+      }
+      return false;
+    }
+    busy = true;
+    if (fadeIn) await fade.out(1);
+    const it = build(id);
+    inside = { ...it, door };
+    followCam.setIndoor(true);
+    postfx.setScene(it.scene);
+    moveCharacters();
+    teleportLocal(it, p);
+    if (fadeIn) await fade.in(500);
+    busy = false;
+    return true;
+  }
+
   async function exit() {
     if (busy || !inside) return;
     busy = true;
@@ -172,7 +198,12 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
   // ---------------------------------------------------------------- o'tirish / yotish
   let partnerCode = '';
   function seatTaken(idx) {
-    return partnerCode === `seat:${inside.id}:${idx}`;
+    if (!partnerCode.startsWith(`seat:${inside.id}:`)) return false;
+    const j = Number(partnerCode.split(':')[2]);
+    if (j === idx) return true;
+    const a = inside.def.seats[idx];
+    const b = inside.def.seats[j];
+    return !!(a && b && ((a.blocks || []).includes(b.key) || (b.blocks || []).includes(a.key)));
   }
 
   function sit(idx) {
@@ -186,11 +217,14 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     seated = null;
     getAvatar()?.applyLie?.(0);
     if (snap && inside) {
-      // o'rindiq oldiga, karavotdan — yoniga turamiz
-      const p = s.lie
-        ? { x: s.x + Math.cos(s.yaw) * s.side * 1.3, z: s.z - Math.sin(s.yaw) * s.side * 1.3, y: s.y - 0.55 }
-        : { x: s.x + Math.sin(s.yaw) * 0.65, z: s.z + Math.cos(s.yaw) * 0.65, y: s.y };
-      teleportLocal(inside, { ...p, yaw: s.yaw });
+      // o'rindiq oldiga, karavotdan — yoniga, divandan (yotgan bo'lsa) — oldiga turamiz
+      const floorY = s.lie ? s.y - (s.bed ? 0.55 : 0.38) : s.y;
+      const p = s.standAt
+        ? { x: s.standAt.x, z: s.standAt.z, y: floorY, yaw: s.standAt.yaw }
+        : s.lie
+          ? { x: s.x + Math.cos(s.yaw) * s.side * 1.3, z: s.z - Math.sin(s.yaw) * s.side * 1.3, y: floorY, yaw: s.yaw }
+          : { x: s.x + Math.sin(s.yaw) * 0.65, z: s.z + Math.cos(s.yaw) * 0.65, y: s.y, yaw: s.yaw };
+      teleportLocal(inside, p);
     }
     player.setEnabled(true);
   }
@@ -199,7 +233,9 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
   function myPose() {
     if (!seated || !inside) return null;
     const s = seated.seat;
-    return { position: toWorld(inside, s), yaw: s.yaw, seatY: s.h, lie: !!s.lie };
+    const pos = toWorld(inside, s);
+    if (seated.offset) pos.add(seated.offset);
+    return { position: pos, yaw: s.yaw, seatY: s.h, lie: !!s.lie, sideLie: !!s.sideLie, seat: s };
   }
 
   // ---------------------------------------------------------------- o'zaro ta'sir
@@ -228,6 +264,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
       return [];
     }
     if (seated) return [{ id: 'stand', label: seated.seat.lie ? "O'rnidan turish" : 'Turish', run: () => standUp() }, ...extra()];
+    const seatOpts = [];
     const list = extra();
     const local = _v.copy(p).sub(inside.origin);
     for (const s of inside.def.spots) {
@@ -235,19 +272,25 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
       if (s.kind === 'shop' && !actions.openWardrobe) continue;
       if (Math.abs(local.y - s.y) < 1.4 && Math.hypot(local.x - s.x, local.z - s.z) < s.r) list.push({ id: `spot-${s.label()}`, label: s.label(), run: () => s.run(api) });
     }
-    // eng yaqin bo'sh o'rindiq
-    let best = -1;
-    let bd = 1.1;
-    inside.def.seats.forEach((s, i) => {
-      if (Math.abs(local.y - s.y) > 1.2 || seatTaken(i)) return;
-      const d = Math.hypot(local.x - s.x, local.z - s.z);
-      if (d < bd) {
-        bd = d;
-        best = i;
+    // eng yaqin bo'sh o'tirish va yotish joyi (divanda ikkalasi ham taklif qilinadi)
+    for (const lie of [false, true]) {
+      let best = -1;
+      let bd = lie ? 1.3 : 1.1;
+      inside.def.seats.forEach((s, i) => {
+        if (!!s.lie !== lie || Math.abs(local.y - s.y) > 1.2 || seatTaken(i)) return;
+        const d = Math.hypot(local.x - s.x, local.z - s.z);
+        if (d < bd) {
+          bd = d;
+          best = i;
+        }
+      });
+      if (best >= 0) {
+        const st = inside.def.seats[best];
+        const label = lie ? (st.sofa ? '🛋 Divanda yotish' : '🛏 Yotish') : st.sofa ? "🛋 Divanga o'tirish" : "🪑 O'tirish";
+        seatOpts.push({ id: 'seat' + best, label, run: () => sit(best) });
       }
-    });
-    if (best >= 0) list.push({ id: 'seat' + best, label: inside.def.seats[best].lie ? 'Yotish' : "O'tirish", run: () => sit(best) });
-    return list;
+    }
+    return [...seatOpts, ...list];
   }
 
   function update(dt) {
@@ -257,7 +300,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     if (!inside) return;
     moveCharacters();
     const local = _v.copy(player.state.position).sub(inside.origin);
-    inside.def.update?.(dt, local);
+    inside.def.update?.(dt, local, { tod, ...updateExtra });
     const d = inside.aptDoor;
     if (d) {
       d.t += ((d.open ? 1 : 0) - d.t) * Math.min(1, dt * 4);
@@ -267,6 +310,8 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     }
   }
   const ctxDoor = (it) => it.ctx.aptDoor;
+  const updateExtra = {};
+  let partnerOffset = null;
 
   return {
     update,
@@ -279,17 +324,33 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     /** Ichkarida bo'lsam: tashqi dunyo shu nuqta atrofida "yashaydi" (eshik oldi) */
     get outsideFocus() { return inside ? new THREE.Vector3(inside.door.x, 0, inside.door.z) : null; },
     actionCode: () => (seated && inside ? `seat:${inside.id}:${seated.idx}` : ''),
-    setPartnerCode: (c) => (partnerCode = c || ''),
+    setPartnerCode: (c) => (partnerCode = String(c || '').split('|')[0]),
     /** Sherik shu interyerdagi o'rindiqda bo'lsa, uning pozasi */
     partnerSeat(code) {
-      if (!code?.startsWith('seat:')) return null;
+      code = String(code || '').split('|')[0]; // 'seat:home:3|cuddle' — qo'shimcha poza belgisi
+      if (!code.startsWith('seat:')) return null;
       const [, id, n] = code.split(':');
       const it = built.get(id) || (DEFS[id] ? build(id) : null);
       const s = it?.def.seats[Number(n)];
       if (!s) return null;
-      return { position: toWorld(it, s), yaw: s.yaw, seatY: s.h, lie: !!s.lie };
+      const pos = toWorld(it, s);
+      if (partnerOffset) pos.add(partnerOffset);
+      return { position: pos, yaw: s.yaw, seatY: s.h, lie: !!s.lie, sideLie: !!s.sideLie, seat: s };
     },
     activeScene,
+    enterAt,
+    sit,
+    /** O'rindiqdagi siljish (masalan divanda bag'riga bosib o'tirganda bir-biriga yaqinlashish) */
+    setSeatOffset(v) {
+      if (seated) seated.offset = v ? new THREE.Vector3(v.x, v.y || 0, v.z) : null;
+    },
+    setPartnerOffset: (v) => (partnerOffset = v ? new THREE.Vector3(v.x, v.y || 0, v.z) : null),
+    get seat() { return seated ? { ...seated.seat, idx: seated.idx } : null; },
+    ctxOf: (id) => (DEFS[id] ? build(id).ctx : null),
+    defOf: (id) => (DEFS[id] ? build(id).def : null),
+    toWorld: (id, p) => toWorld(build(id), p),
+    teleportLocal: (p) => inside && teleportLocal(inside, p),
+    updateExtra,
     FLOOR_H,
     fade,
     addProvider: (f) => providers.push(f),

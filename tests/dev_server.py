@@ -21,6 +21,7 @@ from pydantic import BaseModel  # noqa: E402
 import auth  # noqa: E402
 import game_api  # noqa: E402
 import game_economy  # noqa: E402
+import game_home  # noqa: E402
 from fake_db import FakeDB  # noqa: E402
 
 fake = FakeDB({42: {"chat_id": 42, "ism": "Ali"}, 43: {"chat_id": 43, "ism": "Malika"}, 44: {"chat_id": 44, "ism": "Begona"}})
@@ -52,6 +53,7 @@ app = FastAPI(title="Sevgi Shahri DEV")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(game_api.router)
 app.include_router(game_economy.router)
+app.include_router(game_home.router)
 
 
 class DevLogin(BaseModel):

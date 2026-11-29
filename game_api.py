@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from auth import create_game_token, verify_game_token, verify_telegram_init_data, verify_token
 from config import config
 from database import db, AvatarTaken
-from game_avatar import AvatarError, avatar_signature, validate_avatar
+from game_avatar import AvatarError, avatar_signature, validate_avatar, with_defaults
 
 router = APIRouter(prefix="/api/game", tags=["game"])
 
@@ -41,14 +41,14 @@ async def game_user(authorization: Optional[str] = Header(None)) -> int:
     return chat_id
 
 
-CLOTH_FIELDS = ("top", "bottom", "bottomType", "shoes", "glasses", "watch", "bag", "doppi", "romol")
+CLOTH_FIELDS = ("top", "bottom", "bottomType", "shoes", "glasses", "watch", "bag", "doppi", "romol", "outer", "outerColor")
 
 
 def _avatar_out(row):
     if not row or row["avatar_json"] is None:
         return None
     a = row["avatar_json"]
-    return json.loads(a) if isinstance(a, str) else a
+    return with_defaults(json.loads(a) if isinstance(a, str) else a)
 
 
 @router.post("/session")

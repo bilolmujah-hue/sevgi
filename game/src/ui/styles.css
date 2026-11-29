@@ -426,3 +426,24 @@ body.debug .hud-clock { top: calc(var(--safe-top) + 112px); }
 .life-money[hidden], .life-needs[hidden], .life-task[hidden], .life-map[hidden] { display: none; }
 @media (min-width: 900px) { .life-map { width: 160px; height: 160px; } .life-phone { top: calc(var(--safe-top) + 222px); } }
 .menu-item .dot { display:inline-block; width:14px; height:14px; border-radius:50%; vertical-align:-2px; margin-right:6px; border:1px solid rgba(255,255,255,0.4); }
+
+/* ---------- Uy: shkaf, ko'zgu, oshxona, bezash ---------- */
+.life-needs u.m { background: #ff8fb3; }
+.wr-panel { width: min(420px, calc(100% - 24px)); top: auto; bottom: calc(var(--safe-bottom, 0px) + 12px); transform: translateX(-50%); max-height: 58%; }
+.wr-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.wr-btns { display: flex; gap: 8px; justify-content: flex-end; }
+.wr-btns .btn { flex: 1; }
+.sw.lock, .chip.lock { opacity: 0.38; position: relative; }
+.sw.lock::after { content: '🔒'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; }
+.ck-bar { position: relative; height: 26px; border-radius: 13px; background: rgba(255,255,255,0.12); overflow: hidden; }
+.ck-zone { position: absolute; top: 0; bottom: 0; background: rgba(111, 208, 140, 0.55); }
+.ck-mark { position: absolute; top: 2px; width: 6px; height: 22px; margin-left: -3px; border-radius: 3px; background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+.decor-panel {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-bottom, 0px) + 10px); z-index: 15;
+  width: min(640px, calc(100% - 16px)); padding: 10px 12px; pointer-events: auto; display: flex; flex-direction: column; gap: 8px;
+}
+.decor-panel .dc-top { font-size: 14px; }
+.decor-panel .dc-info { opacity: 0.8; font-size: 13px; }
+.decor-panel .dc-rooms { display: flex; gap: 6px; flex-wrap: wrap; }
+.decor-panel .dc-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.decor-panel .dc-btns .btn { flex: 1 1 auto; min-width: 90px; padding: 0 10px; }

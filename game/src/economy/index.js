@@ -4,7 +4,7 @@ import { API_URL, getSession } from '../net/api.js';
 // serverdagi qiymat; klient o'zi hech narsa hisoblamaydi (ko'rsatadi xolos).
 // Server bilan aloqa bo'lmasa (o'yin Telegram tashqarisida ochilgan) iqtisod o'chiq va bu aytiladi.
 
-async function call(path, { method = 'GET', body } = {}) {
+export async function call(path, { method = "GET", body } = {}) {
   const s = getSession();
   const r = await fetch(API_URL + path, {
     method,
@@ -78,6 +78,8 @@ export function createEconomy({ getRoomId }) {
     refresh,
     onChange: (f) => listeners.add(f),
     /** Shu kvartiraga kira olamanmi (o'zim yoki xonadagi sherigim egasi) */
+    /** Boshqa modullar (uy) serverdan olgan pul/ehtiyojlarni ko'rsatish uchun */
+    apply,
     canEnter: (key) => st.properties.some((p) => p.key === key) || st.partnerProperties.some((p) => p.key === key),
     owns: (key) => st.properties.some((p) => p.key === key),
     async buyFood(place, item) {

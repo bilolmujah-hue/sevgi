@@ -33,6 +33,8 @@ import { createVehicles } from './vehicles/index.js';
 import { createInteriors } from './interiors/index.js';
 import { createEconomy } from './economy/index.js';
 import { createLife } from './economy/life.js';
+import { createHomeLife } from './home/life.js';
+import { createAmbience } from './audio/ambience.js';
 
 installHeightFog(); // materiallar kompilyatsiya qilinishidan oldin
 
@@ -148,13 +150,14 @@ async function boot() {
   let coopRef = null;
   let lifeRef = null;
   const economy = createEconomy({ getRoomId: () => coopRef?.roomId || '' });
+  let homeRef = null;
   const interiors = createInteriors({
-    physics, world, player, followCam, postfx, tod, hud, makeNpc,
+    physics, world, player, followCam, postfx, tod, hud, makeNpc, quality,
     getAvatar: () => avatar,
     getPartnerRoot: () => coopRef?.partner?.character.root,
     actions: {
       openWardrobe: () => openCreator(false, { shop: true, price: economy.state.online ? (o, n) => economy.clothCost(o, n) : null }),
-      openMenu: (kind) => lifeRef?.openMenu(kind),
+      openMenu: (kind) => (kind === 'gift' ? homeRef?.giftShop() : lifeRef?.openMenu(kind)),
     },
   });
   const creator = charFiles
@@ -203,7 +206,10 @@ async function boot() {
         benches: world.city.benches,
         vehicles,
         interiors,
-        onServer: (m) => lifeRef?.onServer(m),
+        onServer: (m) => homeRef?.onServer(m) || lifeRef?.onServer(m),
+        onHome: (d) => homeRef?.onHome(d),
+        partnerPose: (ch, code, dt) => homeRef?.partnerPose(ch, code, dt),
+        placesPartner: true, // uyda mezbon va mehmon joyi alohida (home/life.js)
         getMyCharacter: () => avatar,
         loadDance: () => (dancePromise ??= assets.loadGLTF('models/anims/dance.glb')),
         addDanceTo: (g) => {
@@ -218,7 +224,7 @@ async function boot() {
           rig.apply({ ...a, gender: g });
           character.root.add(nameTag(ism));
           world.scene.add(character.root);
-          return { character, rig };
+          return { character, rig, gender: g };
         },
       })
     : null;
@@ -227,6 +233,17 @@ async function boot() {
   const life = createLife({ economy, world, player, vehicles, interiors, hud, coop, makeNpc, fade: interiors.fade });
   lifeRef = life;
   interiors.addProvider((local, id, seat) => life.interiorActions(local, id, seat));
+  // uy hayoti: o'yin o'z uyida boshlanadi (birga o'ynaganda — taklif qilganning uyida)
+  const homeLife = createHomeLife({
+    economy, interiors, player, coop, hud, tod, renderer, camera: world.camera, postfx, fade: interiors.fade, quality, canvas,
+    getAvatar: () => avatar,
+    getMyAvatar: () => myAvatar,
+    previewAvatar: (a) => models[myAvatar.gender]?.rig.apply({ ...normalizeAvatar(a), gender: myAvatar.gender }),
+    setMyAvatar: (a) => useAvatar(a),
+  });
+  homeRef = homeLife;
+  life.setHome(homeLife);
+  const ambience = createAmbience();
   economy.refresh();
   const roomId = getRoomParam(); // start_param, ?room= yoki hash (qaysi yo'l bilan ochilganidan qat'i nazar)
   if (session.offline && session.reason !== 'telegram') hud.toast(`${session.error}. Saqlash faqat shu qurilmada.`, 5000);
@@ -267,7 +284,7 @@ async function boot() {
       if (paused) return;
       const inp = input.poll();
       const inCar = vehicles.occupied;
-      if (coop?.inputLocked() || inCar || interiors.seated || interiors.busy) {
+      if (coop?.inputLocked() || inCar || interiors.seated || interiors.busy || homeLife.decorActive) {
         player.setInput({ ...inp, move: { x: 0, y: 0 }, jump: false, run: false }, followCam.forwardYaw());
       } else player.setInput(inp, followCam.forwardYaw());
       const alpha = physics.step(dt);
@@ -287,14 +304,17 @@ async function boot() {
       coop?.applyMyPose(dt, avatar);
       if (seat) {
         avatar.applySit?.(seat.lie ? 0 : 1, seat.seatY);
-        avatar.applyLie?.(seat.lie ? 1 : 0);
+        avatar.applyLie?.(seat.lie ? 1 : 0, seat.sideLie ? 1 : 0);
       } else avatar.applyLie?.(0);
+      homeLife.applyMyPose(avatar, dt);
       coopUi.update();
-      if (!vehicles.updateCamera(dt)) followCam.update(dt, player.state, inp);
+      if (!vehicles.updateCamera(dt) && !homeLife.updateCamera(dt, world.camera)) followCam.update(dt, player.state, inp);
       if (avatar.root) avatar.root.visible = !vehicles.hideSelf;
       interiors.update(dt);
       world.camera.getWorldDirection(camDir);
       life.update(dt, Math.atan2(camDir.x, camDir.z));
+      homeLife.update(dt);
+      ambience.update(dt, { isInside: !!interiors.inside, openAir: homeLife.openAir(), n: tod.state.night });
       interact.set(interiors.inside ? interiors.interactions() : [...vehicles.interactions(), ...interiors.interactions()]);
 
       tod.update(dt);
@@ -317,19 +337,26 @@ async function boot() {
   onActiveChange((active) => (active ? loop.start() : loop.stop()));
 
   // Test va debug uchun (?debug bilan Playwright skriptlari ishlatadi)
-  window.__sevgi = { player, physics, input, tod, world, renderer, followCam, vehicles, interact, interiors, economy, life, get avatar() { return avatar; }, models, creator, session, coop, get myAvatar() { return myAvatar; } };
+  window.__sevgi = { player, physics, input, tod, world, renderer, followCam, vehicles, interact, interiors, economy, life, homeLife, get avatar() { return avatar; }, models, creator, session, coop, get myAvatar() { return myAvatar; } };
 
   renderer.compile(world.scene, world.camera);
+  // o'yin uyda boshlanadi: avval mezbon joyida (taklif qilingan bo'lsa — xonaga kirgach mehmon joyi)
+  const noHome = new URLSearchParams(location.search).has('street'); // test: ko'chada boshlash
+  if (!noHome) await homeLife.spawn('inviter');
   loop.start();
   requestAnimationFrame(() => loading.done());
   if (needCreator) await openCreator(true);
+  let role = 'inviter';
   if (roomId && coop) {
     if (session.offline) hud.toast("Birga o'ynash uchun o'yinni botdagi \"🎮 O'yinga kirish\" tugmasidan oching", 6000);
-    else {
-      await coop.join(roomId);
+    else if (await coop.join(roomId)) {
+      role = coop.room.role;
       economy.refresh(); // sherigingiz mulki (birga kirish uchun)
     }
   }
+  if (!noHome && role === 'invitee') await homeLife.spawn('invitee', { fadeIn: true }); // sherigim mening oldimda paydo bo'ladi
+  await homeLife.start(role);
+  if (!noHome) hud.toast(role === 'invitee' ? `🏠 ${coop.room.partner.ism}ning uyidasiz` : '🏠 Uyingizdasiz. Eshikdan podyezd va ko\'chaga chiqasiz', 4000);
 }
 
 /** Sherik ismi boshi ustida */

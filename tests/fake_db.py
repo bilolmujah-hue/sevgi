@@ -23,7 +23,7 @@ class FakeDB:
         return self.users.get(chat_id)
 
     def _new_player(self, chat_id):
-        return {"chat_id": chat_id, "avatar_json": None, "avatar_sig": None, "money": 50000, "energy": 100, "hunger": 80, "needs_at": datetime.now(), "econ_v": 0, "last_sleep": None}
+        return {"chat_id": chat_id, "avatar_json": None, "avatar_sig": None, "money": 50000, "energy": 100, "hunger": 80, "needs_at": datetime.now(), "econ_v": 0, "last_sleep": None, "mood": 70, "wardrobe_json": None, "gifts_json": None}
 
     async def ensure_player(self, chat_id):
         self.players.setdefault(chat_id, self._new_player(chat_id))
@@ -83,9 +83,11 @@ class FakeDB:
         self.transactions.append({"chat_id": chat_id, "amount": amount, "reason": reason})
         return p["money"]
 
-    async def set_needs(self, chat_id, energy, hunger, slept=False):
+    async def set_needs(self, chat_id, energy, hunger, slept=False, mood=None):
         p = self.players[chat_id]
         p.update(energy=energy, hunger=hunger, needs_at=datetime.now())
+        if mood is not None:
+            p["mood"] = int(mood)
         if slept:
             p["last_sleep"] = datetime.now()
 
@@ -104,9 +106,37 @@ class FakeDB:
             raise database.NotEnoughMoney()
         for c, share in buyers:
             await self.change_money(c, -share, f"kvartira:{key}")
-        row = {"id": len(self.properties) + 1, "key": key, "price": price, "owner_chat_id": buyers[0][0], "co_owner_chat_id": co_owner}
+        row = {"id": len(self.properties) + 1, "key": key, "price": price, "owner_chat_id": buyers[0][0], "co_owner_chat_id": co_owner, "furniture_json": None, "photos_json": None}
         self.properties.append(row)
         return row
+
+    async def ensure_home(self, chat_id, key):
+        if any(r["key"] == key and chat_id in (r["owner_chat_id"], r["co_owner_chat_id"]) for r in self.properties):
+            return False
+        self.properties.append({"id": len(self.properties) + 1, "key": key, "price": 0, "owner_chat_id": chat_id, "co_owner_chat_id": None, "furniture_json": None, "photos_json": None})
+        return True
+
+    async def get_home(self, chat_id, key):
+        for r in self.properties:
+            if r["key"] == key and chat_id in (r["owner_chat_id"], r["co_owner_chat_id"]):
+                return r
+        return None
+
+    async def get_property(self, prop_id):
+        return next((r for r in self.properties if r["id"] == prop_id), None)
+
+    async def save_furniture(self, prop_id, furniture, chat_id=None, cost=0, reason=""):
+        money = None
+        if cost:
+            money = await self.change_money(chat_id, -cost, reason)
+        (await self.get_property(prop_id))["furniture_json"] = json.dumps(furniture)
+        return money
+
+    async def save_photos(self, prop_id, photos):
+        (await self.get_property(prop_id))["photos_json"] = json.dumps(photos)
+
+    async def set_player_json(self, chat_id, field, value):
+        self.players[chat_id][field] = json.dumps(value)
 
     async def list_vehicles(self, chat_id):
         return [r for r in self.vehicles if r["owner_chat_id"] == chat_id]

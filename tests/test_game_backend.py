@@ -387,29 +387,19 @@ class EconomyTests(unittest.TestCase):
         # ikkinchi marta shu ishni topshirib bo'lmaydi
         self.assertEqual(self.c.post("/api/game/jobs/finish", headers=self.h(42), json={"job_id": j["id"]}).status_code, 404)
 
-    def test_property_alone_and_with_partner(self):
-        price = self.econ.PROPERTIES["apt-5-18"]["price"]
+    def test_starter_apartment_and_sleep(self):
+        """5-topshiriq: har o'yinchiga kvartira bepul beriladi (sotib olish shart emas)"""
         for u in (42, 43):
             self.money(u)
-            self.fake.players[u]["money"] = 10_000_000
-        # yolg'iz: pul yetmaydi
-        self.assertEqual(self.c.post("/api/game/property/buy", headers=self.h(42), json={"key": "apt-5-18"}).status_code, 402)
-        room = "R1"
-        self.fake.rooms[room] = {"id": room, "player_a": 42, "player_b": 43, "status": "active"}
-        r = self.c.post("/api/game/property/buy", headers=self.h(42), json={"key": "apt-5-18", "room_id": room, "with_partner": True})
-        self.assertEqual(r.status_code, 200, r.text)
-        oid = r.json()["offer_id"]
-        # begona taklifga javob bera olmaydi
-        self.assertEqual(self.c.post("/api/game/property/offer", headers=self.h(44), json={"offer_id": oid, "accept": True}).status_code, 404)
-        r = self.c.post("/api/game/property/offer", headers=self.h(43), json={"offer_id": oid, "accept": True})
-        self.assertEqual(r.status_code, 200, r.text)
-        self.assertEqual(self.fake.players[42]["money"], 10_000_000 - (price - price // 2))
-        self.assertEqual(self.fake.players[43]["money"], 10_000_000 - price // 2)
+        self.assertEqual(self.c.post("/api/game/property/buy", headers=self.h(42), json={"key": "apt-5-18"}).status_code, 409)
         st = self.c.get("/api/game/state", headers=self.h(43)).json()
         self.assertEqual(st["properties"][0]["key"], "apt-5-18")
-        # uxlash: egasi bo'lgan uyda ishlaydi, boshqa uyda yo'q
-        self.assertEqual(self.c.post("/api/game/sleep", headers=self.h(43), json={"key": "apt-5-18"}).status_code, 200)
-        self.assertEqual(self.c.post("/api/game/sleep", headers=self.h(44), json={"key": "apt-5-18"}).status_code, 403)
+        self.assertTrue(st["properties"][0]["owner"])
+        # uxlash: o'z uyida ishlaydi (ertalab bo'ladi), yo'q uyda yo'q
+        r = self.c.post("/api/game/sleep", headers=self.h(43), json={"key": "apt-5-18"})
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["morning"])
+        self.assertEqual(self.c.post("/api/game/sleep", headers=self.h(42), json={"key": "villa-1"}).status_code, 403)
 
     def test_clothes_only_in_shop_and_paid(self):
         h = self.h(42)

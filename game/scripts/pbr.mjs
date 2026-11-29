@@ -22,6 +22,7 @@ for (const name of fs.readdirSync(SRC)) {
     if (!fs.existsSync(src)) continue;
     for (const [tag, size] of [['1k', 1024], ['2k', 2048]]) {
       const out = path.join(OUT, `${name}_${map}_${tag}.webp`);
+      if (fs.existsSync(out) && !process.argv.includes('--force')) continue; // tayyorlari qayta siqilmaydi
       await sharp(src).resize(size, size, { fit: 'fill' }).webp({ quality: QUALITY[map], effort: 5 }).toFile(out);
       total += fs.statSync(out).size;
     }

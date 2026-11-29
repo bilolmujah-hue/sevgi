@@ -284,6 +284,34 @@ export function createAvatarRig(character, { castShadow = true } = {}) {
       attach(bones.hips, new THREE.Mesh(geo, mat(`skirt${a.bottom}`, () => std(CLOTH[a.bottom], { roughness: 0.7, side: THREE.DoubleSide }))), Hp.clone().add(new THREE.Vector3(0, 0.035, 0)), bodyQuat, BODY_SCALE);
     }
 
+    // ---------------- ustki kiyim (kurtka / palto): yeng va gavda — ust kiyim materiali palto
+    // rangiga bo'yaladi, ko'krakda ichki ko'ylak ko'rinadi (ochiq old), palto — tizzagacha etak
+    if (a.outer && bones.spine2) {
+      const S = wp(bones.spine2);
+      const Hp = wp(bones.hips);
+      const N = bones.neck ? wp(bones.neck) : S.clone().add(new THREE.Vector3(0, 0.2, 0));
+      const shW = bones.lShoulder && bones.rShoulder ? wp(bones.lShoulder).distanceTo(wp(bones.rShoulder)) : 0.3;
+      const r = shW * 0.62;
+      const shirtMat = mat(`shirt${a.top}`, () => std(CLOTH[a.top], { roughness: 0.8 }));
+      const coatMat = mat(`coat${a.outerColor}`, () => std(CLOTH[a.outerColor], { roughness: 0.75 }));
+      // ichki ko'ylak: ko'krak oldidagi tor bo'lak (ochiq kurtka orasidan)
+      const front = new THREE.CylinderGeometry(r * 1.02, r * 0.96, N.y - Hp.y + 0.02, 10, 1, true, -0.32, 0.64);
+      attach(bones.spine2, new THREE.Mesh(front, shirtMat), new THREE.Vector3(S.x, (N.y + Hp.y) / 2 + 0.01, S.z + 0.012), bodyQuat, BODY_SCALE);
+      // yoqa
+      const collar = new THREE.TorusGeometry(r * 0.55, 0.022, 6, 16, Math.PI * 1.4);
+      collar.rotateX(Math.PI / 2);
+      collar.rotateY(Math.PI * 0.8);
+      attach(bones.spine2, new THREE.Mesh(collar, coatMat), new THREE.Vector3(N.x, N.y - 0.02, N.z - 0.005), bodyQuat, BODY_SCALE);
+      if (a.outer === 2) {
+        const knee = bones.lLeg ? wp(bones.lLeg).y : Hp.y - 0.45;
+        const hipSpan = bones.lUpLeg && bones.rUpLeg ? wp(bones.lUpLeg).distanceTo(wp(bones.rUpLeg)) : 0.2;
+        const sw = hipSpan * 0.5 + 0.095;
+        const sl = (Hp.y - knee) * 1.05;
+        const geo = cached(`coat${sw.toFixed(3)}-${sl.toFixed(3)}`, () => skirtGeometry(sw, sl));
+        attach(bones.hips, new THREE.Mesh(geo, mat(`coatTail${a.outerColor}`, () => std(CLOTH[a.outerColor], { roughness: 0.75, side: THREE.DoubleSide }))), Hp.clone().add(new THREE.Vector3(0, 0.06, 0)), bodyQuat, BODY_SCALE);
+      }
+    }
+
     flushBatches();
 
     // Suyaklarni va ildizni animatsiya/o'yin holatiga qaytaramiz
@@ -312,7 +340,7 @@ export function createAvatarRig(character, { castShadow = true } = {}) {
       });
       set(parts.skin, SKIN[a.skin]);
       set(parts.hair, hairColor);
-      set(parts.top, CLOTH[a.top]);
+      set(parts.top, CLOTH[a.outer ? a.outerColor : a.top]); // kurtka/palto kiyilsa yeng va gavda uning rangida
       set(parts.bottom, a.bottomType === 'yubka' ? '#1c1c20' : CLOTH[a.bottom]); // yubka ostida qora kolgotka
       set(parts.shoes, SHOES[a.shoes]);
     }

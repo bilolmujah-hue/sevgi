@@ -215,6 +215,14 @@ SQL_PLAYERS_ECON = [
     "ALTER TABLE players ADD COLUMN IF NOT EXISTS last_sleep TIMESTAMP",
 ]
 
+# Uy hayoti (5-topshiriq): kayfiyat, kiyim shkafi, sovg'alar; uydagi rasmlar (selfi)
+SQL_HOME = [
+    "ALTER TABLE players ADD COLUMN IF NOT EXISTS mood INTEGER NOT NULL DEFAULT 70",
+    "ALTER TABLE players ADD COLUMN IF NOT EXISTS wardrobe_json JSONB",
+    "ALTER TABLE players ADD COLUMN IF NOT EXISTS gifts_json JSONB",
+    "ALTER TABLE properties ADD COLUMN IF NOT EXISTS photos_json JSONB",
+]
+
 SQL_CREATE_TRANSACTIONS = """
 CREATE TABLE IF NOT EXISTS transactions (
     id SERIAL PRIMARY KEY,
@@ -314,6 +322,8 @@ class Database:
             await conn.execute(SQL_CREATE_JOBS_LOG)
             await conn.execute(SQL_CREATE_PROPERTIES)
             await conn.execute(SQL_CREATE_VEHICLES)
+            for q in SQL_HOME:
+                await conn.execute(q)
 
             alters = [
                 "ALTER TABLE users ADD COLUMN IF NOT EXISTS tugilgan_kun DATE",
@@ -838,9 +848,12 @@ class Database:
             async with c.transaction():
                 return await run(c)
 
-    async def set_needs(self, chat_id, energy, hunger, slept=False):
+    async def set_needs(self, chat_id, energy, hunger, slept=False, mood=None):
+        """Ehtiyojlar (needs_at = hozir). mood berilmasa o'zgarmaydi"""
         async with self.pool.acquire() as conn:
             extra = ", last_sleep = NOW()" if slept else ""
+            if mood is not None:
+                extra += f", mood = {int(mood)}"
             await conn.execute(f"UPDATE players SET energy = $2, hunger = $3, needs_at = NOW(){extra} WHERE chat_id = $1", chat_id, energy, hunger)
 
     async def mark_econ(self, chat_id, version):
@@ -863,6 +876,49 @@ class Database:
                     "INSERT INTO properties (key, price, owner_chat_id, co_owner_chat_id) VALUES ($1, $2, $3, $4) RETURNING *",
                     key, price, buyers[0][0], co_owner,
                 )
+
+    # ---- uy (5-topshiriq)
+    async def ensure_home(self, chat_id, key):
+        """Bepul boshlang'ich kvartira (bir marta). True — hozir berildi"""
+        async with self.pool.acquire() as conn:
+            r = await conn.execute(
+                """INSERT INTO properties (key, price, owner_chat_id)
+                   SELECT $2, 0, $1 WHERE NOT EXISTS (
+                     SELECT 1 FROM properties WHERE key = $2 AND (owner_chat_id = $1 OR co_owner_chat_id = $1))""",
+                chat_id, key,
+            )
+            return r.split()[-1] != "0"
+
+    async def get_home(self, chat_id, key):
+        async with self.pool.acquire() as conn:
+            return await conn.fetchrow(
+                "SELECT * FROM properties WHERE key = $2 AND (owner_chat_id = $1 OR co_owner_chat_id = $1) ORDER BY id LIMIT 1",
+                chat_id, key,
+            )
+
+    async def get_property(self, prop_id):
+        async with self.pool.acquire() as conn:
+            return await conn.fetchrow("SELECT * FROM properties WHERE id = $1", prop_id)
+
+    async def save_furniture(self, prop_id, furniture, chat_id=None, cost=0, reason=""):
+        """Mebel holatini saqlash; cost != 0 bo'lsa pul bilan BITTA tranzaksiyada (cost>0 — to'lov)"""
+        async with self.pool.acquire() as conn:
+            async with conn.transaction():
+                money = None
+                if cost:
+                    money = await self.change_money(chat_id, -cost, reason, conn=conn)
+                await conn.execute("UPDATE properties SET furniture_json = $2::jsonb WHERE id = $1", prop_id, json.dumps(furniture))
+                return money
+
+    async def save_photos(self, prop_id, photos):
+        async with self.pool.acquire() as conn:
+            await conn.execute("UPDATE properties SET photos_json = $2::jsonb WHERE id = $1", prop_id, json.dumps(photos))
+
+    async def set_player_json(self, chat_id, field, value):
+        if field not in ("wardrobe_json", "gifts_json"):
+            raise ValueError(field)
+        async with self.pool.acquire() as conn:
+            await conn.execute(f"UPDATE players SET {field} = $2::jsonb WHERE chat_id = $1", chat_id, json.dumps(value))
 
     async def list_vehicles(self, chat_id):
         async with self.pool.acquire() as conn:

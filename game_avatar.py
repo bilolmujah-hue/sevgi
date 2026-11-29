@@ -26,6 +26,9 @@ def validate_avatar(data) -> dict:
     out = {}
     for name, spec in SCHEMA["fields"].items():
         if name not in data:
+            if "default" in spec:  # keyin qo'shilgan maydon (masalan ustki kiyim): eski avatarlar uchun
+                out[name] = spec["default"]
+                continue
             raise AvatarError(f"Maydon yo'q: {name}")
         v = data[name]
         if spec["type"] == "enum":
@@ -50,3 +53,14 @@ def validate_avatar(data) -> dict:
 def avatar_signature(avatar: dict) -> str:
     """Ko'rinishning kanonik imzosi: ikki o'yinchi bir xil ko'rinmasligi shu bilan tekshiriladi"""
     return json.dumps(avatar, sort_keys=True, separators=(",", ":"))
+
+
+def with_defaults(avatar):
+    """Keyin qo'shilgan maydonlarni (standart qiymati bor) eski avatarga qo'shadi"""
+    if not isinstance(avatar, dict):
+        return avatar
+    out = dict(avatar)
+    for name, spec in SCHEMA["fields"].items():
+        if name not in out and "default" in spec:
+            out[name] = spec["default"]
+    return out

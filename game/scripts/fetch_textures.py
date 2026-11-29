@@ -53,6 +53,15 @@ PBR = [
     ("precast_stone_paving", "trotuar plitasi"),
     ("metal_plate", "metall (ustun, quti)"),
     ("wood_planks", "yog'och (skameyka)"),
+    # uy interyeri (5-topshiriq)
+    ("rectangular_parquet", "uy: parket"),
+    ("floor_tiles_06", "uy: oshxona/hammom kafeli"),
+    ("marble_01", "uy: marmar (stol usti, hammom devori)"),
+    ("plastered_wall_04", "uy: devor suvog'i"),
+    ("velour_velvet", "uy: divan matosi"),
+    ("rough_linen", "uy: choyshab, parda"),
+    ("poly_wool_herringbone", "uy: gilam (jun to'qima)"),
+    ("kitchen_wood", "uy: shkaf, oshxona mebeli"),
 ]
 
 # Poly Haven modellari (CC0), glTF 1K. Keyin: node game/scripts/models.mjs (soddalashtirish + siqish)
@@ -62,6 +71,26 @@ MODELS = [
     ("metal_trash_can", "chiqindi qutisi"),
     ("planter_box_01", "gul qutisi"),
     ("concrete_road_barrier_02", "yo'l to'sig'i"),
+    # uy mebeli (5-topshiriq)
+    ("sofa_02", "uy: divan (oddiy)"),
+    ("sofa_03", "uy: divan (katta)"),
+    ("ArmChair_01", "uy: kreslo"),
+    ("coffee_table_round_01", "uy: jurnal stoli (dumaloq)"),
+    ("modern_coffee_table_01", "uy: jurnal stoli (zamonaviy)"),
+    ("round_wooden_table_01", "uy: ovqatlanish stoli"),
+    ("dining_chair_02", "uy: stul"),
+    ("potted_plant_04", "uy: tuvakdagi gul"),
+    ("fancy_picture_frame_01", "uy: devordagi rasm"),
+    ("standing_picture_frame_01", "uy: selfi ramkasi"),
+    ("boombox", "uy: musiqa markazi"),
+    ("ornate_mirror_01", "uy: ko'zgu"),
+    ("vintage_electric_kettle", "uy: choynak"),
+    ("painted_wooden_nightstand", "uy: tumbochka"),
+    ("throw_pillows_01", "uy: yostiqchalar"),
+    ("modern_wooden_cabinet", "uy: TV tumbasi"),
+    ("pot_enamel_01", "uy: qozon (ovqat pishirish)"),
+    ("ceramic_vase_01", "uy: guldon (sovg'a gul)"),
+    ("wall_clock", "uy: devor soati"),
 ]
 
 # Poly Haven HDRI'lari (IBL): (asset_id, nima uchun). Keyin: node game/scripts/hdri.mjs

@@ -2,8 +2,8 @@
 // Faqat haqiqatan bajarsa bo'ladigan amallar ko'rsatiladi (har kadr tizimlar o'zi taklif qiladi).
 // Klaviaturada: E — birinchi amal, F — ikkinchi, G — uchinchi.
 
-const KEYS = ['KeyE', 'KeyF', 'KeyG'];
-const KEY_LABEL = ['E', 'F', 'G'];
+const KEYS = ['KeyE', 'KeyF', 'KeyG', 'KeyH'];
+const KEY_LABEL = ['E', 'F', 'G', 'H'];
 
 export function createInteract() {
   const root = document.getElementById('hud');
@@ -31,7 +31,7 @@ export function createInteract() {
     /** list: [{id, label, run}] — har kadr chaqiriladi, o'zgarganda qayta chiziladi */
     set(list) {
       const s = list.map((o) => o.id + o.label).join('|');
-      current = list.slice(0, 3);
+      current = list.slice(0, 4);
       if (s === sig) return;
       sig = s;
       box.innerHTML = current

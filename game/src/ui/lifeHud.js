@@ -11,6 +11,7 @@ export function createLifeHud({ onPhone }) {
     <div class="life-needs glass" hidden>
       <span title="Energiya">⚡<i><u class="e"></u></i></span>
       <span title="To'qlik">🍽<i><u class="h"></u></i></span>
+      <span title="Kayfiyat">💗<i><u class="m"></u></i></span>
     </div>
     <div class="life-task glass" hidden></div>
     <canvas class="life-map" width="300" height="300" aria-label="Mini-xarita"></canvas>
@@ -41,6 +42,8 @@ export function createLifeHud({ onPhone }) {
     el.querySelector('u.h').style.width = `${n.hunger}%`;
     el.querySelector('u.e').classList.toggle('low', n.energy < 20);
     el.querySelector('u.h').classList.toggle('low', n.hunger < 20);
+    el.querySelector('u.m').style.width = `${n.mood ?? 70}%`;
+    el.querySelector('u.m').classList.toggle('low', (n.mood ?? 70) < 20);
   }
   function setTask(text) {
     taskEl.hidden = !text;

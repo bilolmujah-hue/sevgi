@@ -144,6 +144,9 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = nu
   }
 
   // ---------------------------------------------------------------- protsedural pozalar
+  const _r = new THREE.Vector3();
+  const _f = new THREE.Vector3();
+  const _up = new THREE.Vector3(0, 1, 0);
   const hipsY = (() => {
     const v = new THREE.Vector3();
     model.updateMatrixWorld(true);
@@ -176,13 +179,47 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = nu
     rotWorld(legs[3], _axis, 1.5 * w);
   }
 
-  /** Yotish (0..1): chalqancha, boshi orqa tomonga (karavot bosh tomoniga). Ildiz — oyoq tomonda */
+  /**
+   * Yotish (0..1): chalqancha, boshi orqa tomonga (karavot bosh tomoniga). Ildiz — oyoq tomonda.
+   * side (0..1): yonboshlab (o'ng yonboshga) cho'zilish — divanda; tizzalar biroz bukiladi.
+   */
   const _lieAxis = new THREE.Vector3();
-  function applyLie(w) {
+  const _bodyAxis = new THREE.Vector3();
+  const _qLie = new THREE.Quaternion();
+  const _qRoll = new THREE.Quaternion();
+  function applyLie(w, side = 0) {
     // ildiz yawOffset ga burilgan: "o'ng" o'qni shu burilish bo'yicha olamiz (boshi orqaga ketsin)
     _lieAxis.set(Math.cos(yawOffset), 0, Math.sin(yawOffset));
-    holder.quaternion.setFromAxisAngle(_lieAxis, (-Math.PI / 2) * w);
-    if (w > 0.001) holder.position.y = 0.12 * w;
+    _qLie.setFromAxisAngle(_lieAxis, (-Math.PI / 2) * w);
+    if (side > 0.001 && w > 0.001) {
+      _bodyAxis.set(0, 1, 0).applyQuaternion(_qLie).normalize(); // oyoqdan boshga (yotgandan keyin)
+      _qRoll.setFromAxisAngle(_bodyAxis, (Math.PI / 2) * side * w);
+      holder.quaternion.copy(_qRoll).multiply(_qLie);
+    } else holder.quaternion.copy(_qLie);
+    if (w > 0.001) holder.position.y = (0.12 + 0.1 * side) * w;
+    if (side > 0.01 && w > 0.01) {
+      root.updateMatrixWorld(true);
+      _axis.set(1, 0, 0).applyQuaternion(root.quaternion).applyQuaternion(holder.quaternion);
+      rotWorld(legs[0], _axis, -0.55 * side * w);
+      rotWorld(legs[1], _axis, -0.75 * side * w);
+      rotWorld(legs[2], _axis, 0.9 * side * w);
+      rotWorld(legs[3], _axis, 1.1 * side * w);
+    }
+  }
+
+  /** Divanda bag'riga bosib o'tirish: tana sherik tomonga og'adi, bir qo'l uning yelkasida. dir: 1 o'ngga, -1 chapga */
+  function applyCuddle(w, dir = 1) {
+    if (w < 0.01) return;
+    root.updateMatrixWorld(true);
+    _f.set(Math.sin(curYaw), 0, Math.cos(curYaw));
+    _r.set(-Math.cos(curYaw), 0, Math.sin(curYaw));
+    rotWorld(cb.spine2, _f, 0.22 * dir * w);
+    rotWorld(cb.head, _f, 0.32 * dir * w);
+    const arm = dir > 0 ? cb.rArm : cb.lArm;
+    const fore = dir > 0 ? cb.rFore : cb.lFore;
+    rotWorld(arm, _f, -1.15 * dir * w); // qo'l yon tomonga, yelka balandligiga
+    rotWorld(arm, _r, 0.35 * w);
+    rotWorld(fore, _up, 0.9 * dir * w);
   }
 
   // ---------------------------------------------------------------- juftlik pozalari
@@ -191,9 +228,6 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = nu
     lArm: findBone(model, 'LeftArm'), rArm: findBone(model, 'RightArm'),
     lFore: findBone(model, 'LeftForeArm'), rFore: findBone(model, 'RightForeArm'),
   };
-  const _r = new THREE.Vector3();
-  const _f = new THREE.Vector3();
-  const _up = new THREE.Vector3(0, 1, 0);
   /**
    * Quchoqlash / yonoqdan o'pish / qo'l ushlash (0..1 og'irliklar). Prototipdagi usul: animatsiyadan
    * keyin suyaklar dunyo o'qlari atrofida buriladi. holdSide: 1 = o'ng qo'l bilan, 0 = chap qo'l bilan.
@@ -234,7 +268,7 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = nu
   }
 
   return {
-    root, holder, model, mixer, actions, clips, play, update, applySit, applyLie, applyCouplePose, addAnimations,
+    root, holder, model, mixer, actions, clips, play, update, applySit, applyLie, applyCuddle, applyCouplePose, addAnimations,
     setForced: (name) => (forced = name),
     get current() { return current; },
   };

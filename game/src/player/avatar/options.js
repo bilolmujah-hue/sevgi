@@ -50,6 +50,8 @@ export function defaultAvatar(gender = 'f') {
     bag: 0,
     doppi: 0,
     romol: 0,
+    outer: 0,
+    outerColor: 1,
   };
 }
 
@@ -57,6 +59,7 @@ export function defaultAvatar(gender = 'f') {
 export function normalizeAvatar(a) {
   const out = { ...a };
   for (const [k, spec] of Object.entries(SCHEMA.fields)) {
+    if (out[k] === undefined && 'default' in spec) out[k] = spec.default; // keyin qo'shilgan maydon
     if (spec.type === 'int') out[k] = Math.max(spec.min, Math.min(spec.max, Math.round(Number(out[k]) || 0)));
     else if (!spec.values.includes(out[k])) out[k] = spec.values[0];
   }

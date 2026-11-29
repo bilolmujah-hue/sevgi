@@ -35,6 +35,8 @@ export function createFollowCamera(camera, physics, excludeCollider) {
   const dir = new THREE.Vector3();
   const look = new THREE.Vector3();
   const right = new THREE.Vector3();
+  const side = new THREE.Vector3();
+  let shoulder = SHOULDER;
 
   /** Kameraning yer tekisligidagi "oldinga" burchagi (o'yinchi harakati uchun) */
   const forwardYaw = () => yaw + Math.PI;
@@ -76,13 +78,19 @@ export function createFollowCamera(camera, physics, excludeCollider) {
     target.copy(player.position);
     target.y += TARGET_HEIGHT;
     right.set(-Math.cos(yaw), 0, Math.sin(yaw));
-    target.addScaledVector(right, -SHOULDER);
+    // yelka siljishi ham devorga kirmasin (tor yo'lak, devor yonida turganda)
+    side.copy(right).multiplyScalar(-1);
+    const sh = physics.raycast(target, side, SHOULDER + 0.3, excludeCollider);
+    const shAllowed = sh === null ? SHOULDER : Math.max(0, sh - 0.28);
+    shoulder = shAllowed < shoulder ? shAllowed : shoulder + (shAllowed - shoulder) * Math.min(1, dt * 3);
+    target.addScaledVector(right, -shoulder);
 
     dir.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
 
     // Devor to'sib qo'ysa, kamera yaqinlashadi (darhol), keyin sekin qaytadi
     const hit = physics.raycast(target, dir, DISTANCE + 0.3, excludeCollider);
-    const allowed = hit === null ? DISTANCE : Math.max(0.6, hit - 0.3);
+    // xonada kamera devorga juda yaqin kelishi mumkin (tor xona): minimal masofa kichikroq
+    const allowed = hit === null ? DISTANCE : Math.max(indoor ? 0.18 : 0.6, hit - (indoor ? 0.24 : 0.3));
     dist = allowed < dist ? allowed : dist + (allowed - dist) * Math.min(1, dt * 3);
 
     desired.copy(target).addScaledVector(dir, dist);

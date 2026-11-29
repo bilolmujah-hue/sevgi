@@ -7,7 +7,8 @@ import { API_URL, getSession } from './api.js';
 // Protokol (server faqat uzatadi, xona a'zoligini tekshiradi):
 //   {t:'s', p:[x,y,z], r:yaw, v:tezlik, g:yerda(1/0), a:harakat}   — 15 Hz holat
 //   {t:'act', k:'req'|'res'|'end', id, act, ok, data}                — juftlik harakati
-//   serverdan: presence / accepted / declined / expired / pong
+//   {t:'act', k:'home', d}                                           — uy holati (chiroq, TV, parda...)
+//   serverdan: presence / accepted / declined / expired / pong / avatar (sherik kiyimi) / home
 
 const SEND_HZ = 15;
 const INTERP_DELAY = 0.12; // s: sherik shu kechikish bilan silliq ko'rsatiladi
@@ -76,7 +77,7 @@ export function createCoop(deps) {
       return false;
     }
     room = r.data;
-    if (room.role === 'invitee') {
+    if (room.role === 'invitee' && !deps.placesPartner) {
       // Ikkalasi bir nuqtada paydo bo'lmasin: taklif qilingan odam 1.6 m yonda
       const p = player.state.position;
       player.teleport({ x: p.x, y: p.y, z: p.z + 1.6 });
@@ -178,6 +179,14 @@ export function createCoop(deps) {
       case 'act':
         onAct(m);
         break;
+      case 'avatar':
+        // sherik kiyimini (yoki sochini) almashtirdi: server tekshirgan avatar
+        if (m.avatar && room) {
+          room.partner.avatar = m.avatar;
+          if (partner) partner.rig.apply({ ...m.avatar, gender: partner.gender || m.avatar.gender });
+          deps.onPartnerAvatar?.(m.avatar);
+        }
+        break;
       default:
         deps.onServer?.(m); // masalan birga sotib olish taklifi (offer)
     }
@@ -201,28 +210,36 @@ export function createCoop(deps) {
   }
 
   /** Hozir qaysi harakatlarni taklif qilsa bo'ladi (soxta variant ko'rsatilmaydi) */
+  /** Uy (va boshqa modullar) qo'shadigan harakatlar: {label, ask, available(), data(), start(role, data), stop(), timed, code(role), endLabel} */
+  const custom = new Map();
+  const defOf = (name) => ACTIONS[name] || custom.get(name);
+
   function availableActions() {
-    if (!partnerOnline || !haveState || action || deps.vehicles?.occupied || deps.interiors?.seated) return [];
+    if (!partnerOnline || !haveState || action) return [];
+    const extra = [...custom.entries()].filter(([, d]) => d.available()).map(([k]) => k);
+    if (deps.vehicles?.occupied || deps.interiors?.seated) return extra;
     if (pState.a.startsWith('drv:') || pState.a.startsWith('pas:')) return []; // sherik mashinada
     const d = pState.position.distanceTo(player.state.position);
     if (d > 3.5) return [];
     const list = ['hold', 'hug', 'kiss', 'dance'];
     if (nearestBench()) list.splice(3, 0, 'sit');
-    return list;
+    return [...list, ...extra.filter((k) => !list.includes(k))];
   }
 
   function request(act) {
     const id = ++reqId;
-    const data = act === 'sit' ? { bench: nearestBench() } : null;
+    const data = act === 'sit' ? { bench: nearestBench() } : custom.get(act)?.data?.() ?? null;
     pending.set(id, { act, t: clock, data });
     send({ t: 'act', k: 'req', id, act, data });
     ui.toast(`${partnerName()} javobi kutilmoqda…`, 3000);
   }
 
   function onAct(m) {
-    if (m.k === 'req' && ACTIONS[m.act]) {
+    if (m.k === 'home') {
+      deps.onHome?.(m.d);
+    } else if (m.k === 'req' && defOf(m.act)) {
       if (action) return send({ t: 'act', k: 'res', id: m.id, ok: false });
-      ui.ask(`${partnerName()} sizni ${ACTIONS[m.act].ask} taklif qilmoqda`, REQUEST_TIMEOUT, (ok) => {
+      ui.ask(`${partnerName()} sizni ${defOf(m.act).ask} taklif qilmoqda`, REQUEST_TIMEOUT, (ok) => {
         send({ t: 'act', k: 'res', id: m.id, ok });
         if (ok) startAction(m.act, 'follow', m.data);
       });
@@ -239,6 +256,17 @@ export function createCoop(deps) {
 
   async function startAction(name, role, data) {
     action = { name, role, t: 0, data };
+    const c = custom.get(name);
+    if (c) {
+      ui.setActionActive(name, role, c.endLabel);
+      try {
+        await c.start(role, data);
+      } catch (e) {
+        console.warn('[coop] harakat', name, e);
+        stopAction(true);
+      }
+      return;
+    }
     const me = player.state.position;
     const them = pState.position;
     if (name === 'hug' || name === 'kiss' || name === 'dance') {
@@ -275,6 +303,14 @@ export function createCoop(deps) {
   function stopAction(notify = true) {
     if (!action) return;
     if (notify) send({ t: 'act', k: 'end' });
+    const c = custom.get(action.name);
+    if (c) {
+      const a = action;
+      action = null;
+      ui.setActionActive(null);
+      c.stop?.(a.role, a.data);
+      return;
+    }
     if (action.name === 'dance') deps.getMyCharacter().setForced(null);
     if (action.name === 'sit') {
       // skameykadan oldinga turish
@@ -287,11 +323,13 @@ export function createCoop(deps) {
   }
 
   /** O'yinchi kiritishi bloklanganmi (harakat paytida) */
-  const inputLocked = () => !!action && (action.name !== 'hold' || action.role === 'follow');
+  const inputLocked = () => !!action && (custom.has(action.name) ? !!custom.get(action.name).lock : action.name !== 'hold' || action.role === 'follow');
 
   // ---------------------------------------------------------------- har kadr
   function myActionCode() {
     if (!action) return '';
+    const c = custom.get(action.name);
+    if (c) return c.code ? c.code(action.role, action.data) : '';
     return action.name === 'hold' ? `hold:${action.role === 'lead' ? 1 : 0}` : action.name;
   }
 
@@ -341,9 +379,10 @@ export function createCoop(deps) {
       player.teleport({ x: t.x, y: pState.position.y, z: t.z });
       player.setYaw(pState.yaw);
     }
-    if (action && TIMED[action.name]) {
+    const timed = TIMED[action?.name] ?? custom.get(action?.name)?.timed;
+    if (action && timed) {
       action.t += dt;
-      if (action.t > TIMED[action.name]) stopAction(action.role === 'lead');
+      if (action.t > timed) stopAction(action.role === 'lead');
     }
 
     // holat yuborish (15 Hz)
@@ -368,7 +407,8 @@ export function createCoop(deps) {
       if (seat) {
         partner.character.update(dt, { position: seat.position, yaw: seat.yaw, speed: 0, grounded: true, airborne: 0 });
         partner.character.applySit(seat.lie ? 0 : 1, seat.seatY);
-        partner.character.applyLie(seat.lie ? 1 : 0);
+        partner.character.applyLie(seat.lie ? 1 : 0, seat.sideLie ? 1 : 0);
+        deps.partnerPose?.(partner.character, pa, dt);
         return;
       }
       partner.character.applyLie(0);
@@ -394,6 +434,10 @@ export function createCoop(deps) {
     request,
     availableActions,
     stop: () => stopAction(true),
+    defineAction: (name, def) => custom.set(name, def),
+    labelOf: (name) => defOf(name)?.label || name,
+    /** Uy holatini sherikka yuborish (oxirgisi yutadi) */
+    sendHome: (d) => send({ t: 'act', k: 'home', d }),
     inputLocked,
     ask: (text, cb) => ui.ask(text, 40, cb),
     get roomId() { return room?.room_id || ''; },

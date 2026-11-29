@@ -65,7 +65,7 @@ PROPERTIES = {
     "apt-5-18": {"label": "Kvartira: 5-qavat, 18-xonadon", "price": 15_000_000, "type": "kvartira", "district": "Toshkent Siti"},
 }
 
-CLOTH_PRICES = {"top": 120_000, "bottom": 100_000, "bottomType": 0, "shoes": 90_000, "glasses": 60_000, "watch": 80_000, "bag": 70_000, "doppi": 40_000, "romol": 40_000}
+CLOTH_PRICES = {"top": 120_000, "bottom": 100_000, "bottomType": 0, "shoes": 90_000, "glasses": 60_000, "watch": 80_000, "bag": 70_000, "doppi": 40_000, "romol": 40_000, "outer": 250_000, "outerColor": 60_000}
 CLOTH_FIELDS = list(game_api.CLOTH_FIELDS)
 
 # Shahar nuqtalari (trotuarda, bordyur yonida). Klientdagi xarita bilan bir xil koordinatalar.
@@ -102,6 +102,8 @@ MAX_JOBS_PER_HOUR = 40
 # Ehtiyojlar: real vaqtda kamayadi (daqiqada)
 ENERGY_DECAY = 1 / 3.0  # 3 daqiqada 1
 HUNGER_DECAY = 1 / 2.0  # 2 daqiqada 1
+MOOD_DECAY = 1 / 4.0  # 4 daqiqada 1 (uyda birga vaqt o'tkazish, dush, kino bilan oshadi)
+HOME_KEY = "apt-5-18"  # har bir o'yinchining (bepul) boshlang'ich kvartirasi
 
 
 def _needs(p) -> Dict[str, int]:
@@ -115,7 +117,8 @@ def _needs(p) -> Dict[str, int]:
             mins = 0.0
     energy = max(0, min(100, round((p["energy"] if p["energy"] is not None else 100) - mins * ENERGY_DECAY)))
     hunger = max(0, min(100, round((p["hunger"] if p.get("hunger") is not None else 80) - mins * HUNGER_DECAY)))
-    return {"energy": energy, "hunger": hunger}
+    mood = max(0, min(100, round((_row(p, "mood", 70)) - mins * MOOD_DECAY)))
+    return {"energy": energy, "hunger": hunger, "mood": mood}
 
 
 def _row(p, k, default=None):
@@ -131,6 +134,7 @@ async def _player(chat_id):
     await db.ensure_player(chat_id)
     if await db.mark_econ(chat_id, ECON_VERSION):
         await db.change_money(chat_id, WELCOME_BONUS, "boshlang'ich sovg'a")
+    await db.ensure_home(chat_id, HOME_KEY)  # bepul boshlang'ich kvartira (pul o'zgarmaydi)
     p = await db.get_player(chat_id)
     return dict(p)
 
@@ -204,8 +208,8 @@ async def buy_food(data: FoodRequest, authorization: Optional[str] = Header(None
     except database.NotEnoughMoney:
         raise HTTPException(status_code=402, detail="Pul yetarli emas")
     hunger = min(100, needs["hunger"] + item["hunger"])
-    await db.set_needs(me, needs["energy"], hunger)
-    return {"money": money, "needs": {"energy": needs["energy"], "hunger": hunger}, "label": item["label"]}
+    await db.set_needs(me, needs["energy"], hunger, mood=needs["mood"])
+    return {"money": money, "needs": {**needs, "hunger": hunger}, "label": item["label"]}
 
 
 # ---------------------------------------------------------------- uxlash
@@ -229,8 +233,9 @@ async def sleep(data: SleepRequest, authorization: Optional[str] = Header(None))
     if last is not None and time.time() - last.timestamp() < 120:
         raise HTTPException(status_code=429, detail="Hozirgina uxladingiz")
     needs = _needs(p)
-    await db.set_needs(me, 100, max(0, needs["hunger"] - 10), slept=True)
-    return {"needs": {"energy": 100, "hunger": max(0, needs["hunger"] - 10)}}
+    mood = min(100, needs["mood"] + (10 if partner else 5))
+    await db.set_needs(me, 100, max(0, needs["hunger"] - 10), slept=True, mood=mood)
+    return {"needs": {"energy": 100, "hunger": max(0, needs["hunger"] - 10), "mood": mood}, "morning": True}
 
 
 # ---------------------------------------------------------------- mashina
@@ -332,7 +337,10 @@ class ClothesRequest(BaseModel):
 def cloth_cost(old: Optional[dict], new: dict) -> int:
     if not old:
         return 0
-    return sum(CLOTH_PRICES[f] for f in CLOTH_FIELDS if old.get(f) != new.get(f))
+    fields = [f for f in CLOTH_FIELDS if old.get(f) != new.get(f)]
+    if "outerColor" in fields and not new.get("outer"):
+        fields.remove("outerColor")  # ustki kiyim yo'q: rangi bepul
+    return sum(CLOTH_PRICES[f] for f in fields)
 
 
 @router.post("/shop/clothes")
@@ -350,8 +358,12 @@ async def buy_clothes(data: ClothesRequest, authorization: Optional[str] = Heade
     if any(old.get(k) != avatar.get(k) for k in avatar if k not in CLOTH_FIELDS):
         raise HTTPException(status_code=400, detail="Do'konda faqat kiyim almashtiriladi")
     cost = cloth_cost(old, avatar)
+    import game_home  # kech import (aylanma bog'liqlik)
     if cost == 0:
-        return {"money": p["money"], "avatar": old, "cost": 0}
+        if old != avatar:
+            await db_save_free(me, avatar)
+        await game_home.add_to_wardrobe(me, avatar, p)
+        return {"money": p["money"], "avatar": avatar, "cost": 0}
     db = _db()
     try:
         money = await db.change_money(me, -cost, "kiyim")
@@ -362,7 +374,16 @@ async def buy_clothes(data: ClothesRequest, authorization: Optional[str] = Heade
     except database.AvatarTaken:
         await db.change_money(me, cost, "kiyim: qaytarildi (ko'rinish band)")
         raise HTTPException(status_code=409, detail="Aynan shu ko'rinish boshqa o'yinchida bor. Biror narsani o'zgartiring")
+    await game_home.add_to_wardrobe(me, avatar, p)  # sotib olingan kiyim uydagi shkafga ham tushadi
+    await game_home.notify_avatar(me, avatar)
     return {"money": money, "avatar": avatar, "cost": cost}
+
+
+async def db_save_free(me, avatar):
+    try:
+        await _db().save_avatar(me, avatar, avatar_signature(avatar))
+    except database.AvatarTaken:
+        raise HTTPException(status_code=409, detail="Aynan shu ko'rinish boshqa o'yinchida bor. Biror narsani o'zgartiring")
 
 
 # ---------------------------------------------------------------- ishlar
