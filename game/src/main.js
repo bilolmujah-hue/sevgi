@@ -36,7 +36,7 @@ async function boot() {
   const assets = createAssetLoader((p) => {
     loading.progress(0.15 + p * 0.45);
   });
-  const charP = Promise.all([assets.loadGLTF('models/characters/qiz.glb'), assets.loadGLTF('models/anims/base.glb')]).catch((e) => {
+  const charP = Promise.all([assets.loadGLTF('models/characters/qiz.glb'), assets.loadGLTF('models/anims/base.glb'), assets.loadGLTF('models/characters/qiz_lod.glb')]).catch((e) => {
     console.warn("Personaj yuklanmadi, vaqtinchalik ko'rinish ishlatiladi", e);
     return null;
   });
@@ -45,7 +45,7 @@ async function boot() {
   loading.progress(0.6);
 
   const tod = createTimeOfDay();
-  const world = createCityWorld(physics, quality, renderer, tod);
+  const world = createCityWorld(physics, quality, renderer, tod, { npcGltf: charFiles?.[2] ?? null, animGltf: charFiles?.[1] ?? null });
   loading.progress(0.75);
   const sp = world.spawn;
   const player = createPlayerController(physics, sp);

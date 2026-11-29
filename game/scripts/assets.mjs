@@ -9,8 +9,8 @@
 
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, prune, resample, weld, meshopt, textureCompress } from '@gltf-transform/functions';
-import { MeshoptEncoder } from 'meshoptimizer';
+import { dedup, prune, resample, weld, meshopt, textureCompress, simplify } from '@gltf-transform/functions';
+import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 import { existsSync, mkdirSync, statSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -21,9 +21,22 @@ const src = (p) => join(root, 'assets-src', p);
 const out = (p) => join(root, 'public', 'models', p); // assets/ emas: u yerda Vite'ning hash'li fayllari bir yilga keshlanadi
 
 await MeshoptEncoder.ready;
+await MeshoptSimplifier.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
 
 const kb = (f) => `${(statSync(f).size / 1024).toFixed(0)} KB`;
+
+/** Animatsiyani TO'LIQ o'chirish: anim.dispose() sampler/kanallarni qoldiradi va ularning
+ *  accessor'lari "yetim" bo'lib faylda qoladi (prune ko'rmaydi) — sinab ko'rildi: +1.7 MB */
+function disposeAnimation(anim) {
+  for (const c of anim.listChannels()) c.dispose();
+  for (const smp of anim.listSamplers()) {
+    smp.getInput()?.dispose();
+    smp.getOutput()?.dispose();
+    smp.dispose();
+  }
+  anim.dispose();
+}
 
 async function write(doc, file) {
   mkdirSync(dirname(file), { recursive: true });
@@ -42,22 +55,26 @@ function stripExtraUVs(doc) {
   }
 }
 
-/** Personaj: mesh + skelet + teksturalar. keepAnims: saqlanadigan animatsiyalar {eski: yangi} */
-async function character(input, output, keepAnims = {}) {
+/**
+ * Personaj: mesh + skelet + teksturalar. keepAnims: saqlanadigan animatsiyalar {eski: yangi}
+ * lodRatio: berilsa, uchburchaklar soni shu nisbatga soddalashtiriladi (piyodalar uchun LOD)
+ */
+async function character(input, output, keepAnims = {}, { lodRatio = 0, textureSize = 512 } = {}) {
   console.log(`personaj: ${input.replace(root, '.')} (${kb(input)})`);
   const doc = await io.read(input);
   for (const anim of doc.getRoot().listAnimations()) {
     const name = anim.getName();
     if (keepAnims[name]) anim.setName(keepAnims[name]);
-    else anim.dispose();
+    else disposeAnimation(anim);
   }
   stripExtraUVs(doc);
   await doc.transform(
     dedup(),
     weld(),
     resample(),
+    ...(lodRatio ? [simplify({ simplifier: MeshoptSimplifier, ratio: lodRatio, error: 0.005 })] : []),
     prune(),
-    textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [512, 512], quality: 82 }),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [textureSize, textureSize], quality: 82 }),
     // DIQQAT: skinned personajga meshopt (quantization) QO'LLANMAYDI: u inverseBindMatrices'ni
     // o'zgartiradi va three.js'da personaj buzilib ko'rindi (sinab ko'rildi). Geometriya float32
     // qoladi; HTTP gzip baribir siqadi.
@@ -71,7 +88,7 @@ async function animations(input, output, keep) {
   const doc = await io.read(input);
   for (const anim of doc.getRoot().listAnimations()) {
     if (keep[anim.getName()]) anim.setName(keep[anim.getName()]);
-    else anim.dispose();
+    else disposeAnimation(anim);
   }
   for (const node of doc.getRoot().listNodes()) node.setMesh(null).setSkin(null);
   for (const m of doc.getRoot().listMeshes()) m.dispose();
@@ -85,7 +102,10 @@ async function animations(input, output, keep) {
 // ---------------------------------------------------------------- three.js Mixamo modellari
 
 if (existsSync(src('threejs/Michelle.glb'))) {
-  await character(src('threejs/Michelle.glb'), out('characters/qiz.glb'), { SambaDance: 'Dance' });
+  // Raqs (SambaDance) olinmaydi: ~1.4 MB, faqat 6-bosqichda (klub) kerak, u yerga Mixamo raqslari keladi
+  await character(src('threejs/Michelle.glb'), out('characters/qiz.glb'));
+  // Piyodalar uchun yengil versiya: ~20% uchburchak, 256 px tekstura, animatsiyasiz
+  await character(src('threejs/Michelle.glb'), out('characters/qiz_lod.glb'), {}, { lodRatio: 0.2, textureSize: 256 });
 }
 if (existsSync(src('threejs/Soldier.glb'))) {
   await animations(src('threejs/Soldier.glb'), out('anims/base.glb'), { Idle: 'Idle', Walk: 'Walk', Run: 'Run' });

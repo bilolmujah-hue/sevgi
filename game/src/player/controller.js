@@ -22,7 +22,7 @@ export function createPlayerController(physics, spawn = { x: 0, y: 0, z: 0 }) {
     RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(spawn.x, spawn.y + FOOT_OFFSET + 0.05, spawn.z),
   );
   const collider = world.createCollider(
-    RAPIER.ColliderDesc.capsule(HALF_HEIGHT, RADIUS).setCollisionGroups(groups(GROUP.PLAYER, GROUP.STATIC | GROUP.VEHICLE)),
+    RAPIER.ColliderDesc.capsule(HALF_HEIGHT, RADIUS).setCollisionGroups(groups(GROUP.PLAYER, GROUP.STATIC | GROUP.VEHICLE | GROUP.NPC)),
     body,
   );
 

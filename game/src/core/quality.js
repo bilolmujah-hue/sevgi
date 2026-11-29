@@ -11,7 +11,7 @@ export const QUALITY = {
     // Ko'cha hayoti (telefondagi haqiqiy FPS'ga qarab sozlanadi)
     cars: 14,
     pedsNear: 4, // animatsiyali (skinned) piyodalar
-    pedsFar: 40, // arzon siluetlar
+    pedsFar: 60, // arzon siluetlar
     shadows: false,
     shadowMapSize: 0,
     postprocessing: false,
@@ -22,8 +22,8 @@ export const QUALITY = {
     label: "O'rta",
     maxPixelRatio: 1.25,
     cars: 26,
-    pedsNear: 7,
-    pedsFar: 90,
+    pedsNear: 6,
+    pedsFar: 130,
     shadows: true,
     shadowMapSize: 1024,
     postprocessing: true,
@@ -35,7 +35,7 @@ export const QUALITY = {
     maxPixelRatio: 1.5,
     cars: 40,
     pedsNear: 12,
-    pedsFar: 140,
+    pedsFar: 180,
     shadows: true,
     shadowMapSize: 2048,
     postprocessing: true,

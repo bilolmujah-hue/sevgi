@@ -30,9 +30,9 @@ function findBone(root, name) {
  * gltf: personaj (three GLTF natijasi), animGltfs: animatsiya fayllari ro'yxati
  * height: personaj bo'yi (m)
  */
-export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = Math.PI } = {}) {
+export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = Math.PI, model: givenModel = null, clips: givenClips = null, materialTint = null } = {}) {
   // yawOffset: retargetdan keyin bu model -Z ga qaraydi, o'yin esa +Z ni "oldinga" deb hisoblaydi
-  const model = gltf.scene;
+  const model = givenModel || gltf.scene;
   model.traverse((o) => {
     if (o.isMesh) {
       o.castShadow = true;
@@ -55,6 +55,12 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = Ma
           side: THREE.FrontSide,
         });
       o.material = Array.isArray(o.material) ? o.material.map(toStd) : toStd(o.material);
+      // Piyodalar xilma-xilligi: har biriga o'z rang ko'paytmasi (yangi material nusxasi)
+      if (materialTint) {
+        const tint = (m) => Object.assign(m, { color: new THREE.Color(materialTint) });
+        if (Array.isArray(o.material)) o.material.forEach(tint);
+        else tint(o.material);
+      }
     }
   });
 
@@ -88,14 +94,17 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = Ma
   model.getWorldQuaternion(mq);
   const targetParent = pq.clone().premultiply(mq.clone().invert());
 
-  const clips = [];
-  const ownClips = gltf.animations || [];
-  for (const ag of animGltfs) {
-    const srcQ = hipsParentQuat(ag.scene);
-    const corr = targetParent.clone().invert().multiply(srcQ);
-    for (const clip of ag.animations) clips.push(retarget(clip, model, corr));
+  // Kliplar: berilgan bo'lsa (bir xil skeletli nusxalar uchun) qayta ishlatiladi
+  let clips = givenClips;
+  if (!clips) {
+    clips = [];
+    for (const ag of animGltfs) {
+      const srcQ = hipsParentQuat(ag.scene);
+      const corr = targetParent.clone().invert().multiply(srcQ);
+      for (const clip of ag.animations) clips.push(retarget(clip, model, corr));
+    }
+    for (const clip of gltf.animations || []) clips.push(retarget(clip, model, new THREE.Quaternion()));
   }
-  for (const clip of ownClips) clips.push(retarget(clip, model, new THREE.Quaternion()));
 
   const mixer = new THREE.AnimationMixer(model);
   const actions = {};
@@ -132,7 +141,40 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = Ma
     mixer.update(dt);
   }
 
-  return { root, holder, model, mixer, actions, play, update, get current() { return current; } };
+  // ---------------------------------------------------------------- protsedural pozalar
+  const hipsY = (() => {
+    const v = new THREE.Vector3();
+    model.updateMatrixWorld(true);
+    hips.getWorldPosition(v);
+    return v.y - root.position.y;
+  })();
+  const legs = ['LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg'].map((n) => findBone(model, n));
+  const _pq = new THREE.Quaternion();
+  const _q = new THREE.Quaternion();
+  const _d = new THREE.Quaternion();
+  const _axis = new THREE.Vector3();
+  function rotWorld(bone, axis, ang) {
+    if (!bone || Math.abs(ang) < 1e-4) return;
+    bone.parent.getWorldQuaternion(_pq);
+    _q.setFromAxisAngle(axis, ang);
+    _d.copy(_pq).invert().multiply(_q).multiply(_pq);
+    bone.quaternion.premultiply(_d);
+    bone.updateMatrixWorld(true);
+  }
+
+  /** O'tirish pozasi (0..1): son pastga, sonlar oldinga, tizza bukilgan. Mixamo "Sitting" kelguncha */
+  function applySit(w, seatHeight = 0.48) {
+    holder.position.y = -(hipsY - seatHeight - 0.06) * w;
+    if (w < 0.01) return;
+    root.updateMatrixWorld(true);
+    _axis.set(1, 0, 0).applyQuaternion(root.quaternion); // personajning yon o'qi
+    rotWorld(legs[0], _axis, -1.45 * w);
+    rotWorld(legs[1], _axis, -1.45 * w);
+    rotWorld(legs[2], _axis, 1.5 * w);
+    rotWorld(legs[3], _axis, 1.5 * w);
+  }
+
+  return { root, holder, model, mixer, actions, clips, play, update, applySit, get current() { return current; } };
 }
 
 function retarget(clip, model, hipsCorr) {
