@@ -98,6 +98,17 @@ export function buildBlocks(blocks, ctx) {
     ];
   }
 
+  /** Haqiqiy kirish eshigi (ichkarisi bor binolar uchungina): ramka, shisha tabaqa, yorug'lik */
+  function entrance(id, label, x, z, nx, nz, w = 1.8) {
+    ctx.doors.push({ id, label, x: x + nx * 0.6, z: z + nz * 0.6, nx, nz, faceX: x, faceZ: z });
+    const alongX = nz !== 0;
+    const fx = x + nx * 0.06;
+    const fz = z + nz * 0.06;
+    buckets.add('awning', box(fx, CURB_H, fz, alongX ? w + 0.3 : 0.14, 2.65, alongX ? 0.14 : w + 0.3), x, z);
+    buckets.add('shelterGlass', box(fx + nx * 0.06, CURB_H, fz + nz * 0.06, alongX ? w : 0.04, 2.4, alongX ? 0.04 : w), x, z);
+    buckets.add('doorLight', box(fx + nx * 0.25, CURB_H + 2.7, fz + nz * 0.25, alongX ? w * 0.7 : 0.4, 0.06, alongX ? 0.4 : w * 0.7), x, z);
+  }
+
   /** Bulvarga qaragan tomon (bulvar z=0) */
   const frontFace = (b) => (b.cz > 0 ? faces(b, SIDEWALK_W)[1] : faces(b, SIDEWALK_W)[0]);
   const pointOnFace = (f, t) => (f.along === 'x' ? [f.x + t * f.len * 0.5, f.z] : [f.x, f.z + t * f.len * 0.5]);
@@ -200,6 +211,7 @@ export function buildBlocks(blocks, ctx) {
       signs.add('savdo', b.cx, CURB_H + 6.6, faceZ + f.nz * 0.1, f.nx, f.nz, 1.5, NEON.white, { reflect: true });
       // kirish soyaboni
       buckets.add('awning', box(b.cx, CURB_H + 4.4, faceZ + f.nz * 2.5, 16, 0.3, 5), b.cx, faceZ);
+      entrance('mall', "\"Navro'z\" savdo markazi", b.cx, faceZ, f.nx, f.nz, 3.6);
       const side = faces(b, SIDEWALK_W)[3];
       signs.add('yulduz', side.x, CURB_H + 10, side.z, side.nx, side.nz, 1.6, NEON.red, { vertical: true, flicker: true });
       for (let i = 0; i < 4; i++) props.bench(b.cx - 18 + i * 12, faceZ + f.nz * 6.5, Math.atan2(f.nx, f.nz));
@@ -220,6 +232,7 @@ export function buildBlocks(blocks, ctx) {
       podium(restX, pz, 18, 12, 7);
       buckets.add('awning', box(restX, CURB_H + 3.6, pz + f.nz * 7, 18, 0.2, 2.4), restX, pz);
       signs.add('oqshom', restX, CURB_H + 5.4, pz + f.nz * 6.1, f.nx, f.nz, 2.0, NEON.gold, { reflect: true, intensity: 1.2 });
+      entrance('cafe', '"Oqshom" kafesi', restX, pz + f.nz * 6, f.nx, f.nz);
       building(clubX, pz, 16, 12, 8, 'brick', { floorH: 4 });
       signs.add('neon', clubX, CURB_H + 5.6, pz + f.nz * 6.1, f.nx, f.nz, 2.2, NEON.pink, { reflect: true, flicker: true, intensity: 1.3 });
       signs.add('bar', clubX + 7.4, CURB_H + 4.5, pz + f.nz * 6.1, f.nx, f.nz, 0.9, NEON.cyan, { reflect: true });
@@ -330,6 +343,7 @@ export function buildBlocks(blocks, ctx) {
         podium(b.cx, z, iw - 6, 12, SHOP_FLOOR);
         building(b.cx, z, iw - 6, 12, 27, 'panel', { y0: CURB_H + SHOP_FLOOR + 0.5, floorH: 3 });
         const nz = r === 0 ? -1 : 1;
+        if (r === 1 && Math.abs(b.cz) < 60 && !ctx.doors.some((d) => d.id === 'home')) entrance('home', 'Turar-joy binosi (podyezd)', b.cx + 6, z + 6 * nz, 0, nz, 1.4);
         if (rng.chance(0.7)) shopSign(rng.pick(SHOP_KEYS), b.cx + rng.range(-15, 15), z + nz * 6, 0, nz, rng.pick(COLORS));
       }
       for (let i = 0; i < 8; i++) props.tree(b.cx + rng.range(-iw / 2 + 4, iw / 2 - 4), b.cz + rng.range(-6, 6), 0.9, CURB_H, i % 3 ? 'terak' : 'akatsiya');
@@ -351,6 +365,10 @@ export function buildBlocks(blocks, ctx) {
         else building(tx, tz, w, rng.range(14, 20), h, glassStyle(), { y0: top, floorH: 3.7, crown: rng.chance(0.5) ? [rng.pick([0.4, 3]), rng.pick([2.4, 1]), 3] : null, beacon: h > 70 });
       }
       for (const f of faces(b, SIDEWALK_W)) randomShopSigns(f, rng.int(1, 2));
+      if (Math.abs(b.cz) < 60 && !ctx.doors.some((d) => d.id === 'office')) {
+        const f = frontFace(b);
+        entrance('office', 'Ofis (Sevgi Group)', b.cx, f.z, f.nx, f.nz, 2.4);
+      }
       streetEdge(b);
     },
 

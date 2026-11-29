@@ -201,7 +201,7 @@ export function createCoop(deps) {
 
   /** Hozir qaysi harakatlarni taklif qilsa bo'ladi (soxta variant ko'rsatilmaydi) */
   function availableActions() {
-    if (!partnerOnline || !haveState || action || deps.vehicles?.occupied) return [];
+    if (!partnerOnline || !haveState || action || deps.vehicles?.occupied || deps.interiors?.seated) return [];
     if (pState.a.startsWith('drv:') || pState.a.startsWith('pas:')) return []; // sherik mashinada
     const d = pState.position.distanceTo(player.state.position);
     if (d > 3.5) return [];
@@ -350,7 +350,7 @@ export function createCoop(deps) {
     if (sendAcc >= 1 / SEND_HZ) {
       sendAcc = 0;
       const p = player.state.position;
-      const msg = { t: 's', p: [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)], r: +player.state.yaw.toFixed(3), v: +player.state.speed.toFixed(2), g: player.state.grounded ? 1 : 0, a: myActionCode() || deps.vehicles?.actionCode() || '' };
+      const msg = { t: 's', p: [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)], r: +player.state.yaw.toFixed(3), v: +player.state.speed.toFixed(2), g: player.state.grounded ? 1 : 0, a: myActionCode() || deps.vehicles?.actionCode() || deps.interiors?.actionCode() || '' };
       const car = deps.vehicles?.netState();
       if (car) msg.c = car;
       send(msg);
@@ -361,12 +361,16 @@ export function createCoop(deps) {
       const pa = pState.a;
       if (pa === 'dance' && !partner.character.actions.Dance) ensureDance().catch(() => {});
       partner.character.setForced(pa === 'dance' && partner.character.actions.Dance ? 'Dance' : null);
-      const seat = deps.vehicles?.partnerSeat(pa); // sherik mashinada: o'rindiqqa joylashtiramiz
+      deps.interiors?.setPartnerCode(pa);
+      // sherik mashinada yoki o'rindiqda/karavotda: o'sha joyga joylashtiramiz
+      const seat = deps.vehicles?.partnerSeat(pa) || deps.interiors?.partnerSeat(pa);
       if (seat) {
         partner.character.update(dt, { position: seat.position, yaw: seat.yaw, speed: 0, grounded: true, airborne: 0 });
-        partner.character.applySit(1, seat.seatY);
+        partner.character.applySit(seat.lie ? 0 : 1, seat.seatY);
+        partner.character.applyLie(seat.lie ? 1 : 0);
         return;
       }
+      partner.character.applyLie(0);
       partner.character.update(dt, pState);
       lerpW(pWeights, { hug: pa === 'hug' ? 1 : 0, kiss: pa === 'kiss' ? 1 : 0, hold: pa.startsWith('hold') ? 1 : 0, sit: pa === 'sit' ? 1 : 0 }, dt);
       partner.character.applySit(pWeights.sit);

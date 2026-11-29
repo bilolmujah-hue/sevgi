@@ -38,8 +38,9 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
   const blocks = planBlocks();
   const grassRegions = [];
   const flowerBeds = [];
+  const doors = []; // ichkarisi bor binolarning eshiklari (interiors)
   buildRoads({ buckets, physics, props, grassRegions });
-  buildBlocks(blocks, { buckets, physics, props, signs, leds, grassRegions, flowerBeds });
+  buildBlocks(blocks, { buckets, physics, props, signs, leds, grassRegions, flowerBeds, doors });
   buildSkyline(buckets);
   buildBusStops(buckets, physics, props);
 
@@ -100,12 +101,13 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
     lightStrip: lightStripMat,
     shelterGlass: new THREE.MeshStandardMaterial({ color: '#9fc4d8', metalness: 0.3, roughness: 0.08, transparent: true, opacity: 0.35, depthWrite: false }),
     shelterSign: new THREE.MeshBasicMaterial({ color: '#2f8a4a' }),
+    doorLight: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.8, 1.2) }),
     skyline: skylineMat,
     ...road,
   };
 
   const meshes = buckets.build(materials, {
-    castShadow: { shelterGlass: false, shelterSign: false, asphalt: false, marking: false, markingYellow: false, sidewalk: false, grass: false, path: false, soil: false, lightStrip: false, skyline: false, water: false },
+    castShadow: { shelterGlass: false, shelterSign: false, doorLight: false, asphalt: false, marking: false, markingYellow: false, sidewalk: false, grass: false, path: false, soil: false, lightStrip: false, skyline: false, water: false },
   });
   meshes.forEach((m) => scene.add(m));
 
@@ -145,7 +147,7 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
     }
   }
 
-  return { update, spawn: SPAWN, blocks, buildMs, glow, benches: props.benches, trees, ground, ready: trees.ready };
+  return { update, spawn: SPAWN, blocks, buildMs, glow, benches: props.benches, trees, ground, doors, ready: trees.ready };
 }
 
 // ---------------------------------------------------------------- uzoqdagi shahar

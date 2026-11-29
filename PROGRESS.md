@@ -12,3 +12,7 @@ Tuzatilgan eski xatolar: yaratish ekranida jins almashganda model ko'rinmasdi; k
 ### 2. Mashinalar (2026-11-29)
 Istalgan mashinaga (yo'l chetidagi ~300 ta, svetoforda turgan, o'zing qoldirgan) yaqinlashib E / "Mashinaga o'tirish" — haydash (Rapier raycast-vehicle: osma, rul, drift, qo'l tormozi), fara, signal, 2 kamera (orqadan/salondan), tutun, dvigatel ovozi, tushish. 9 model protsedural: Damas, Nexia, Cobalt, Gentra, Malibu, Spark, taksi, avtobus, yuk mashinasi — hammasi bitta BatchedMesh'da (~6 draw call).
 Avtobuslar bulvardagi 8 bekatda to'xtaydi, yo'l harakati svetoforga va o'yinchi mashinasiga bo'ysunadi, piyodalar mashinadan qochadi. Multiplayer: sherik mashinangni ko'radi, yo'lovchi o'rindig'iga o'tiradi, birga ketasizlar (2 brauzerda sinaldi, farq ~1 m).
+
+### 3. Uylarga kirish — interyerlar (2026-11-29)
+4 ta binoda haqiqiy eshik va "Kirish" (boshqa binolarda yozuv yo'q): podyezd (lift bilan 9 qavat, 5-qavatda kvartira: dahliz, mehmonxona — divan, TV yoqiladi, chiroq; oshxona, yotoqxona — karavotda yotish, hammom), "Oqshom" kafesi (stollar, stullar, bar, yuruvchi ofitsiant), "Navro'z" (2 qavat, eskalator, lift, avtomatik eshik, 4 do'kon, food court; kiyim do'konida kiyim almashtirish ishlaydi), ofis lobbisi (qabulxona, lift, ofis qavati).
+Har interyer alohida sahna (kirganda shahar chizilmaydi, ~40 draw call), qorayish bilan kiriladi. Ikki o'yinchi bitta interyerda bir-birini ko'radi, o'tirgan/yotgan joyi sinxron (2 brauzerda sinaldi). Ovqat buyurish va narxlar keyingi qadamda (pul serverda).

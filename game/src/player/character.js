@@ -176,6 +176,15 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = nu
     rotWorld(legs[3], _axis, 1.5 * w);
   }
 
+  /** Yotish (0..1): chalqancha, boshi orqa tomonga (karavot bosh tomoniga). Ildiz — oyoq tomonda */
+  const _lieAxis = new THREE.Vector3();
+  function applyLie(w) {
+    // ildiz yawOffset ga burilgan: "o'ng" o'qni shu burilish bo'yicha olamiz (boshi orqaga ketsin)
+    _lieAxis.set(Math.cos(yawOffset), 0, Math.sin(yawOffset));
+    holder.quaternion.setFromAxisAngle(_lieAxis, (-Math.PI / 2) * w);
+    if (w > 0.001) holder.position.y = 0.12 * w;
+  }
+
   // ---------------------------------------------------------------- juftlik pozalari
   const cb = {
     spine2: findBone(model, 'Spine2'), head: findBone(model, 'Head'),
@@ -225,7 +234,7 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = nu
   }
 
   return {
-    root, holder, model, mixer, actions, clips, play, update, applySit, applyCouplePose, addAnimations,
+    root, holder, model, mixer, actions, clips, play, update, applySit, applyLie, applyCouplePose, addAnimations,
     setForced: (name) => (forced = name),
     get current() { return current; },
   };

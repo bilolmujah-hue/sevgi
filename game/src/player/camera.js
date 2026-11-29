@@ -19,6 +19,8 @@ export function createFollowCamera(camera, physics, excludeCollider) {
   let pitch = 0.16;
   let dist = DIST_LANDSCAPE;
   let idle = 0;
+  let indoor = false; // xonalarda kamera yaqinroq
+  let sens = 1;
 
   const target = new THREE.Vector3();
   const desired = new THREE.Vector3();
@@ -41,8 +43,8 @@ export function createFollowCamera(camera, physics, excludeCollider) {
 
   function update(dt, player, input) {
     adaptToAspect();
-    const DISTANCE = portrait ? DIST_PORTRAIT : DIST_LANDSCAPE;
-    const s = input.usingTouch ? SENS_TOUCH : SENS_MOUSE;
+    const DISTANCE = (portrait ? DIST_PORTRAIT : DIST_LANDSCAPE) * (indoor ? 0.55 : 1);
+    const s = (input.usingTouch ? SENS_TOUCH : SENS_MOUSE) * sens;
     if (input.look.dx || input.look.dy) {
       yaw -= input.look.dx * s;
       pitch = THREE.MathUtils.clamp(pitch + input.look.dy * s * 0.8, PITCH_MIN, PITCH_MAX);
@@ -86,5 +88,11 @@ export function createFollowCamera(camera, physics, excludeCollider) {
     idle = 0;
   }
 
-  return { update, forwardYaw, setBehind };
+  return {
+    update,
+    forwardYaw,
+    setBehind,
+    setIndoor: (v) => (indoor = v),
+    setSensitivity: (v) => (sens = v),
+  };
 }

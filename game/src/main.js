@@ -30,6 +30,7 @@ import { createCoop } from './net/coop.js';
 import { createCoopUi } from './ui/coop.js';
 import { createInteract } from './ui/interact.js';
 import { createVehicles } from './vehicles/index.js';
+import { createInteriors } from './interiors/index.js';
 
 installHeightFog(); // materiallar kompilyatsiya qilinishidan oldin
 
@@ -133,6 +134,24 @@ async function boot() {
   world.setCarSource(() => vehicles.movingCars());
   const postfx = createPostFx(renderer, world.scene, world.camera, quality);
   gfx.onResize((w, h) => postfx.setSize(w, h));
+  // Interyerlardagi NPC'lar (ofitsiant, qabulxona): piyodalar modeli + noyob ko'rinish
+  const makeNpc = (seed, patch = {}) => {
+    if (!charFiles) return null;
+    const g = patch.gender && charFiles.lod[patch.gender] ? patch.gender : charFiles.genders[0];
+    const gl = charFiles.lod[g];
+    const ch = createCharacter(gl, [charFiles.anim], { model: cloneSkinned(gl.scene), height: charFiles.height[g] - 0.02 });
+    createAvatarRig(ch, { castShadow: false }).apply({ ...randomAvatar(seed, [g]), ...patch, gender: g });
+    return ch;
+  };
+  let coopRef = null;
+  const interiors = createInteriors({
+    physics, world, player, followCam, postfx, tod, hud, makeNpc,
+    getAvatar: () => avatar,
+    getPartnerRoot: () => coopRef?.partner?.character.root,
+    actions: {
+      openWardrobe: () => openCreator(false, { shop: true }),
+    },
+  });
   const creator = charFiles
     ? createCreator({
         renderer,
@@ -145,12 +164,12 @@ async function boot() {
       })
     : null;
   let paused = false;
-  const openCreator = async (firstRun) => {
+  const openCreator = async (firstRun, opts = {}) => {
     if (!creator) return;
     paused = true;
     const hudEl = document.getElementById('hud');
     hudEl.hidden = true; // soat, ⚙, tugmalar yaratish ekrani ustida ko'rinmasin
-    await creator.show(myAvatar, { firstRun });
+    await creator.show(myAvatar, { firstRun, ...opts });
     useAvatar(creator.avatar);
     hudEl.hidden = false;
     paused = false;
@@ -166,6 +185,7 @@ async function boot() {
         ui: coopUi,
         benches: world.city.benches,
         vehicles,
+        interiors,
         getMyCharacter: () => avatar,
         loadDance: () => (dancePromise ??= assets.loadGLTF('models/anims/dance.glb')),
         addDanceTo: (g) => {
@@ -185,6 +205,7 @@ async function boot() {
       })
     : null;
   coopUi.bind(coop);
+  coopRef = coop;
   const roomId = (getStartParam().startsWith('room_') ? getStartParam().slice(5) : '') || new URLSearchParams(location.search).get('room') || '';
   if (session.offline && session.reason !== 'telegram') hud.toast(`${session.error}. Saqlash faqat shu qurilmada.`, 5000);
   const adaptive = createAdaptiveQuality({
@@ -222,13 +243,13 @@ async function boot() {
       if (paused) return;
       const inp = input.poll();
       const inCar = vehicles.occupied;
-      if (coop?.inputLocked() || inCar) {
+      if (coop?.inputLocked() || inCar || interiors.seated || interiors.busy) {
         player.setInput({ ...inp, move: { x: 0, y: 0 }, jump: false, run: false }, followCam.forwardYaw());
       } else player.setInput(inp, followCam.forwardYaw());
       const alpha = physics.step(dt);
       player.interpolate(alpha);
       vehicles.update(dt, alpha);
-      const seat = vehicles.mySeat();
+      const seat = vehicles.mySeat() || interiors.myPose();
       if (seat) {
         // o'yinchi tanasi mashina bilan birga (sherikka yuboriladigan pozitsiya ham shu)
         player.teleport({ x: seat.position.x, y: seat.position.y, z: seat.position.z });
@@ -240,14 +261,18 @@ async function boot() {
       if (seat) avatar.update(dt, { position: seat.position, yaw: seat.yaw, speed: 0, grounded: true, airborne: 0 });
       else avatar.update(dt, fs == null ? player.state : { ...player.state, speed: fs, grounded: true, airborne: 0 });
       coop?.applyMyPose(dt, avatar);
-      if (seat) avatar.applySit?.(1, seat.seatY);
+      if (seat) {
+        avatar.applySit?.(seat.lie ? 0 : 1, seat.seatY);
+        avatar.applyLie?.(seat.lie ? 1 : 0);
+      } else avatar.applyLie?.(0);
       coopUi.update();
       if (!vehicles.updateCamera(dt)) followCam.update(dt, player.state, inp);
       if (avatar.root) avatar.root.visible = !vehicles.hideSelf;
-      interact.set(vehicles.interactions());
+      interiors.update(dt);
+      interact.set(interiors.inside ? interiors.interactions() : [...vehicles.interactions(), ...interiors.interactions()]);
 
       tod.update(dt);
-      world.update(dt, t, vehicles.focus ?? player.state.position);
+      world.update(dt, t, interiors.outsideFocus ?? vehicles.focus ?? player.state.position);
       renderer.toneMappingExposure = tod.state.exposure;
       postfx.setBloom(tod.state.bloom, 0.9 - tod.state.night * 0.25);
       hud.setClock(tod.clock, tod.state.label);
@@ -265,7 +290,7 @@ async function boot() {
   onActiveChange((active) => (active ? loop.start() : loop.stop()));
 
   // Test va debug uchun (?debug bilan Playwright skriptlari ishlatadi)
-  window.__sevgi = { player, physics, input, tod, world, renderer, followCam, vehicles, interact, get avatar() { return avatar; }, models, creator, session, coop, get myAvatar() { return myAvatar; } };
+  window.__sevgi = { player, physics, input, tod, world, renderer, followCam, vehicles, interact, interiors, get avatar() { return avatar; }, models, creator, session, coop, get myAvatar() { return myAvatar; } };
 
   renderer.compile(world.scene, world.camera);
   loop.start();

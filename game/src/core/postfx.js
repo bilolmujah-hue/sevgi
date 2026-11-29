@@ -26,6 +26,9 @@ export function createPostFx(renderer, scene, camera, quality) {
       render: () => renderer.render(scene, camera),
       setSize() {},
       setBloom() {},
+      setScene(sc) {
+        scene = sc;
+      },
       setCamera(c) {
         camera = c;
       },
@@ -77,6 +80,11 @@ export function createPostFx(renderer, scene, camera, quality) {
     setCamera(c) {
       renderPass.mainCamera = c;
       effectPass.mainCamera = c;
+    },
+    /** Interyerga kirganda boshqa sahna chiziladi */
+    setScene(sc) {
+      renderPass.mainScene = sc;
+      effectPass.mainScene = sc;
     },
   };
 }
