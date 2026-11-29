@@ -1156,6 +1156,10 @@ class ConnectionManager:
 
 manager = ConnectionManager()
 
+# O'yin takliflari messenjerda (online bo'lsa) oyna sifatida chiqadi
+from game_api import set_messenger_sender  # noqa: E402
+set_messenger_sender(manager.send_to)
+
 
 @app.websocket("/ws/{token}")
 async def websocket_endpoint(websocket: WebSocket, token: str):

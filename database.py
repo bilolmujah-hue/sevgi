@@ -181,6 +181,32 @@ CREATE TABLE IF NOT EXISTS players (
 SQL_PLAYERS_SIG_INDEX = "CREATE UNIQUE INDEX IF NOT EXISTS players_avatar_sig_uniq ON players (avatar_sig) WHERE avatar_sig IS NOT NULL"
 
 
+# Ikki kishilik o'yin xonalari va takliflar (GAME_SPEC 5, 9)
+SQL_CREATE_GAME_ROOMS = """
+CREATE TABLE IF NOT EXISTS game_rooms (
+    id TEXT PRIMARY KEY,
+    player_a BIGINT NOT NULL REFERENCES users(chat_id) ON DELETE CASCADE,
+    player_b BIGINT NOT NULL REFERENCES users(chat_id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'waiting',
+    created_at TIMESTAMP NOT NULL DEFAULT NOW()
+)
+"""
+
+SQL_CREATE_INVITES = """
+CREATE TABLE IF NOT EXISTS invites (
+    id SERIAL PRIMARY KEY,
+    from_chat BIGINT NOT NULL,
+    to_chat BIGINT NOT NULL,
+    room_id TEXT NOT NULL REFERENCES game_rooms(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    expires_at TIMESTAMP NOT NULL
+)
+"""
+
+SQL_INVITES_INDEX = "CREATE INDEX IF NOT EXISTS invites_room_idx ON invites (room_id)"
+
+
 class AvatarTaken(Exception):
     """Aynan shu ko'rinish boshqa o'yinchida bor"""
 
@@ -217,6 +243,9 @@ class Database:
             await conn.execute(SQL_CREATE_APP_SETTINGS)
             await conn.execute(SQL_CREATE_PLAYERS)
             await conn.execute(SQL_PLAYERS_SIG_INDEX)
+            await conn.execute(SQL_CREATE_GAME_ROOMS)
+            await conn.execute(SQL_CREATE_INVITES)
+            await conn.execute(SQL_INVITES_INDEX)
 
             alters = [
                 "ALTER TABLE users ADD COLUMN IF NOT EXISTS tugilgan_kun DATE",
@@ -681,6 +710,46 @@ class Database:
                 )
             except asyncpg.UniqueViolationError as e:
                 raise AvatarTaken() from e
+
+    async def create_room_invite(self, room_id, from_chat, to_chat, ttl_seconds=300):
+        """Yangi xona + taklif. Shu juftlikdagi eski kutilayotgan takliflar bekor qilinadi."""
+        async with self.pool.acquire() as conn:
+            async with conn.transaction():
+                await conn.execute(
+                    "UPDATE invites SET status = 'cancelled' WHERE from_chat = $1 AND to_chat = $2 AND status = 'pending'",
+                    from_chat, to_chat,
+                )
+                await conn.execute(
+                    "INSERT INTO game_rooms (id, player_a, player_b, status) VALUES ($1, $2, $3, 'waiting')",
+                    room_id, from_chat, to_chat,
+                )
+                return await conn.fetchrow(
+                    """INSERT INTO invites (from_chat, to_chat, room_id, status, expires_at)
+                       VALUES ($1, $2, $3, 'pending', NOW() + make_interval(secs => $4)) RETURNING *""",
+                    from_chat, to_chat, room_id, ttl_seconds,
+                )
+
+    async def get_room(self, room_id):
+        async with self.pool.acquire() as conn:
+            return await conn.fetchrow("SELECT * FROM game_rooms WHERE id = $1", room_id)
+
+    async def get_invite(self, room_id):
+        async with self.pool.acquire() as conn:
+            return await conn.fetchrow(
+                "SELECT *, (expires_at < NOW()) AS is_expired FROM invites WHERE room_id = $1 ORDER BY id DESC LIMIT 1",
+                room_id,
+            )
+
+    async def set_invite_status(self, room_id, status, only_if_pending=True):
+        """Qaytaradi: o'zgartirildimi (True) — poyga holatida ikki marta qabul/rad bo'lmasin"""
+        async with self.pool.acquire() as conn:
+            cond = " AND status = 'pending'" if only_if_pending else ""
+            r = await conn.execute(f"UPDATE invites SET status = $2 WHERE room_id = $1{cond}", room_id, status)
+            return r.endswith(" 1") or (r.split()[-1] != "0")
+
+    async def set_room_status(self, room_id, status):
+        async with self.pool.acquire() as conn:
+            await conn.execute("UPDATE game_rooms SET status = $2 WHERE id = $1", room_id, status)
 
 
 db = Database()

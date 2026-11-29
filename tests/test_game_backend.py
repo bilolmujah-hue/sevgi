@@ -102,31 +102,10 @@ try:
     from fastapi.testclient import TestClient
     import game_api
     import database
+    from fake_db import FakeDB
     HAVE_API = True
 except ImportError:  # fastapi o'rnatilmagan muhitda API testlari o'tkazib yuboriladi
     HAVE_API = False
-
-
-class FakeDB:
-    def __init__(self):
-        self.users = {42: {"chat_id": 42, "ism": "Ali"}, 43: {"chat_id": 43, "ism": "Malika"}}
-        self.players = {}
-
-    async def get_user(self, chat_id):
-        return self.users.get(chat_id)
-
-    async def ensure_player(self, chat_id):
-        self.players.setdefault(chat_id, {"chat_id": chat_id, "avatar_json": None, "avatar_sig": None, "money": 50000})
-
-    async def get_player(self, chat_id):
-        return self.players.get(chat_id)
-
-    async def save_avatar(self, chat_id, avatar, sig):
-        for cid, p in self.players.items():
-            if cid != chat_id and p["avatar_sig"] == sig:
-                raise database.AvatarTaken()
-        self.players.setdefault(chat_id, {"chat_id": chat_id, "money": 50000})
-        self.players[chat_id].update(avatar_json=json.dumps(avatar), avatar_sig=sig)
 
 
 @unittest.skipUnless(HAVE_API, "fastapi yo'q")
@@ -178,6 +157,123 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.c.put("/api/game/avatar", json={"avatar": valid_avatar()}).status_code, 401)
         bad = {"Authorization": "Bearer " + auth.create_token(42)}  # messenjer tokeni
         self.assertEqual(self.c.get("/api/game/me", headers=bad).status_code, 401)
+
+
+class RoomTests(unittest.TestCase):
+    """Birga o'ynash: taklif → qabul → bitta xona; begona kira olmaydi; rad; muddat"""
+
+    def setUp(self):
+        self.fake = FakeDB()
+        game_api.db = self.fake
+        game_api._last_invite_at.clear()
+        game_api._bot_username = "test_bot"
+        self.sent = []
+
+        async def send(chat_id, data):
+            self.sent.append((chat_id, data))
+
+        game_api.set_messenger_sender(send)
+        app = FastAPI()
+        app.include_router(game_api.router)
+        # Kontekst ichida: bitta doimiy event loop (taklif muddati taymeri fon vazifasi sifatida ishlaydi)
+        self.c = TestClient(app)
+        self.c.__enter__()
+        self.addCleanup(self.c.__exit__, None, None, None)
+
+    def msg_h(self, uid):
+        return {"Authorization": "Bearer " + auth.create_token(uid)}  # messenjer tokeni
+
+    def game_h(self, uid):
+        r = self.c.post("/api/game/session", json={"init_data": signed_init_data(uid)})
+        return {"Authorization": "Bearer " + r.json()["token"]}, r.json()["token"]
+
+    def invite(self, a=42, b=43):
+        r = self.c.post("/api/game/invite", headers=self.msg_h(a), json={"to_chat_id": b})
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def test_invite_link_and_messenger_notice(self):
+        j = self.invite()
+        self.assertTrue(j["link"].startswith("https://t.me/test_bot/oyin?startapp=room_"))
+        self.assertEqual(j["link"].split("room_")[1], j["room_id"])
+        self.assertTrue(any(cid == 43 and d["type"] == "game_invite" and d["from_ism"] == "Ali" for cid, d in self.sent))
+
+    def test_invite_rules(self):
+        self.assertEqual(self.c.post("/api/game/invite", headers=self.msg_h(42), json={"to_chat_id": 42}).status_code, 400)
+        self.assertEqual(self.c.post("/api/game/invite", headers=self.msg_h(42), json={"to_chat_id": 999}).status_code, 404)
+        self.fake.blocks.add((43, 42))
+        self.assertEqual(self.c.post("/api/game/invite", headers=self.msg_h(42), json={"to_chat_id": 43}).status_code, 403)
+        # o'yin tokeni bilan taklif qilib bo'lmaydi (faqat messenjerdan), 401 emas 403 (messenjer logout qilmasin)
+        gh, _ = self.game_h(42)
+        self.assertEqual(self.c.post("/api/game/invite", headers=gh, json={"to_chat_id": 44}).status_code, 403)
+
+    def test_rate_limit(self):
+        self.invite(42, 43)
+        self.assertEqual(self.c.post("/api/game/invite", headers=self.msg_h(42), json={"to_chat_id": 44}).status_code, 429)
+
+    def test_accept_flow_and_ws_relay(self):
+        room = self.invite()["room_id"]
+        ha, ta = self.game_h(42)
+        hb, tb = self.game_h(43)
+        ja = self.c.post("/api/game/room/join", headers=ha, json={"room_id": room}).json()
+        self.assertEqual((ja["role"], ja["status"]), ("inviter", "waiting"))
+        self.assertGreater(ja["expires_in"], 290)
+        with self.c.websocket_connect(f"/api/game/ws?token={ta}&room={room}") as wa:
+            jb = self.c.post("/api/game/room/join", headers=hb, json={"room_id": room}).json()
+            self.assertEqual((jb["role"], jb["status"], jb["partner"]["ism"]), ("invitee", "active", "Ali"))
+            self.assertEqual(wa.receive_json(), {"t": "accepted"})
+            with self.c.websocket_connect(f"/api/game/ws?token={tb}&room={room}") as wb:
+                self.assertEqual(wa.receive_json(), {"t": "presence", "online": True})
+                self.assertEqual(wb.receive_json(), {"t": "presence", "online": True})
+                state = '{"t":"s","p":[1,0,2],"r":0.5,"v":1.4}'
+                wb.send_text(state)
+                self.assertEqual(wa.receive_text(), state)
+                wa.send_text('{"t":"act","k":"req","id":1,"act":"hug"}')
+                self.assertEqual(wb.receive_json()["act"], "hug")
+                # noma'lum turlar va juda katta xabarlar uzatilmaydi
+                wa.send_text('{"t":"admin","x":1}')
+                wa.send_text('{"t":"s","pad":"' + "x" * 2000 + '"}')
+                wa.send_text('{"t":"ping"}')
+                self.assertEqual(wa.receive_json(), {"t": "pong"})
+            self.assertEqual(wa.receive_json(), {"t": "presence", "online": False})
+
+    def test_stranger_cannot_join_or_connect(self):
+        room = self.invite()["room_id"]
+        hc, tc = self.game_h(44)
+        self.assertEqual(self.c.post("/api/game/room/join", headers=hc, json={"room_id": room}).status_code, 403)
+        with self.assertRaises(Exception):
+            with self.c.websocket_connect(f"/api/game/ws?token={tc}&room={room}") as w:
+                w.receive_json()
+        # messenjer tokeni bilan o'yin WS'iga ham kirib bo'lmaydi
+        with self.assertRaises(Exception):
+            with self.c.websocket_connect(f"/api/game/ws?token={auth.create_token(42)}&room={room}") as w:
+                w.receive_json()
+
+    def test_decline_notifies_inviter(self):
+        room = self.invite()["room_id"]
+        ha, ta = self.game_h(42)
+        with self.c.websocket_connect(f"/api/game/ws?token={ta}&room={room}") as wa:
+            r = self.c.post("/api/game/invite/decline", headers=self.msg_h(43), json={"room_id": room})
+            self.assertEqual(r.json()["status"], "declined")
+            self.assertEqual(wa.receive_json(), {"t": "declined"})
+        hb, _ = self.game_h(43)
+        self.assertEqual(self.c.post("/api/game/room/join", headers=hb, json={"room_id": room}).status_code, 410)
+        # faqat taklif qilingan odam rad eta oladi
+        room2 = self.invite(43, 44)["room_id"]
+        self.assertEqual(self.c.post("/api/game/invite/decline", headers=self.msg_h(42), json={"room_id": room2}).status_code, 404)
+
+    def test_expiry(self):
+        game_api.INVITE_TTL = 1
+        try:
+            room = self.invite()["room_id"]
+            ha, ta = self.game_h(42)
+            with self.c.websocket_connect(f"/api/game/ws?token={ta}&room={room}") as wa:
+                self.assertEqual(wa.receive_json(), {"t": "expired"})
+            self.assertTrue(any(cid == 43 and d["type"] == "game_invite_expired" for cid, d in self.sent))
+            hb, _ = self.game_h(43)
+            self.assertEqual(self.c.post("/api/game/room/join", headers=hb, json={"room_id": room}).status_code, 410)
+        finally:
+            game_api.INVITE_TTL = 300
 
 
 if __name__ == "__main__":
