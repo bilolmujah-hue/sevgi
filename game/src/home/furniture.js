@@ -38,11 +38,9 @@ export function createFurniture({ group, physics, origin, ay, mats, quality, tvS
     shade.position.y = 1.55;
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), mats.bulb);
     bulb.position.y = 1.5;
-    const light = new THREE.PointLight('#ffcf94', 5, 6, 1.6);
-    light.position.y = 1.45;
+    // nur — uy chiroqlari puli orqali (home/index.js), bu yerda alohida PointLight yo'q
     for (const o of [base, pole]) o.castShadow = true;
-    g.add(base, pole, shade, bulb, light);
-    g.userData.light = light;
+    g.add(base, pole, shade, bulb);
     g.userData.shade = shade;
     return g;
   }

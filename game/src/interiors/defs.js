@@ -86,7 +86,7 @@ export function buildApartmentBuilding(scene, b, ctx) {
   // (9 ta o'rniga 2 ta nur — har bir piksel hamma nurlarni hisoblaydi)
   const hemi = new THREE.HemisphereLight('#f4f0e8', '#5a5a60', 1.0);
   scene.add(hemi);
-  const hallLights = [0, 1].map(() => {
+  const hallLights = [0].map(() => {
     const l = new THREE.PointLight('#ffe8c8', 11, 12, 1.5);
     scene.add(l);
     return l;
@@ -111,9 +111,8 @@ export function buildApartmentBuilding(scene, b, ctx) {
       // qavat chiroqlari: o'yinchi qavati va pastki/ustki qavat
       const f = Math.max(0, Math.min(8, Math.round(local.y / FLOOR_H)));
       hallLights[0].position.set(0, f * FLOOR_H + 2.6, -4);
-      hallLights[1].position.set(0, (f === 0 ? 1 : f - 1) * FLOOR_H + 2.6, -4);
       const inApt = local.x > 6 && Math.abs(local.y - ay) < 1.5;
-      hallLights[0].intensity = inApt ? 3 : 11;
+      hallLights[0].intensity = inApt ? 0 : 11;
       if (!inApt) hemi.intensity = 1.0;
       home.update(dt, local, extra.tod, { hemi: inApt ? hemi : null, kettleBoil: extra.kettleBoil });
     },

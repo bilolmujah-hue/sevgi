@@ -41,21 +41,54 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
   const view = createCityView(scene, { center: new THREE.Vector3(13, 0, -4.5), floorY: ay, quality });
 
   // ---------------- yorug'lik
+  // Mantiqiy chiroqlar (xonalar, torsher, TV nuri) ko'p, haqiqiy PointLight esa POOL ta: har kadr
+  // o'yinchiga eng ko'p ta'sir qiladiganlari shu nurlarga beriladi. Nurlar soni o'zgarmaydi —
+  // shader qayta kompilyatsiya qilinmaydi, har piksel 9 emas, POOL ta nurni hisoblaydi.
+  const POOL = (quality.rank ?? 0) >= 3 ? 5 : 4;
+  const pool = Array.from({ length: POOL }, () => {
+    const l = new THREE.PointLight('#ffd8a8', 0, 8, 1.6);
+    scene.add(l);
+    return l;
+  });
   const lights = {};
   for (const [k, L] of Object.entries(LIGHTS)) {
-    const l = new THREE.PointLight('#ffd8a8', L.i, L.d, 1.6);
-    l.position.set(L.at[0], ay + H - 0.35, L.at[1]);
-    scene.add(l);
+    const l = { intensity: L.i, position: new THREE.Vector3(L.at[0], ay + H - 0.35, L.at[1]), distance: L.d };
     const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.1, 20), m.lampShade.clone());
     shade.position.set(L.at[0], ay + H - 0.06, L.at[1]);
     content.add(shade);
     lights[k] = { light: l, base: L.i, shade };
   }
-  const tvGlow = new THREE.PointLight('#5a7ad0', 0, 5, 1.8);
-  scene.add(tvGlow);
+  const tvGlow = { intensity: 0, position: new THREE.Vector3(), color: new THREE.Color('#5a7ad0'), distance: 5 };
+  const cands = [];
+  const _c = new THREE.Color();
+  function updatePool(p) {
+    cands.length = 0;
+    const add = (pos, i, d, color) => {
+      if (i < 0.02) return;
+      const dist = Math.hypot(pos.x - p.x, pos.z - p.z, (pos.y - ay - 1.5) * 0.5);
+      cands.push({ pos, i, d, color, score: i / (1 + dist * dist * 0.12) });
+    };
+    for (const L of Object.values(lights)) add(L.light.position, L.light.intensity, L.light.distance, '#ffd8a8');
+    for (const e of furniture.byKind('lamp')) if (e.obj.userData.lightPos) add(e.obj.userData.lightPos, lampI, 6, '#ffcf94');
+    add(tvGlow.position, tvGlow.intensity, tvGlow.distance, tvGlow.color);
+    cands.sort((a, b) => b.score - a.score);
+    for (let i = 0; i < POOL; i++) {
+      const c = cands[i];
+      const l = pool[i];
+      if (!c) {
+        l.intensity = 0;
+        continue;
+      }
+      l.position.copy(c.pos);
+      l.intensity = c.i;
+      l.distance = c.d;
+      l.color.copy(typeof c.color === 'string' ? _c.set(c.color) : c.color);
+    }
+  }
+  let lampI = 5;
   // quyosh nuri derazalardan (soyalar bilan — devorlar to'sadi). Past rejimda soyasiz bo'lsa
   // devordan o'tib ketardi: shuning uchun faqat soya bor rejimlarda yoqiladi.
-  const shadows = (quality.rank ?? 0) >= 2;
+  const shadows = (quality.rank ?? 0) >= 3; // faqat Ultra: soya namunasi har pikselda qimmat
   const sun = new THREE.DirectionalLight('#ffe2b8', 0);
   sun.castShadow = shadows;
   if (shadows) {
@@ -67,7 +100,10 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     c.far = 80;
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.03;
+    // soya xaritasi har kadr emas: quyosh sekin siljiydi — 1.5 s da bir marta, tunda umuman yo'q
+    sun.shadow.autoUpdate = false;
   }
+  let shadowT = 0;
   sun.target.position.set(13, ay, -4.5);
   scene.add(sun, sun.target);
 
@@ -385,10 +421,10 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
       L.light.intensity += (target - L.light.intensity) * Math.min(1, dt * 6);
       L.shade.material.emissiveIntensity = on ? 1.2 * dimmed : 0.02;
     }
+    lampI += ((state.lamp ? (state.dim ? 1.4 : 5) : 0) - lampI) * Math.min(1, dt * 6);
     for (const e of furniture.byKind('lamp')) {
-      const l = e.obj.userData.light;
-      const t = state.lamp ? (state.dim ? 1.4 : 5) : 0;
-      if (l) l.intensity += (t - l.intensity) * Math.min(1, dt * 6);
+      if (!e.obj.userData.lightPos) e.obj.userData.lightPos = e.obj.position.clone().add(new THREE.Vector3(0, 1.45, 0));
+      else e.obj.userData.lightPos.copy(e.obj.position).y += 1.45;
       if (e.obj.userData.shade) e.obj.userData.shade.material.emissiveIntensity = state.lamp ? 1.2 : 0.05;
     }
     // pardalar (silliq ochiladi/yopiladi)
@@ -403,6 +439,11 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     // quyosh nuri derazadan (parda yopilsa so'nadi)
     const open = 1 - curtains.living.t * 0.85;
     sun.intensity = shadows ? s.sunIntensity * day * open * 1.6 : 0;
+    if (shadows && (shadowT -= dt) <= 0) {
+      shadowT = 1.5;
+      if (sun.intensity > 0.02) sun.shadow.needsUpdate = true;
+    }
+    sun.visible = sun.intensity > 0.005;
     sun.color.copy(s.sunColor);
     sun.position.set(13 + view.sunDir.x * 40, ay + Math.max(6, view.sunDir.y * 40), -4.5 + view.sunDir.z * 40);
     extra.hemi && (extra.hemi.intensity = 0.25 + day * 0.55 * open);
@@ -420,6 +461,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
       tvGlow.intensity = 0;
       if (state.tv.on && !tvE) apply({ tv: { on: false, ch: state.tv.ch } }, true);
     }
+    updatePool(p);
     // musiqa ovozi masofaga qarab
     const bb = furniture.byKind('boombox')[0];
     if (state.music >= 0) {

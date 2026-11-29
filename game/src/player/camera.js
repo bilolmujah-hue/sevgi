@@ -36,6 +36,8 @@ export function createFollowCamera(camera, physics, excludeCollider) {
   const look = new THREE.Vector3();
   const right = new THREE.Vector3();
   const side = new THREE.Vector3();
+  const head = new THREE.Vector3();
+  const los = new THREE.Vector3();
   let shoulder = SHOULDER;
 
   /** Kameraning yer tekisligidagi "oldinga" burchagi (o'yinchi harakati uchun) */
@@ -95,6 +97,18 @@ export function createFollowCamera(camera, physics, excludeCollider) {
 
     desired.copy(target).addScaledVector(dir, dist);
     desired.y = Math.max(desired.y, player.position.y + 0.3);
+    if (indoor) {
+      // ikkinchi tekshiruv: personaj boshidan kameragacha (yelkasiz) — eshik kesaki, ingichka devor
+      head.copy(player.position);
+      head.y += TARGET_HEIGHT;
+      los.subVectors(desired, head);
+      const L = los.length();
+      if (L > 0.01) {
+        los.divideScalar(L);
+        const h2 = physics.raycast(head, los, L + 0.2, excludeCollider);
+        if (h2 !== null && h2 < L + 0.15) desired.copy(head).addScaledVector(los, Math.max(0.15, h2 - 0.22));
+      }
+    }
     // qadam chayqalishi: yurish/yugurish ritmida yuqori-past (2×) va yon tomonga (1×)
     const sp = player.moving && player.grounded !== false ? player.speed : 0;
     bobAmp += (THREE.MathUtils.clamp(sp / 4.5, 0, 1) - bobAmp) * Math.min(1, dt * 4);
