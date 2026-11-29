@@ -34,6 +34,19 @@ async def messenger_send(chat_id, data):
 
 
 game_api.set_messenger_sender(messenger_send)
+bot_log = []
+
+
+async def bot_send(chat_id, text, markup):
+    """Bot xabarlari (haqiqiy Telegram'ga yuborilmaydi): tugmalar bilan yoziladi"""
+    rows = [[{"text": b.text, "web_app": b.web_app.url if b.web_app else None, "url": b.url} for b in row] for row in (markup.inline_keyboard if markup else [])]
+    bot_log.append({"to": chat_id, "text": text, "buttons": rows})
+    print(f"[bot → {chat_id}] {text!r} {rows}")
+    return True
+
+
+game_api._bot_send = bot_send
+game_api._bot_username = os.environ.get("BOT_USERNAME")  # dev: getMe yo'q
 
 app = FastAPI(title="Sevgi Shahri DEV")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -55,6 +68,11 @@ async def dev_login(d: DevLogin):
 @app.get("/api/dev/messenger_token")
 async def messenger_token(chat_id: int):
     return {"token": auth.create_token(chat_id)}
+
+
+@app.get("/api/dev/bot_log")
+async def get_bot_log():
+    return bot_log
 
 
 @app.get("/api/dev/messenger_log")

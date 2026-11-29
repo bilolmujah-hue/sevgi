@@ -2,7 +2,7 @@ import './ui/styles.css';
 import { installHeightFog } from './world/fog.js';
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { initTelegram, requestFullscreen, onActiveChange, telegramInfo, getStartParam } from './core/telegram.js';
+import { initTelegram, requestFullscreen, onActiveChange, telegramInfo, getRoomParam } from './core/telegram.js';
 import { resolveQuality, isMobile, QUALITY } from './core/quality.js';
 import { createRenderer } from './core/renderer.js';
 import { createLoop } from './core/loop.js';
@@ -228,7 +228,7 @@ async function boot() {
   lifeRef = life;
   interiors.addProvider((local, id, seat) => life.interiorActions(local, id, seat));
   economy.refresh();
-  const roomId = (getStartParam().startsWith('room_') ? getStartParam().slice(5) : '') || new URLSearchParams(location.search).get('room') || '';
+  const roomId = getRoomParam(); // start_param, ?room= yoki hash (qaysi yo'l bilan ochilganidan qat'i nazar)
   if (session.offline && session.reason !== 'telegram') hud.toast(`${session.error}. Saqlash faqat shu qurilmada.`, 5000);
   const adaptive = createAdaptiveQuality({
     quality,
@@ -324,7 +324,7 @@ async function boot() {
   requestAnimationFrame(() => loading.done());
   if (needCreator) await openCreator(true);
   if (roomId && coop) {
-    if (session.offline) hud.toast("Birga o'ynash uchun o'yinni Telegram'dagi taklif havolasidan oching", 6000);
+    if (session.offline) hud.toast("Birga o'ynash uchun o'yinni botdagi \"🎮 O'yinga kirish\" tugmasidan oching", 6000);
     else {
       await coop.join(roomId);
       economy.refresh(); // sherigingiz mulki (birga kirish uchun)

@@ -167,7 +167,16 @@ class RoomTests(unittest.TestCase):
         game_api.db = self.fake
         game_api._last_invite_at.clear()
         game_api._bot_username = "test_bot"
+        game_api.GAME_APP_SHORT_NAME = ""
+        game_api.config.GAME_URL = "https://game.example/"
         self.sent = []
+        self.bot_msgs = []
+
+        async def bot_send(chat_id, text, markup):
+            self.bot_msgs.append((chat_id, text, markup))
+            return True
+
+        game_api._bot_send = bot_send
 
         async def send(chat_id, data):
             self.sent.append((chat_id, data))
@@ -192,11 +201,41 @@ class RoomTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         return r.json()
 
-    def test_invite_link_and_messenger_notice(self):
+    def test_invite_web_app_fallback_without_mini_app(self):
+        """Mini App (BotFather) sozlanmagan: t.me havola YO'Q, ikkala tomonga web_app tugmali xabar"""
         j = self.invite()
-        self.assertTrue(j["link"].startswith("https://t.me/test_bot/oyin?startapp=room_"))
-        self.assertEqual(j["link"].split("room_")[1], j["room_id"])
-        self.assertTrue(any(cid == 43 and d["type"] == "game_invite" and d["from_ism"] == "Ali" for cid, d in self.sent))
+        self.assertIsNone(j["link"])
+        self.assertEqual(j["web_url"], f"https://game.example/?room={j['room_id']}")
+        self.assertTrue(any(cid == 43 and d["type"] == "game_invite" and d["from_ism"] == "Ali" and d["web_url"] == j["web_url"] for cid, d in self.sent))
+        to = {cid: m for cid, _, m in self.bot_msgs}
+        self.assertEqual(set(to), {42, 43})
+        for cid in (42, 43):
+            rows = to[cid].inline_keyboard
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0][0].web_app.url, j["web_url"])
+            self.assertIsNone(rows[0][0].url)
+
+    def test_invite_mini_app_link_when_configured(self):
+        game_api.GAME_APP_SHORT_NAME = "shahar"
+        j = self.invite()
+        self.assertEqual(j["link"], f"https://t.me/test_bot/shahar?startapp=room_{j['room_id']}")
+        rows = {cid: m for cid, _, m in self.bot_msgs}[43].inline_keyboard
+        self.assertEqual(rows[0][0].web_app.url, j["web_url"])  # web_app tugmasi baribir birinchi
+        self.assertEqual(rows[1][0].url, j["link"])
+
+    def test_invite_no_tme_when_get_me_fails(self):
+        game_api.GAME_APP_SHORT_NAME = "shahar"
+        game_api._bot_username = None
+
+        async def broken():
+            raise RuntimeError("bot yo'q")
+
+        orig = game_api._get_bot
+        game_api._get_bot = broken
+        self.addCleanup(setattr, game_api, "_get_bot", orig)
+        j = self.invite()
+        self.assertIsNone(j["link"])
+        self.assertTrue(j["web_url"].endswith(j["room_id"]))
 
     def test_invite_rules(self):
         self.assertEqual(self.c.post("/api/game/invite", headers=self.msg_h(42), json={"to_chat_id": 42}).status_code, 400)

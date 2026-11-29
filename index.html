@@ -1311,10 +1311,31 @@ function startChatFromProfile() {
     openChat({ chat_id: u.chat_id, ism: u.ism, familya: u.familya, username: u.username, profil_rasm: u.profil_rasm, online: u.online, oxirgi_faollik: u.oxirgi_faollik });
 }
 // ==================== SEVGI SHAHRI: BIRGA O'YNASH ====================
-function openGameLink(link) {
+// O'yinni ochish. Tartib: (1) t.me Mini App havolasi (server faqat BotFather'da sozlangan bo'lsa
+// beradi), (2) shu Telegram oynasining o'zida o'yin manziliga o'tish (?room=..., imzolangan initData
+// hash orqali uzatiladi: o'yin xuddi web_app tugmasidan ochilgandek kiradi), (3) oddiy brauzer:
+// yangi oyna. Hammasidan tashqari bot ikkala tomonga ham "O'yinga kirish" web_app tugmasini yuboradi.
+function telegramLaunchHash(tg, roomId) {
+    const p = new URLSearchParams();
+    p.set('tgWebAppData', tg.initData);
+    p.set('tgWebAppVersion', tg.version || '6.0');
+    p.set('tgWebAppPlatform', tg.platform || 'unknown');
+    if (roomId) p.set('tgWebAppStartParam', 'room_' + roomId);
+    try { p.set('tgWebAppThemeParams', JSON.stringify(tg.themeParams || {})); } catch (e) {}
+    return p.toString();
+}
+function openGame(d) {
     const tg = window.Telegram?.WebApp;
-    if (tg?.openTelegramLink) tg.openTelegramLink(link);
-    else window.open(link, '_blank');
+    const inTg = !!(tg && tg.initData);
+    if (d.link && inTg && tg.openTelegramLink) { tg.openTelegramLink(d.link); return 'tme'; }
+    if (d.web_url && inTg) {
+        setTimeout(() => { location.href = d.web_url + '#' + telegramLaunchHash(tg, d.room_id); }, 400);
+        return 'webview';
+    }
+    if (d.link) { window.open(d.link, '_blank'); return 'tme'; }
+    if (d.web_url) { window.open(d.web_url, '_blank'); return 'browser'; }
+    toast("O'yin manzili sozlanmagan");
+    return null;
 }
 async function inviteToGame() {
     if (!_profileUser) return;
@@ -1322,10 +1343,10 @@ async function inviteToGame() {
     btn.disabled = true;
     const res = await apiFetch('/api/game/invite', { method: 'POST', body: JSON.stringify({ to_chat_id: _profileUser.chat_id }) });
     btn.disabled = false;
-    if (!res || !res.link) { toast(res?.detail || "Taklif yuborilmadi"); return; }
-    toast("Taklif yuborildi 💌 O'yin ochilmoqda…");
+    if (!res || !(res.link || res.web_url)) { toast(res?.detail || "Taklif yuborildi, lekin o'yin manzili sozlanmagan"); return; }
     closeUserProfile();
-    openGameLink(res.link);
+    const how = openGame(res);
+    toast(how === 'browser' ? "Taklif yuborildi 💌 O'yinni botdagi \"🎮 Xonaga kirish\" tugmasidan oching" : "Taklif yuborildi 💌 O'yin ochilmoqda…");
 }
 let _gameInvite = null;
 let _gameInviteTimer = null;
@@ -1343,9 +1364,9 @@ function hideGameInvite() {
 }
 function acceptGameInvite() {
     if (!_gameInvite) return;
-    const link = _gameInvite.link;
+    const d = _gameInvite;
     hideGameInvite();
-    openGameLink(link);
+    openGame(d);
 }
 async function declineGameInvite() {
     if (!_gameInvite) return;

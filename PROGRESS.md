@@ -50,3 +50,9 @@ Piyoda: GTA uslubida o'ng yelka ortidan (masofa 3.9 m, yelka 0.6 m), FOV 52° (t
 ### 8. Sinov (2026-11-29)
 Bir xil 4 nuqtada oldin/keyin skrinshotlar va FPS jadvali: `game/docs/realizm/README.md` (kompyuter Ultra va telefon O'rta 390×844). Funksiyalar tekshirildi: mashinaga o'tirish va haydash, "Oqshom" kafesiga kirish — ishlaydi, konsolda xato yo'q.
 Halol natija: Ultra barcha effektlar bilan RTX 3050 Ti noutbukda 35–58 FPS (60 ga yetmaydi) — shuning uchun FPS 55 dan tushsa DOF, keyin AO avtomatik o'chadi; avto rejim (Yuqori) 59–74 FPS. Telefon O'rta kompyuterda 100–144 FPS; haqiqiy telefonda hali o'lchanmagan. Qolgan ishlar: KTX2 siqish (hozir WebP), svetofor/avtobus bekati modellari, yuz va soch (RPM avatar qismlari yaqindan sun'iy ko'rinadi), draw call byudjeti.
+
+## 5-topshiriq: uy hayoti
+
+### 1. "Birga o'ynash" xatosi (2026-11-29)
+Sabab: server `t.me/<bot>/oyin` havolasini yasardi, `oyin` nomli Mini App esa BotFather'da yo'q ("Bot application not found"). Endi bot nomi getMe'dan olinadi, qisqa nom faqat `GAME_APP_SHORT_NAME` env'dan (berilmasa t.me havolasi umuman ishlatilmaydi). Asosiy yo'l: bot IKKALA tomonga web_app tugmali xabar yuboradi (url = GAME_URL + `?room=...`), messenjer esa Telegram ichida o'yinni shu oynaning o'zida ochadi (imzolangan initData hash orqali o'tadi), o'yin xonani start_param, `?room=` yoki hash'dan o'qiydi.
+Sinov (`tests/sim/birga_oynash.mjs`, haqiqiy telegram-web-app.js + imzolangan initData): Telegram Desktop (1280×720, `tdesktop`) va Android (390×844) — ikkalasida taklif qiluvchi xonaga "inviter/waiting" bo'lib kiradi, sherik bot tugmasi bilan "invitee/active", bir-birini ko'radi; ready/expand/fullscreen hodisalari Telegram ko'prigiga yetadi. `GAME_APP_SHORT_NAME` berilsa t.me havolasi `web_app_open_tg_link` bilan ochiladi. 35 backend testi o'tadi.

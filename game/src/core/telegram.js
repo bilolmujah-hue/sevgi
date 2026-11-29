@@ -63,9 +63,29 @@ export function onActiveChange(cb) {
   }
 }
 
-/** Mini App havolasidagi startapp parametri (t.me/<bot>/oyin?startapp=room_xxx) */
+/** Mini App havolasidagi startapp parametri (t.me/<bot>/<app>?startapp=room_xxx) */
 export function getStartParam() {
   return tg?.initDataUnsafe?.start_param || '';
+}
+
+const ROOM_RE = /^[A-Za-z0-9_-]{6,32}$/;
+
+/**
+ * Qaysi o'yin xonasiga kirish kerak. Manbalar (birinchi topilgani):
+ *  1) Mini App start_param "room_<id>" (t.me havolasi orqali ochilganda)
+ *  2) URL'dagi ?room=<id> (bot web_app tugmasi yoki messenjer shu oynada ochganda)
+ *  3) hash'dagi tgWebAppStartParam=room_<id> (messenjer o'tkazgan ishga tushirish parametrlari)
+ */
+export function getRoomParam() {
+  const sp = getStartParam();
+  const fromStart = sp.startsWith('room_') ? sp.slice(5) : '';
+  const fromQuery = new URLSearchParams(location.search).get('room') || '';
+  let fromHash = '';
+  try {
+    const h = new URLSearchParams(location.hash.replace(/^#/, '')).get('tgWebAppStartParam') || '';
+    fromHash = h.startsWith('room_') ? h.slice(5) : '';
+  } catch {}
+  return [fromStart, fromQuery, fromHash].find((r) => ROOM_RE.test(r)) || '';
 }
 
 /** Serverga yuboriladigan imzolangan initData (server uni tekshiradi) */

@@ -107,11 +107,13 @@ async def put_avatar(data: AvatarRequest, authorization: Optional[str] = Header(
 # ======================================================================
 
 INVITE_TTL = 300  # 5 daqiqa
-GAME_APP_SHORT_NAME = os.environ.get("GAME_APP_SHORT_NAME", "oyin")  # BotFather /newapp nomi
+# BotFather /newapp da ochilgan Mini App qisqa nomi. Berilmasa t.me/<bot>/<nom> havolasi umuman
+# ishlatilmaydi (aks holda Telegram "Bot application not found" deydi): taklif web_app tugmasi bilan.
+GAME_APP_SHORT_NAME = (os.environ.get("GAME_APP_SHORT_NAME") or "").strip()
 
 # main.py ulaydi: messenjer WebSocket'iga xabar yuborish (online bo'lsa)
 _messenger_send: Optional[Callable] = None
-_bot_username: Optional[str] = None
+_bot_username: Optional[str] = None  # getMe'dan (bir marta), qo'lda yozilmaydi
 _last_invite_at: Dict[int, float] = {}
 _expiry_tasks: Dict[str, asyncio.Task] = {}
 
@@ -129,33 +131,75 @@ async def _notify_messenger(chat_id: int, data: dict):
             print(f"⚠️ messenjerga xabar yuborilmadi: {e}")
 
 
-async def _game_link(room_id: str) -> str:
-    """t.me/<bot>/oyin?startapp=room_<id> — Telegram o'yinni shu xona bilan ochadi"""
+async def _get_bot():
+    from bot import bot  # kech import: aylanma bog'liqlik bo'lmasin
+    return bot
+
+
+async def bot_username() -> Optional[str]:
+    """Bot nomi getMe orqali (keshlanadi). Olib bo'lmasa None: t.me havolasi yasalmaydi"""
     global _bot_username
     if not _bot_username:
-        _bot_username = os.environ.get("BOT_USERNAME") or None
-    if not _bot_username:
         try:
-            from bot import bot  # kech import: aylanma bog'liqlik bo'lmasin
-            _bot_username = (await bot.get_me()).username
+            _bot_username = (await (await _get_bot()).get_me()).username
         except Exception as e:
-            print(f"⚠️ bot nomini olib bo'lmadi: {e}")
-            _bot_username = "bot"
-    return f"https://t.me/{_bot_username}/{GAME_APP_SHORT_NAME}?startapp=room_{room_id}"
+            print(f"⚠️ bot nomini olib bo'lmadi (getMe): {e}")
+            return None
+    return _bot_username
 
 
-async def _bot_invite_message(to_chat: int, from_name: str, link: str):
+def game_web_url(room_id: str) -> Optional[str]:
+    """O'yin manzili + ?room=... (web_app tugmasi uchun: BotFather sozlamasiz ham ishlaydi)"""
+    base = (config.GAME_URL or "").strip()
+    if not base:
+        return None
+    return f"{base}{'&' if '?' in base else '?'}room={room_id}"
+
+
+async def game_links(room_id: str) -> dict:
+    """{web: o'yin URL'i ?room= bilan, tme: t.me Mini App havolasi yoki None}"""
+    tme = None
+    if GAME_APP_SHORT_NAME:
+        u = await bot_username()
+        if u:
+            tme = f"https://t.me/{u}/{GAME_APP_SHORT_NAME}?startapp=room_{room_id}"
+    return {"web": game_web_url(room_id), "tme": tme}
+
+
+def _invite_keyboard(links: dict, text: str):
+    from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+    rows = []
+    if links["web"]:
+        # asosiy yo'l: web_app tugmasi (shaxsiy chatda imzolangan initData bilan ochiladi)
+        rows.append([InlineKeyboardButton(text=text, web_app=WebAppInfo(url=links["web"]))])
+    if links["tme"]:
+        rows.append([InlineKeyboardButton(text="📲 Mini App havolasi", url=links["tme"])])
+    return InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
+
+
+async def _bot_send(chat_id: int, text: str, markup):
     try:
-        from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
-        from bot import bot
-        await bot.send_message(
-            to_chat,
-            f"💌 <b>{from_name}</b> sizni Sevgi Shahri o'yiniga taklif qilmoqda.\nTaklif 5 daqiqa amal qiladi.",
-            parse_mode="HTML",
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="🎮 O'yinga kirish", url=link)]]),
-        )
+        await (await _get_bot()).send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
+        return True
     except Exception as e:
-        print(f"⚠️ bot taklif xabarini yubora olmadi: {e}")
+        print(f"⚠️ bot xabar yubora olmadi ({chat_id}): {e}")
+        return False
+
+
+async def _bot_invite_messages(from_chat: int, to_chat: int, from_name: str, to_name: str, links: dict):
+    """Ikkala tomonga ham bot xabari: taklif qilinganga — kirish tugmasi, taklif qiluvchiga — zaxira
+    tugma (messenjer o'yinni o'zi ocholmasa, shu tugma bilan xonaga kiradi)"""
+    from html import escape
+    await _bot_send(
+        to_chat,
+        f"💌 <b>{escape(from_name)}</b> sizni Sevgi Shahri o'yiniga taklif qilmoqda.\nTaklif 5 daqiqa amal qiladi.",
+        _invite_keyboard(links, "🎮 O'yinga kirish"),
+    )
+    await _bot_send(
+        from_chat,
+        f"🏠 Xona tayyor: <b>{escape(to_name)}</b> kutilmoqda.\nO'yin ochilmagan bo'lsa, shu tugma bilan kiring.",
+        _invite_keyboard(links, "🎮 Xonaga kirish"),
+    )
 
 
 async def messenger_user(authorization: Optional[str]) -> int:
@@ -191,7 +235,7 @@ async def _expire_later(room_id: str, inviter: int, invitee: int):
 
 @router.post("/invite")
 async def invite(data: InviteRequest, authorization: Optional[str] = Header(None)):
-    """Messenjer profilidagi "Birga o'ynash". Taklif qiluvchi darhol o'yinga kiradi (havola orqali)."""
+    """Messenjer profilidagi "Birga o'ynash". Taklif qiluvchi darhol o'yinga kiradi (web_url yoki t.me havola)."""
     me = await messenger_user(authorization)
     to = data.to_chat_id
     if to == me:
@@ -208,14 +252,15 @@ async def invite(data: InviteRequest, authorization: Optional[str] = Header(None
     me_user = await db.get_user(me)
     await db.ensure_player(me)
     await db.ensure_player(to)
-    room_id = secrets.token_urlsafe(9)  # startapp faqat A-Za-z0-9_- qabul qiladi (token_urlsafe mos)
+    room_id = secrets.token_urlsafe(9)  # startapp va URL uchun xavfsiz: A-Za-z0-9_-
     await db.create_room_invite(room_id, me, to, INVITE_TTL)
-    link = await _game_link(room_id)
+    links = await game_links(room_id)
     from_name = me_user["ism"] if me_user else "Do'stingiz"
-    await _notify_messenger(to, {"type": "game_invite", "room_id": room_id, "from_chat": me, "from_ism": from_name, "link": link, "ttl": INVITE_TTL})
-    await _bot_invite_message(to, from_name, link)
+    await _notify_messenger(to, {"type": "game_invite", "room_id": room_id, "from_chat": me, "from_ism": from_name, "link": links["tme"], "web_url": links["web"], "ttl": INVITE_TTL})
+    await _bot_invite_messages(me, to, from_name, target["ism"] or "Sherigingiz", links)
     _expiry_tasks[room_id] = asyncio.create_task(_expire_later(room_id, me, to))
-    return {"success": True, "room_id": room_id, "link": link, "ttl": INVITE_TTL}
+    # link: t.me Mini App havolasi (sozlangan bo'lsa), web_url: o'yin manzili ?room= bilan (har doim)
+    return {"success": True, "room_id": room_id, "link": links["tme"], "web_url": links["web"], "ttl": INVITE_TTL}
 
 
 async def _decline(room_id: str, me: int):
