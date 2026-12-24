@@ -13,6 +13,7 @@
     "preview": "vite preview --host",
     "start": "serve dist --no-clipboard --listen tcp://0.0.0.0:${PORT:-3000}",
     "assets": "node scripts/assets.mjs",
+    "odam": "node scripts/odam.mjs m && node scripts/odam.mjs f",
     "textures": "node scripts/textures.mjs"
   },
   "dependencies": {

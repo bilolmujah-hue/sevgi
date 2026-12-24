@@ -31,13 +31,25 @@ const cached = (key, make) => {
 function hairMaterial() {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.58, alphaTest: 0.42, side: THREE.DoubleSide });
   const cap = { value: new THREE.Vector4(0, 0, 0, 0) };
+  const rim = { value: new THREE.Vector3(1, 1, 0) }; // do'ppi jiyagi: yarim kenglik, yarim uzunlik, markaz z
   m.userData.cap = cap;
+  m.userData.rim = rim;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uCap = cap;
-    sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec2 vCapYZ;\nvoid main() {\nvCapYZ = position.yz;');
+    sh.uniforms.uRim = rim;
+    sh.vertexShader = sh.vertexShader.replace('void main() {', 'uniform vec4 uCap;\nuniform vec3 uRim;\nvarying vec2 vCapYZ;\nvoid main() {\nvCapYZ = position.yz;')
+      // do'ppi ostida hajmli soch bosiladi: jiyak yonida uning o'lchamiga siqiladi, pastga qarab bo'shaydi
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      if (uCap.w > 0.5) {
+        float below = uCap.x + uCap.y * (position.z - uCap.z) - position.y;
+        vec2 e = vec2(position.x, position.z - uRim.z) / uRim.xy;
+        float r = length(e);
+        float f = 1.0 - smoothstep(0.012, 0.085, below);
+        if (r > 1.0) transformed.xz = vec2(0.0, uRim.z) + e * uRim.xy * mix(1.0, 1.0 / r, f);
+      }`);
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec4 uCap;\nvarying vec2 vCapYZ;\nvoid main() {\nif (uCap.w > 0.5 && vCapYZ.x > uCap.x + uCap.y * (vCapYZ.y - uCap.z)) discard;');
   };
-  m.customProgramCacheKey = () => 'soch-v1';
+  m.customProgramCacheKey = () => 'soch-v2';
   return m;
 }
 
@@ -227,9 +239,11 @@ export function createAvatarRig(character, { lib, gender: g, lod = false, castSh
     M.skin.color.copy(skinTint(a.skin));
     M.brow.color.copy(cloth(HAIR_COLOR[a.hairColor])).multiplyScalar(0.55);
     parts.face = Object.values(base);
+    const covered = look.list.some((s) => EAR_COVER.has(s.id));
     for (const s of look.list) {
       for (const part of lib.get(g, s.id)) {
-        const mesh = new THREE.SkinnedMesh(maskedGeometry(part.geometry, mask), materialFor(s.id, part, s));
+        const geo = covered && meta.items[s.id].slot === 'glasses' ? frontOnly(part.geometry, meta.points.eyeL[2] + 0.004) : maskedGeometry(part.geometry, mask);
+        const mesh = new THREE.SkinnedMesh(geo, materialFor(s.id, part, s));
         mesh.name = s.id;
         mesh.bind(skeleton, bodyMesh.bindMatrix);
         mesh.frustumCulled = false;
@@ -242,6 +256,12 @@ export function createAvatarRig(character, { lib, gender: g, lod = false, castSh
       }
     }
     if (pool.hair) pool.hair.userData.cap.value.set(...meta.points.cap, a.doppi ? 1 : 0);
+    if (a.doppi && pool.hair) {
+      const d = lib.get(g, 'doppi')[0].geometry;
+      if (!d.boundingBox) d.computeBoundingBox();
+      const { min, max } = d.boundingBox;
+      pool.hair.userData.rim.value.set(((max.x - min.x) / 2) * 1.02, ((max.z - min.z) / 2) * 1.02, (max.z + min.z) / 2);
+    }
     accessories(a, look);
   }
 
@@ -320,6 +340,21 @@ export function createAvatarRig(character, { lib, gender: g, lod = false, castSh
     character.alive.mouthLocal = new THREE.Vector3(...meta.points.mouth).applyMatrix4(skeleton.boneInverses[boneIx.get(bones.head)]);
   }
   return rig;
+}
+
+/** Quloqni yopadigan sochlar: ko'zoynak bandi soch ostida qoladi, shuning uchun chizilmaydi */
+const EAR_COVER = new Set(['soch_kare', 'soch_uzun', 'soch_buyra', 'soch_tolqin', 'soch_orim']);
+const fronts = new WeakMap();
+function frontOnly(geo, z) {
+  if (fronts.has(geo)) return fronts.get(geo);
+  const p = geo.attributes.position;
+  const ix = geo.index.array;
+  const keep = [];
+  for (let i = 0; i < ix.length; i += 3) if (Math.max(p.getZ(ix[i]), p.getZ(ix[i + 1]), p.getZ(ix[i + 2])) > z) keep.push(ix[i], ix[i + 1], ix[i + 2]);
+  const out = geo.clone();
+  out.setIndex(keep);
+  fronts.set(geo, out);
+  return out;
 }
 
 /** Tanlangan LOD qismlarini bitta geometriyaga: rang — vertex rangi, tekstura — umumiy atlas */

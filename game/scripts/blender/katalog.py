@@ -12,14 +12,14 @@ HUMANS = {
         "macro": {"gender": 1.0, "age": 0.5, "muscle": 0.62, "weight": 0.45, "proportions": 0.8, "height": 0.52, "cupsize": 0.5, "firmness": 0.5, "race": {"asian": 0.3, "caucasian": 0.7, "african": 0.0}},
         "detail": {"head/head-oval": 0.3, "chin/chin-width-incr": 0.15, "chin/chin-jaw-drop-decr": 0.2},
         "skin": "young_caucasian_male/young_lightskinned_male_diffuse.png",
-        "eyes": "brown_eye.png", "lashes": "eyelashes01", "brows": "eyebrow001",
+        "eyes": "brownlight_eye.png", "lashes": "eyelashes01", "brows": "eyebrow001",
     },
     "f": {
         "h": 1.68,
         "macro": {"gender": 0.0, "age": 0.48, "muscle": 0.45, "weight": 0.44, "proportions": 0.85, "height": 0.52, "cupsize": 0.45, "firmness": 0.6, "race": {"asian": 0.35, "caucasian": 0.65, "african": 0.0}},
         "detail": {"head/head-oval": 0.4, "eyes/l-eye-scale-incr": 0.25, "eyes/r-eye-scale-incr": 0.25, "nose/nose-scale-horiz-decr": 0.2},
         "skin": "young_caucasian_female/young_lightskinned_female_diffuse.png",
-        "eyes": "brown_eye.png", "lashes": "eyelashes04", "brows": "eyebrow010",
+        "eyes": "brownlight_eye.png", "lashes": "eyelashes04", "brows": "eyebrow010",
     },
 }
 

@@ -229,9 +229,9 @@
    "modelHeight": 1.5682,
    "grey": 0.5,
    "skinMean": [
-    0.6857,
-    0.4193,
-    0.2869
+    0.687,
+    0.4201,
+    0.2875
    ],
    "points": {
     "headTop": [
@@ -346,7 +346,7 @@
     "sviter": {
      "slot": "top",
      "tris": 2628,
-     "kb": 128,
+     "kb": 127,
      "bit": 2
     },
     "bluzka": {

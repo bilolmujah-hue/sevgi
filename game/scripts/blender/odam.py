@@ -1,3 +1,4 @@
+import math
 """
 Yigit va qiz modellarini yig'ish (Blender 4.5 + MPFB 2.0.18, MakeHuman CC0/CC-BY assetlari).
 
@@ -165,7 +166,21 @@ def normals_out(o):
 
 
 # ------------------------------------------------------------------ yuz qismlari
-eyes, _, _ = add("eyes/low-poly", "Koz", "Eyes", morphs=False, tex=os.path.join(PACKS, "makehuman_system_assets_cc0/eyes/materials", H["eyes"]))
+def dark_iris(src, out, k=0.55):
+    """Och jigarrang qorachiqni to'q jigarrangga (MakeHuman'ning "brown" teksturasi qizil)"""
+    im = bpy.data.images.load(src)
+    px = np.array(im.pixels[:], dtype=np.float32).reshape(-1, 4)
+    hi, lo = px[:, :3].max(1), px[:, :3].min(1)
+    m = np.clip(((hi - lo) / np.maximum(hi, 1e-3) - 0.3) / 0.2, 0, 1)[:, None]
+    px[:, :3] *= 1 - m * (1 - np.array([k, k * 0.98, k * 1.05], dtype=np.float32))
+    im.pixels[:] = px.ravel()
+    im.filepath_raw, im.file_format = out, "PNG"
+    im.save()
+    bpy.data.images.remove(im)
+    return out
+
+
+eyes, _, _ = add("eyes/low-poly", "Koz", "Eyes", morphs=False, tex=dark_iris(os.path.join(PACKS, "makehuman_system_assets_cc0/eyes/materials", H["eyes"]), os.path.join(OUT, "koz.png")))
 lash, _, _ = add("eyelashes/" + H["lashes"], "Kiprik", "Eyelashes", morphs=True, alpha=True)
 brow, _, _ = add("eyebrows/" + H["brows"], "Qosh", "Eyebrows", morphs=True, alpha=True)
 teeth, _, _ = add("teeth/teeth_base", "Tish", "Teeth", morphs=True)
@@ -311,10 +326,13 @@ def add_bits(o, over, margin, zlo, leg=False):
     o.data.attributes.new("_hide", "FLOAT", "POINT").data.foreach_set("value", h.astype(np.float32))
 
 
-def hem_out(o, bottoms, gap=0.01):
+def hem_out(o, bottoms, gap=0.014):
     """Ustki kiyim etagining oxirgi 5-8 sm i pastki kiyim sirtidan tashqarida tursin"""
     me = bvh_of(o)
-    move = {}
+    # siljish azimut bo'yicha bitta (qavatlar bir-biridan o'tib ketmasin: astar va hoshiya birga suriladi)
+    N = 48
+    need = [0.0] * N
+    cand = []
     for v in o.data.vertices:
         if not (0.42 * H["h"] < v.co.z < 0.68 * H["h"]) or abs(v.co.x) > 0.16 * H["h"]:
             continue
@@ -329,22 +347,83 @@ def hem_out(o, bottoms, gap=0.01):
                 hit = b.ray_cast(og + Vector((0, 0, dz)) + d * 0.4, -d, 0.4)
                 if hit[0] is not None:
                     far = max(far, 0.4 - hit[3])
-        if far + gap > r:
-            move[v.index] = d * ((far + gap - r) * w)
-    for i, m in move.items():
-        o.data.vertices[i].co += m
+        t = (math.atan2(d.y, d.x) / (2 * math.pi) % 1) * N
+        i = int(t) % N
+        if w == 1.0 and far + gap > r:
+            need[i] = max(need[i], min(0.035, far + gap - r))
+        cand.append((v.index, d, w, t))
+    wide = [max(need[(i + k) % N] for k in (-1, 0, 1)) for i in range(N)]
+    soft = [sum(wide[(i + k) % N] for k in (-1, 0, 1)) / 3 for i in range(N)]
+    for ix, d, w, t in cand:
+        i = int(t)
+        m = soft[i % N] * (1 - t + i) + soft[(i + 1) % N] * (t - i)
+        o.data.vertices[ix].co += d * (m * w)
+
+
+def waist_out(o, tops, gap=0.005):
+    """Yubka beli ichiga solingan ko'ylak sirtidan tashqarida tursin (azimut bo'yicha bitta siljish)"""
+    N = 48
+    zt = max(v.co.z for v in o.data.vertices)
+    need = [0.0] * N
+    cand = []
+    for v in o.data.vertices:
+        w = min(1, max(0, (v.co.z - (zt - 0.13)) / 0.05))
+        if w <= 0:
+            continue
+        og, d = ring(v.co, v.co.z)
+        r = (Vector((v.co.x, v.co.y, 0)) - Vector((og.x, og.y, 0))).length
+        far = 0
+        for b in tops:
+            for dz in (-0.012, 0, 0.012):
+                hit = b.ray_cast(og + Vector((0, 0, dz)) + d * 0.2, -d, 0.2)
+                if hit[0] is not None:
+                    far = max(far, 0.2 - hit[3])
+        t = (math.atan2(d.y, d.x) / (2 * math.pi) % 1) * N
+        if v.co.z > zt - 0.06:
+            need[int(t) % N] = max(need[int(t) % N], min(0.03, far + gap - r))
+        cand.append((v.index, d, w, t))
+    wide = [max(need[(i + k) % N] for k in (-1, 0, 1)) for i in range(N)]
+    soft = [sum(wide[(i + k) % N] for k in (-1, 0, 1)) / 3 for i in range(N)]
+    for ix, d, w, t in cand:
+        i = int(t)
+        o.data.vertices[ix].co += d * ((soft[i % N] * (1 - t + i) + soft[(i + 1) % N] * (t - i)) * w)
+
+
+def tuck_bits(o, skirts):
+    """Yubka ichiga solingan ko'ylak: yubka beli chizig'idan pastdagi hamma vertekslar yashiriladi"""
+    N = 32
+    h = np.zeros(len(o.data.vertices))
+    o.data.attributes["_hide"].data.foreach_get("value", h)
+    h = h.astype(np.int64)
+    ang = lambda c: int((math.atan2(c.y - axis_y, c.x) / (2 * math.pi) % 1) * N) % N
+    for x, _, it in skirts:
+        top = [-9.0] * N
+        for v in x.data.vertices:
+            k = ang(v.co)
+            top[k] = max(top[k], v.co.z)
+        for v in o.data.vertices:
+            k = ang(v.co)
+            line = min(top[(k + j) % N] for j in (-1, 0, 1))
+            if abs(v.co.x) < 0.125 * H["h"] and v.co.z < line - 0.004:
+                h[v.index] |= 1 << bits[it["id"]]
+            else:
+                h[v.index] &= ~(1 << bits[it["id"]])
+    o.data.attributes["_hide"].data.foreach_set("value", h.astype(np.float32))
 
 
 uppers = slot("top", "outer")
 for o, _, it in uppers:
     hem_out(o, [bvh_of(x[0]) for x in slot("bottom") if it["slot"] == "outer" or "yubka" not in x[2]["id"]])
 skirts = [x for x in slot("bottom") if "yubka" in x[2]["id"]]
+for o, _, it in skirts:
+    waist_out(o, [bvh_of(x[0]) for x in slot("top")])
 for o, _, it in slot("bottom"):
     # shim ustidan ko'ylak tushadi; yubkaga esa ko'ylak ichiga solinadi (yubkani faqat kurtka/palto yopadi)
     add_bits(o, slot("outer") if "yubka" in it["id"] else uppers, 0.03, 0.4 * H["h"])
 if skirts:
     for o, _, it in slot("top"):
         add_bits(o, skirts, -0.012, 0.4 * H["h"])
+        tuck_bits(o, skirts)
 for o, _, it in slot("shoes"):
     add_bits(o, [x for x in slot("bottom") if "yubka" not in x[2]["id"]], 0.012, 0.045 * H["h"], leg=True)
 

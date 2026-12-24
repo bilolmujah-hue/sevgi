@@ -68,7 +68,7 @@ export function makeIdleClip(model, B) {
     ['Left', 'Right'].forEach((s, k) => {
       const o = k ? -1 : 1; // tashqariga (+X chap)
       const free = k ? 1 : 0; // o'ng oyoq "dam oladi": oldinga va tashqariga
-      aim(B.get(s + 'Shoulder'), B.get(s + 'Arm'), V().set(o * 0.95, -0.02 + 0.006 * Math.sin(2 * t), -0.14).normalize(), 0.5);
+      aim(B.get(s + 'Shoulder'), B.get(s + 'Arm'), V().set(o * 0.95, 0.03 + 0.006 * Math.sin(2 * t), -0.14).normalize(), 0.5);
       aim(B.get(s + 'Arm'), B.get(s + 'ForeArm'), V().set(o * (0.135 + 0.008 * sway * o), -1, -0.05 + 0.012 * Math.sin(t + k)).normalize());
       aim(B.get(s + 'ForeArm'), B.get(s + 'Hand'), V().set(o * 0.02, -1, 0.24 + 0.015 * Math.sin(t + 1 + k)).normalize());
       const m = B.get(s + 'HandMiddle1');
@@ -89,9 +89,34 @@ export function makeIdleClip(model, B) {
   return new THREE.AnimationClip('Idle', D, names.map((n) => new THREE.QuaternionKeyframeTrack(`${B.get(n).name}.quaternion`, times, vals[n])));
 }
 
+const DROP = 0.2; // radian
+/** Yelkalar pastga (MakeHuman tanasida ko'tarilib qoladi); qo'lning dunyo yo'nalishi o'zgarmaydi */
+function lowerShoulders(clip, B) {
+  const R = new THREE.Quaternion();
+  const q = new THREE.Quaternion();
+  const n = new THREE.Quaternion();
+  const a = new THREE.Quaternion();
+  for (const [s, o] of [['Left', -1], ['Right', 1]]) {
+    const sh = B.get(s + 'Shoulder');
+    const ts = clip.tracks.find((t) => t.name === `${sh.name}.quaternion`);
+    const ta = clip.tracks.find((t) => t.name === `${B.get(s + 'Arm').name}.quaternion`);
+    if (!ts || !ta) continue;
+    sh.parent.getWorldQuaternion(_p);
+    R.setFromAxisAngle(V().set(0, 0, 1).applyQuaternion(_p.invert()), o * DROP);
+    const at = ts.createInterpolant();
+    for (let i = 0; i < ta.times.length; i++) {
+      q.fromArray(at.evaluate(ta.times[i]));
+      n.copy(R).multiply(q).invert().multiply(q);
+      a.fromArray(ta.values, i * 4).premultiply(n).toArray(ta.values, i * 4);
+    }
+    for (let i = 0; i < ts.values.length; i += 4) q.fromArray(ts.values, i).premultiply(R).toArray(ts.values, i);
+  }
+}
+
 /** Klipni +Z ga qaratadi, tayanch oyoqni yerga qo'yadi va tabiiy tezligini o'lchaydi (clip.speed, m/s) */
 export function groundClip(clip, model, B, footRest) {
   clip.tracks = clip.tracks.filter((t) => !FINGER.test(t.name));
+  lowerShoulders(clip, B);
   const hips = B.get('Hips');
   const ends = ['Left', 'Right'].map((s) => [B.get(s + 'Foot'), B.get(s + 'ToeBase')]);
   const saved = [...B.values()].map((b) => [b, b.quaternion.clone(), b.position.clone()]);
