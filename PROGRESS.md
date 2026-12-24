@@ -173,6 +173,6 @@ AMD da to'liq 1080p o'lchamda (moslashuvsiz) 60 ga yetmaydi. Telefon rejimi **ha
 Yuklanish (sekin tarmoq, `tests/sim/yuklanish.mjs`): 8 Mbit/s da 41 s → 19 s (33 MB → 12.5 MB), telefon ko'rinishi 4 Mbit/s da 31 s. Oq ekran yo'q, chiziq birinchi yarim soniyada; avval uy ochiladi, shahar fonda keladi va oldindan tayyorlanadi. Shahar yuklanmasdan eshikdan chiqilsa "Shahar yuklanmoqda" yozuvi chiqadi (`tests/sim/chiqish.mjs`). Uydan birinchi chiqishda ~1.3 s tutilish qoladi (oldin 8 s).
 
 **6. Tugatish**
-- [ ] 6.1 Maxfiylik tekshiruvi, testlar, build (oxirgi tuzatishlardan keyin qayta)  - [ ] 6.2 PR va hisobot
+- [x] 6.1 Maxfiylik tekshiruvi, testlar, build (oxirgi tuzatishlardan keyin qayta)  - [x] 6.2 PR: https://github.com/bilolmujah-hue/sevgi/pull/1 (merge qilinmagan)
 
 Tuzatildi (2026-12-25): ikki sahifali uy sinovida sahifalar yiqilib, noutbuk qotgan edi. Eng ehtimolli sabab — xotira: Yuqori rejimda bitta sahifa ~2.7 GB olardi, buning ~0.9 GB'i yangi koddan (uyda turganda butun shahar teksturasi videoxotiraga chiqarilardi, o'rnatilgan grafikada bu oddiy RAM). Endi o'rnatilgan grafikada u eshikdan chiqayotganda chiqariladi. Past rejim, 1280×720, 2 daqiqa: 1 sahifa ~1.5 GB, 2 sahifa ~2.9 GB, o'sish yo'q (`tests/sim/xotira.mjs`); yiqilgan sinov Past rejimda o'tdi. Ikki sahifa Yuqori rejimda qayta sinalmagan; Windows jurnaliga ruxsat yo'q edi.
