@@ -1,3 +1,4 @@
+import { yotganYopinchiq } from './yopinchiq.js';
 import * as THREE from 'three';
 import { instance } from './assets.js';
 import * as BUYUM from './buyum.js';
@@ -326,6 +327,12 @@ export function buildShell(scene, b, m, ay, quality) {
   // ---------------- yotoqxona: karavot, tumbochkalar, shkaf, ko'zgu
   const bed = { x: 8.6, z: -9.86 };
   qoy(BUYUM.karavot(), bed.x, ay, bed.z);
+  qoy(BUYUM.yopinchiq(true), bed.x, ay, bed.z);
+  const yopinchiq = { bosh: meshlar(BUYUM.yopinchiq(false), bm), yotgan: yotganYopinchiq(bm) };
+  for (const o of [yopinchiq.bosh, yopinchiq.yotgan]) {
+    o.position.set(bed.x, ay, bed.z);
+    group.add(o);
+  }
   const karavotYostiq = [-1, 0, 1].map((q) => {
     const o = meshlar(BUYUM.karavotYostiq(q), bm);
     o.position.set(bed.x, ay, bed.z);
@@ -343,7 +350,7 @@ export function buildShell(scene, b, m, ay, quality) {
   }
   qoy(BUYUM.sozana(2.1, 1.4), bed.x, ay + 1.98, -10.94);
   b.solid(bed.x, ay, bed.z, 1.72, 0.56, 2.15);
-  for (const lx of [-0.38, 0.38]) fixedSeats.push({ key: 'bed' + (lx > 0 ? 'r' : 'l'), x: bed.x + lx, z: bed.z + 0.82, y: ay + 0.55, yaw: 0, h: 0, lie: true, side: lx > 0 ? 1 : -1, bed: true });
+  for (const lx of [-0.38, 0.38]) fixedSeats.push({ key: 'bed' + (lx > 0 ? 'r' : 'l'), x: bed.x + lx, z: bed.z + 0.82, y: ay + 0.55, yaw: 0, h: 0, lie: true, side: lx > 0 ? 1 : -1, sideLie: lx > 0 ? 1 : -1, bed: true });
   const chiroqlar = { bed: [], living: [], kitchen: [] };
   for (const x of [7.25, 9.95]) {
     qoy(BUYUM.tumbochka(), x, ay, -10.6);
@@ -436,6 +443,7 @@ export function buildShell(scene, b, m, ay, quality) {
     models,
     fixedSeats,
     karavotYostiq,
+    yopinchiq,
     anchors: {
       chiroqlar, stove, burners, burnerMat, fridge, fridgeDoor, fridgeLight: innerMat, kettle, potP, dining,
       ward, wardDoors, hangers, mirrorBed, mirrorBath, shower, bed,

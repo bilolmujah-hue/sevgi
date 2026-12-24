@@ -72,7 +72,7 @@ export function createWardrobe(loadGLTF, quality, aniso) {
   };
 }
 /** Yalang'och bilak/boldir: yuz teksturasidagi toza bo'yin terisi ishlatiladi */
-function skinUv(geo) {
+export function skinUv(geo) {
   const uv = geo.attributes.uv;
   const b = new THREE.Box2();
   const v = new THREE.Vector2();
@@ -108,8 +108,13 @@ export function dress(model, parts, skinMat, { castShadow = true } = {}) {
     model.add(m);
     meshes.push(m);
   }
+  // poyabzal (taglik, charm, ip, paypoq): kiyimning eng pastki bo'laklari — yotganda yechiladi
+  const chegara = meshes.map((m) => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox; });
+  const past = Math.min(...chegara.map((c) => c.min.y)), bal = Math.max(...chegara.map((c) => c.max.y)) - past;
+  const poyabzal = meshes.filter((m, i) => (chegara[i].max.y - past) / bal < 0.086);
   return {
     meshes,
+    poyabzal,
     skirt,
     dispose() {
       for (const m of meshes) {
@@ -298,7 +303,9 @@ function createSkirt(bones, skel) {
   root.name = 'yubka';
   root.matrixAutoUpdate = false;
   // Suyaklar yangilangandan keyin chaqiriladi (Hips ning oxirgi bolasi), poza qayerdan kelganidan qat'i nazar
+  // userData.kut: yotganda poza to'liq qo'yilguncha kutadi (aks holda har kadr avval tekis oyoqni ko'radi)
   root.updateMatrixWorld = () => {
+    if (root.userData.kut) return;
     HM.copy(hips.matrixWorld);
     HM.decompose(hp, hq, hs);
     const sc = hs.y;

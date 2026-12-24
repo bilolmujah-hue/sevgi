@@ -245,7 +245,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     const s = seated.seat;
     const pos = toWorld(inside, s);
     if (seated.offset) pos.add(seated.offset);
-    return { position: pos, yaw: s.yaw, seatY: s.h, lie: !!s.lie, sideLie: !!s.sideLie, seat: s };
+    return { position: pos, yaw: s.yaw, seatY: s.h, lie: !!s.lie, sideLie: Number(s.sideLie) || 0, seat: s };
   }
 
   // ---------------------------------------------------------------- o'zaro ta'sir
@@ -347,7 +347,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
       if (!s) return null;
       const pos = toWorld(it, s);
       if (partnerOffset) pos.add(partnerOffset);
-      return { position: pos, yaw: s.yaw, seatY: s.h, lie: !!s.lie, sideLie: !!s.sideLie, seat: s };
+      return { position: pos, yaw: s.yaw, seatY: s.h, lie: !!s.lie, sideLie: Number(s.sideLie) || 0, seat: s };
     },
     activeScene,
     enterAt,

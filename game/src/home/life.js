@@ -772,6 +772,27 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     const yon = band.filter((s) => s.bed).map((s) => s.side);
     for (const o of api.karavotYostiq) o.visible = o.userData.q ? yon.includes(o.userData.q) === !!o.userData.ez : !yon.length;
   }
+  /** Karavotda kimdir yotsa, yopinchiq uning ustiga yopiladi. Poza o'zgarganda biroz vaqt qayta hisoblanadi, keyin tinch turadi */
+  let yopKalit = '';
+  let yopT = 0;
+  function yopinchiqYop(dt) {
+    const odam = [];
+    const men = getAvatar(), u = coop?.partner?.character;
+    if (mySeat()?.bed && men?.karavotda) odam.push(men);
+    if (partnerSeat()?.seat?.bed && u?.karavotda && u.root.visible) odam.push(u);
+    const { bosh, yotgan } = api.yopinchiq;
+    bosh.visible = !odam.length;
+    yotgan.visible = !!odam.length;
+    const kalit = odam.map((c) => `${c.gender}${c.root.position.x.toFixed(2)}`).join();
+    if (kalit !== yopKalit) {
+      yopKalit = kalit;
+      yopT = 0.6;
+    }
+    if (!odam.length || yopT <= 0) return;
+    yopT -= dt;
+    for (const c of odam) c.root.updateMatrixWorld(true);
+    yotgan.userData.yop(odam.map((c) => ({ alive: c.alive, yubka: !!c.yubkada?.() })));
+  }
   /** Sherik pozasi (coop chaqiradi): kod oxirida |cuddle */
   function partnerPose(character, code, dt) {
     const on = String(code).endsWith('|cuddle');
@@ -792,6 +813,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     }
     if (coop?.action?.name === 'movie') movieT += dt;
     yostiqlar();
+    yopinchiqYop(dt);
     // sherik qaytib kirsa — mezbon uy holatini to'liq yuboradi
     const po = !!coop?.partnerOnline;
     if (po && !partnerWasOnline && coop.room?.role === 'inviter') coop.sendHome({ k: 'full', p: { ...api.state, cooking: api.state.cooking } });

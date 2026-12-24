@@ -575,6 +575,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
   // tashqi API (life.js ulaydi)
   const api = {
     karavotYostiq: shell.karavotYostiq,
+    yopinchiq: shell.yopinchiq,
     state,
     apply,
     furniture,

@@ -93,6 +93,7 @@ try {
     // bot mendan narigi o'rindiqqa o'tiradi: mening kodimdagi raqamga qarab
     const seatBot = async (pick) => { bot.a = await A.evaluate(pick); await wait(700); };
     const other = (prop) => `(() => { const s = window.__sevgi, code = s.interiors.actionCode(), me = s.interiors.seat; const m = code.match(/^(.*?)(\\d+)$/); let best = '', bd = 9; const mp = s.interiors.myPose().position; for (let i = 0; i < 60; i++) { const c = m[1] + i; if (c === code) continue; const q = s.interiors.partnerSeat(c); if (!q?.seat || !q.seat.${prop} || !!q.seat.lie !== !!me.lie) continue; const d = q.position.distanceTo(mp); if (d > 0.2 && d < bd) { bd = d; best = c; } } return best; })()`;
+    if (only[1] !== 'uxlash') {
     await tp(13.7, -3.1, Math.PI);
     await run("Divanga o'tirish");
     await seatBot(other('sofa'));
@@ -119,12 +120,43 @@ try {
     bot.e = '';
     await A.evaluate(() => window.__sevgi.avatar.gesture(null));
     await run('Turish');
+    }
+    await A.evaluate((n) => Promise.all([window.__sevgi.coop.partner.rig.setObraz(n), window.__sevgi.models[window.__sevgi.myAvatar.gender].rig.setObraz(n)]), +(process.env.OBRAZ || 1));
     await A.evaluate(() => window.__sevgi.tod.setHour(23));
     await tp(8.3, -8.2, Math.PI);
     await run('Yotish');
     await seatBot(other('bed'));
     console.log('karavot:', bot.a);
+    await A.screenshot({ path: `${out}/uy-uxlash-oyin.jpg`, type: 'jpeg', quality: 88 }); // o'yinchining o'z kamerasi
     await view('uy-uxlash', [8.6, 14.6, -7.6], [8.6, 12.5, -9.8]);
+    await view('uy-uxlash-yaqin', [8.6, 14.0, -9.2], [8.6, 12.6, -10.35]);
+    await view('uy-uxlash-yon', [10.6, 13.5, -8.3], [8.6, 12.6, -10.0]);
+    await A.evaluate(() => { window.__yop = window.__sevgi.interiors.ctxOf('home').home.yopinchiq.yotgan; window.__yop.scale.setScalar(0.0001); });
+    await view('uy-uxlash-ochiq', [8.6, 14.6, -7.9], [8.6, 12.5, -9.7]);
+    await view('uy-oyoq', [8.2, 13.1, -8.1], [8.35, 12.6, -9.0]);
+    await A.evaluate(() => window.__yop.scale.setScalar(1));
+    // turganda: poyabzal qaytadi, yopinchiq tekislanadi
+    const holat = () => A.evaluate(() => {
+      const s = window.__sevgi, h = s.interiors.ctxOf('home').home, o = { tekis: h.yopinchiq.bosh.visible, yotgan: h.yopinchiq.yotgan.visible };
+      for (const [n, c] of [['men', s.avatar], ['sherik', s.coop.partner.character]]) {
+        let y = 0;
+        c.root.traverse((m) => { if (m.name === 'yalangOyoq' && m.visible) y++; });
+        const rig = n === 'men' ? s.models[s.myAvatar.gender].rig : s.coop.partner.rig;
+        o[n] = `oyoq ${y}, poyabzal ${rig.kiyim.poyabzal.map((m) => +m.visible).join('')}`;
+      }
+      return JSON.stringify(o);
+    });
+    console.log('yotganda:', await holat());
+    bot.a = '';
+    await run("O'rnidan turish");
+    await wait(500);
+    console.log('turganda:', await holat());
+    await A.evaluate(() => (window.__sevgi.homeLife.debugView(null)));
+    await A.screenshot({ path: `${out}/uy-turdi.jpg`, type: 'jpeg', quality: 88 });
+    await tp(13.7, -3.1, Math.PI);
+    await run('Divanda yotish');
+    await wait(500);
+    await A.screenshot({ path: `${out}/uy-divan-yotish.jpg`, type: 'jpeg', quality: 88 });
     console.log('stat', JSON.stringify(await A.evaluate(() => window.__sevgiStats)));
     console.log('xatolar', A.errors.length, A.errors.slice(0, 5).join('\n'));
     process.exitCode = 0;

@@ -304,11 +304,17 @@ export function karavot() {
   Y.qosh('mato', yumshoq(1.86, 0.98, 0.13, 0.055).translate(0, 0.6, -1.1));
   for (const x of [-0.8, 0.8]) for (const z of [-0.95, 0.95]) Y.quti('yogoch', [x, 0.025, z], [0.09, 0.05, 0.09], '#3a2216');
   Y.qosh('choyshab', yumshoq(1.66, 0.22, 2.04, 0.08, 0.012).translate(0, 0.44, 0.03));
-  // yopinchiq: ustida tekis, yonlaridan va oyoq tomondan osiladi
+  return Y.tayyor();
+}
+
+/** Karavot yopinchig'i alohida: yotganda o'rniga gavda shaklidagisi chiqadi (yopinchiq.js). popuk — faqat shokilalar */
+export function yopinchiq(popuklar) {
+  const Y = new Yigma();
+  // ustida tekis, yonlaridan va oyoq tomondan osiladi
   const [bw, zl] = [0.86, 1.1];
   const top = 0.572;
   const osil = 0.34;
-  Y.qosh('toqima', sirt(56, 40, (u, v) => {
+  if (!popuklar) Y.qosh('toqima', sirt(56, 40, (u, v) => {
     const a = (u * 2 - 1) * (bw + osil), b = -0.28 + v * (zl + 0.28 + osil);
     const dx = Math.max(0, Math.abs(a) - bw), dz = Math.max(0, b - zl);
     const x = Math.sign(a) * (Math.min(Math.abs(a), bw) + Math.min(dx, 0.03) + dx * 0.05), z = Math.min(b, zl) + Math.min(dz, 0.03) + dz * 0.05;
@@ -316,6 +322,7 @@ export function karavot() {
     const burma = Math.min(1, tush * 5) * 0.012;
     return [x + (dx > 0 ? Math.sin(b * 17) * burma * Math.sign(a) : 0), top + 0.012 * Math.cos(a * 1.4) - (tush > 0.02 ? tush - 0.01 : tush * tush * 25) + (tush ? 0 : Math.sin(a * 6 + b * 3) * 0.003), z + (dz > 0 ? Math.sin(a * 17) * burma : 0)];
   }, (u, v) => [u * 2.4, v * 1.72]));
+  if (!popuklar) return Y.tayyor();
   const py = top - osil + 0.02;
   popuk(Y, 'mato', V(-bw - 0.02, py, zl + 0.05), V(bw + 0.02, py, zl + 0.05), 0.09, '#f4e6cf', 70);
   for (const e of [-1, 1]) popuk(Y, 'mato', V(e * (bw + 0.05), py, -0.26), V(e * (bw + 0.05), py, zl), 0.09, '#f4e6cf', 56);

@@ -237,30 +237,57 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, modelHeight = 
 
   /**
    * Yotish (0..1): chalqancha, boshi orqa tomonga (karavot bosh tomoniga). Ildiz — oyoq tomonda.
-   * side (0..1): yonboshlab, yuzi xona tomonga cho'zilish — divanda; tizzalar biroz bukiladi.
+   * side (-1..1): yonboshlab — divanda yuzi xonaga, karavotda sherigiga; ishorasi — qaysi yonga. Tizzalar biroz bukiladi.
+   * karavot: uxlash pozasi — ko'z yumiq, bir kaft yostiqda, ikkinchi qo'l oldinda.
    */
   const _lieAxis = new THREE.Vector3();
   const _bodyAxis = new THREE.Vector3();
   const _qLie = new THREE.Quaternion();
   const _qRoll = new THREE.Quaternion();
-  function applyLie(w, side = 0) {
-    if (w > 0.9 && side < 0.5) alive.face.closed = 1; // chalqancha yotganda ko'z yumiq
+  function applyLie(w, side = 0, karavot = false) {
+    const ch = Math.sign(side) || 1;
+    side = Math.abs(side);
+    api.karavotda = karavot && w > 0.5;
+    api.yalang?.(w > 0.5); // yotganda poyabzal yechiladi
+    if (w > 0.9 && (karavot || side < 0.5)) alive.face.closed = 1; // uxlaganda ko'z yumiq
     _lieAxis.set(1, 0, 0); // boshi orqaga ketadi
     _qLie.setFromAxisAngle(_lieAxis, (-Math.PI / 2) * w);
     if (side > 0.001 && w > 0.001) {
       _bodyAxis.set(0, 1, 0).applyQuaternion(_qLie).normalize(); // oyoqdan boshga (yotgandan keyin)
-      _qRoll.setFromAxisAngle(_bodyAxis, (-Math.PI / 2) * side * w); // yuzi xonaga (televizorga) qaraydi
+      _qRoll.setFromAxisAngle(_bodyAxis, (-Math.PI / 2) * side * ch * w); // yuzi xonaga (televizorga) qaraydi
       holder.quaternion.copy(_qRoll).multiply(_qLie);
     } else holder.quaternion.copy(_qLie);
     if (w > 0.001) holder.position.y = (0.12 + 0.1 * side) * w;
     if (side > 0.01 && w > 0.01) {
       root.updateMatrixWorld(true);
       _axis.set(-1, 0, 0).applyQuaternion(holder.quaternion).applyQuaternion(root.quaternion);
-      rotWorld(legs[0], _axis, -0.55 * side * w);
-      rotWorld(legs[1], _axis, -0.75 * side * w);
-      rotWorld(legs[2], _axis, 0.9 * side * w);
-      rotWorld(legs[3], _axis, 1.1 * side * w);
+      const [u, p] = ch > 0 ? [0, 1] : [1, 0]; // ustki va pastki oyoq
+      rotWorld(legs[u], _axis, -0.55 * side * w);
+      rotWorld(legs[p], _axis, -0.75 * side * w);
+      rotWorld(legs[2 + u], _axis, 0.9 * side * w);
+      rotWorld(legs[2 + p], _axis, 1.1 * side * w);
+      if (karavot) uxlashQoli(w, ch);
     }
+    api.yubkaKut?.(false);
+    if (w > 0.5) {
+      root.updateMatrixWorld(true); // yubka tayyor pozaga ergashadi
+      api.yubkaKut?.(true);
+    }
+  }
+  /** Karavotda yonboshlab: pastki kaft yostiqda, yuz oldida; ustki qo'l sherik tomonga, choyshabda */
+  function uxlashQoli(w, ch) {
+    const old = new THREE.Vector3(0, 0, 1).applyQuaternion(holder.quaternion).applyQuaternion(root.quaternion);
+    const bosh = new THREE.Vector3(0, 1, 0).applyQuaternion(holder.quaternion).applyQuaternion(root.quaternion);
+    const [ust, past] = ch > 0 ? ['Left', 'Right'] : ['Right', 'Left'];
+    const y = root.position.y; // to'shak usti
+    alive.pos('Head', _r).addScaledVector(old, 0.2).addScaledVector(bosh, -0.02);
+    _r.y = y + 0.125;
+    alive.reach(past, _r, _f.copy(old).addScaledVector(bosh, -0.9), w);
+    alive.orientHand(past, _f.copy(bosh).addScaledVector(old, -0.35), _q0.set(0, -1, 0), w);
+    alive.pos(ust + 'Arm', _r).addScaledVector(old, 0.27).addScaledVector(bosh, -0.24);
+    _r.y = y + 0.07;
+    alive.reach(ust, _r, _f.copy(bosh).multiplyScalar(-1).addScaledVector(_up, 0.4), w);
+    alive.orientHand(ust, _f.copy(old).addScaledVector(bosh, 0.2), _q0.set(0, -1, 0), w);
   }
 
   /**
@@ -309,7 +336,7 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, modelHeight = 
   }
 
   const api = {
-    root, holder, model, mixer, actions, clips, play, update, applySit, applyLie, applyCuddle, addAnimations, alive,
+    root, holder, model, mixer, actions, clips, play, update, applySit, applyLie, applyCuddle, addAnimations, alive, footQ,
     hugSide: native ? 0.1 : 0.045, // quchoqlashda har kim o'z o'ngiga shuncha siljiydi
     hugGap: native ? 0.3 : null, // yuzma-yuz quchoqda gavdalar orasi
     gender: null, // avatar/apply.js qo'yadi

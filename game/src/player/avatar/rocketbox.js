@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { createCharacter } from '../character.js';
-import { createWardrobe, dress } from './kiyim.js';
+import { createWardrobe, dress, skinUv } from './kiyim.js';
+import { yalangOyoq } from './oyoq.js';
 import { detal } from '../../core/detal.js';
 import { sifatliTex } from '../../core/navbat.js';
 
@@ -288,6 +289,17 @@ export function createRocketboxCharacter(rb, g, { castShadow = true } = {}) {
   const skin = surface(tex.yuz, tex.yuz_n, tex.yuz_s, 1); // yalang'och bilak va boldir
   let worn = null;
   let want = 0;
+  let yalang = false;
+  let oyoq = null;
+  character.yubkaKut = (on) => worn?.skirt && (worn.skirt.root.userData.kut = on);
+  character.yubkada = () => !!worn?.skirt;
+  character.yalang = (on) => {
+    if (on === yalang) return;
+    yalang = on;
+    if (on) oyoq ??= yalangOyoq(character, skin, skinUv, g === 'f' ? 0.9 : 1.02);
+    for (const m of oyoq || []) m.visible = on;
+    for (const m of worn?.poyabzal || []) m.visible = !on;
+  };
   const rig = {
     gender: g,
     /** Obraz almashtirish (1..3): yangisi yuklangach eskisi yechiladi */
@@ -301,6 +313,7 @@ export function createRocketboxCharacter(rb, g, { castShadow = true } = {}) {
         const next = dress(model, parts, skin, { castShadow });
         worn?.dispose();
         worn = next;
+        if (yalang) for (const m of worn.poyabzal) m.visible = false;
       })().catch((e) => {
         console.warn('Kiyim yuklanmadi', e);
         want = 0;

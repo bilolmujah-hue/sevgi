@@ -156,8 +156,8 @@ export function createFollowCamera(camera, physics, excludeCollider) {
     if (!!seat === !!yotish) return;
     yotish = seat ? { yaw: seat.yaw } : null;
     if (!seat) return;
-    yaw = seat.yaw - (seat.sideLie ? Math.PI / 2 : 0); // karavotda oyoq tomondan, divanda old tomondan
-    pitch = 0.42;
+    yaw = seat.yaw - (seat.sideLie && !seat.seat?.bed ? Math.PI / 2 : 0); // karavotda oyoq tomondan, divanda old tomondan
+    pitch = seat.seat?.bed ? 0.85 : 0.42; // karavotda balandroqdan: yuzlar yopinchiq ortida qolmaydi
   }
 
   return {

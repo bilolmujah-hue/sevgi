@@ -344,7 +344,7 @@ async function boot() {
       coop?.applyMyPose(dt, avatar);
       if (seat) {
         avatar.applySit?.(seat.lie ? 0 : 1, seat.seatY);
-        avatar.applyLie?.(seat.lie ? 1 : 0, seat.sideLie ? 1 : 0);
+        avatar.applyLie?.(seat.lie ? 1 : 0, seat.sideLie, !!seat.seat?.bed);
       } else avatar.applyLie?.(0);
       homeLife.applyMyPose(avatar, dt);
       if (inCar || (avatar.alive?.gestureName === 'wave' && !player.state.grounded)) avatar.gesture?.(null);

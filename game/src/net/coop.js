@@ -423,7 +423,7 @@ export function createCoop(deps) {
       if (seat) {
         partner.character.update(dt, { position: seat.position, yaw: seat.yaw, speed: 0, grounded: true, airborne: 0 });
         partner.character.applySit(seat.lie ? 0 : 1, seat.seatY);
-        partner.character.applyLie(seat.lie ? 1 : 0, seat.sideLie ? 1 : 0);
+        partner.character.applyLie(seat.lie ? 1 : 0, seat.sideLie, !!seat.seat?.bed);
         deps.partnerPose?.(partner.character, pa, dt);
         return;
       }
@@ -477,7 +477,7 @@ export function createCoop(deps) {
       const hold = Math.min(weights.hold, pWeights.hold);
       if (hold > 0.01) holdHands(me, other, hold, lead);
       const faceHug = me.thick && other.thick; // yuzma-yuz quchoq: bir-biriga qarab turadi
-      look = d < 4.5 && Math.max(faceHug ? 0 : mine.hug, mine.kiss, faceHug ? 0 : theirs.hug, theirs.kiss) < 0.1 && !deps.vehicles?.occupied;
+      look = d < 4.5 && Math.max(faceHug ? 0 : mine.hug, mine.kiss, faceHug ? 0 : theirs.hug, theirs.kiss) < 0.1 && !deps.vehicles?.occupied && !character.karavotda && !pc.karavotda;
       if (look) {
         other.pos('Head', _head).y += 0.06;
         me.pos('Head', _head2).y += 0.06;
