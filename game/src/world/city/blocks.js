@@ -201,8 +201,15 @@ export function buildBlocks(blocks, ctx) {
           props.tree(px, pz, 0.85, CURB_H, STREET_TREES[(b.i * 3 + b.j) % STREET_TREES.length]);
           // daraxt tagida tuproq va temir panjara chetligi
           buckets.add('soil', groundQuad(px, CURB_H + 0.012, pz, 1.5, 1.5, 1.5), px, pz);
-          for (const [dx, dz, w, d] of [[0, 0.75, 1.6, 0.06], [0, -0.75, 1.6, 0.06], [0.75, 0, 0.06, 1.6], [-0.75, 0, 0.06, 1.6]]) {
-            buckets.add('awning', box(px + dx, CURB_H, pz + dz, w, 0.03, d), px, pz);
+          props.grate(px, pz);
+        }
+        // bordyur bo'ylab buta to'siq: fonarlar orasida, o'tish joylari ochiq (26)
+        if (i < n - 1) {
+          const [hx, hz] = pointOnFace(f, ((i + 1) / n) * 2 - 1);
+          const oraliq = Math.floor((f.len / n - 7) / 2 / 1.6);
+          for (const s of [-1, 1]) {
+            const t = s * (1.7 + oraliq * 0.8);
+            props.hedge(hx - f.nx * 0.75 + (f.along === 'x' ? t : 0), hz - f.nz * 0.75 + (f.along === 'z' ? t : 0), f.along === 'x' ? 0 : Math.PI / 2, oraliq);
           }
         }
         if (rng.chance(0.35)) props.bin(x - f.nx * 0.8 + (f.along === 'x' ? 1.2 : 0), z - f.nz * 0.8 + (f.along === 'z' ? 1.2 : 0), CURB_H, f.along === 'x' ? 0 : Math.PI / 2);

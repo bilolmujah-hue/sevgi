@@ -27,6 +27,11 @@ try {
     await A.evaluate((k) => {
       const s = window.__sevgi;
       if (k.s != null) s.tod.setHour(k.s);
+      if (k.j) { // ["benches", nechanchi]: c va l shu jihozga nisbatan (uning yo'nalishida)
+        const [x, y, z, w = 0] = s.world.city.jihoz[k.j[0]][k.j[1]];
+        const d = ([a, b, e]) => [x + Math.cos(w) * a + Math.sin(w) * e, y + b, z - Math.sin(w) * a + Math.cos(w) * e];
+        k.c = d(k.c); k.l = d(k.l);
+      }
       if (k.p) { s.player.teleport({ x: k.p[0], y: 0.2, z: k.p[1] }); s.player.setYaw(k.p[2] || 0); s.followCam.setBehind(k.p[2] || 0, 0.12); }
       window.__cam = null;
       const [c, l] = [k.c, k.l];

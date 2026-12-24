@@ -179,7 +179,7 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
     }
   }
 
-  return { update, spawn: SPAWN, blocks, buildMs, glow, benches: props.benches, trees, ground, doors, ready: trees.ready };
+  return { update, spawn: SPAWN, blocks, buildMs, glow, benches: props.benches, jihoz: { benches: props.benches, lamps: props.lamps, planters: props.planters }, trees, ground, doors, ready: trees.ready };
 }
 
 // ---------------------------------------------------------------- uzoqdagi shahar
