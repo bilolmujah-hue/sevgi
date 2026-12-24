@@ -115,3 +115,43 @@ Halol cheklovlar: 1920×1080 Yuqori rejimda uyda ~28 FPS (720p — 54, telefon O
 - Backend 42/42 (Windows'da chiqish faylga yozilsa `PYTHONUTF8=1` kerak), build o'tdi, o'yin sahnasida konsol xatosi yo'q. Ko'cha "Yuqori" 1080p: 24–29 FPS (A2 da 31–34 edi). Model 39.6k uchburchak.
 - **Ochiq:** soch namunadagidek jingalak va mayda tolali emas; tabassum sust; jag' ostida xira chiziq; botinka namunadagidek baland emas; telefonda sinalmagan.
 - **Keyingi qadam:** "ma'qul"dan keyin qiz shu usulda, so'ng A3_PROMPT.md 5-bo'limdagi ko'cha va juftlik.
+
+## 7-topshiriq: A5 yakuniy (`Desktop\A5\A5_PROMPT.md`), branch `3d-mukammal`
+
+Qoida: tasdiq kutilmaydi; har qadam commit, har bo'lim push; oxirida PR (merge va deploy yo'q). Tartib: 1 → 4 → 2 → 3 → 5 → 6. "davom et" — keyingi belgilanmagan band.
+
+**0. Boshlash**
+- [x] 52 rasm ko'rildi, `game/docs/3d/namuna/ROYXAT.md`
+
+**1. Juftlik**
+- [ ] 1.1 Yigit yuzi 01–04, 29, 30 dan; mo'ylov qatlami; jag' chizig'i
+- [ ] 1.2 Yigit sochi (38 atlas; shakl 02, 04, 36)
+- [ ] 1.3 Qiz yuzi 32–34, 07–08; sochi (39 atlas, tugun, chakka tolalari)
+- [ ] 1.4 Qiz tanasi: sviter, plisse yubka (tebranadi), krossovka
+- [ ] 1.5 Ifodalar: ko'z pirpiratish, yumish, yopiq labli tabassum
+- [ ] 1.6 Quchoqlash (28), qo'l ushlash, o'pish, divan, uxlash
+- [ ] 1.7 Shkafda 6 obraz; yangi juftlik oddiy o'yinda (bayroqsiz)
+
+**4. Brauzerda birga o'ynash**
+- [ ] 4.1 Server: xona, parol hash, seans, chegara, "Bu men emas", testlar
+- [ ] 4.2 Bot va messenjer: havola, parol, nusxalash
+- [ ] 4.3 O'yin: kirish sahifasi, kutish, qayta ulanish
+- [ ] 4.4 Ikki brauzerda oxirigacha sinov
+
+**2. Ko'cha**
+- [ ] 2.1 Choksiz teksturalar (yo'lak, g'isht, asfalt) + normal/roughness
+- [ ] 2.2 Chinor: barg atlasi, po'stloq, uzoqdagi daraxt
+- [ ] 2.3 Taksi, sedan, avtobus (Blender)
+- [ ] 2.4 Skameyka, fonar, tuvak, buta
+- [ ] 2.5 Kafe va turar-joy fasadi, vitrinalar
+- [ ] 2.6 Teleminora, moviy gumbaz
+- [ ] 2.7 Yorug'lik: kun, shom, tun (ho'l yo'lak)
+
+**3. Uy**
+- [ ] 3.1 Mehmonxona  - [ ] 3.2 Yotoqxona  - [ ] 3.3 Oshxona  - [ ] 3.4 Balkon  - [ ] 3.5 Eski funksiyalar sinovi
+
+**5. 4K va tezlik**
+- [ ] 5.1 O'lchov va tezlashtirish  - [ ] 5.2 4K rejim, 4K foto  - [ ] 5.3 Telefon rejimi  - [ ] 5.4 Yuklanish
+
+**6. Tugatish**
+- [ ] 6.1 Maxfiylik tekshiruvi, testlar, build  - [ ] 6.2 PR va hisobot

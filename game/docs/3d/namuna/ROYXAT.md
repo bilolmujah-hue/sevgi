@@ -1,0 +1,63 @@
+# A5 namuna rasmlari ro'yxati
+
+Asl rasmlar: `Desktop\A5` (52 ta). Siqilgan nusxasi (900 px): `a5/`. Oldingi A3 rasmlari tavsifi: `NAMUNA.md`.
+Rasm — namuna: odam, mashina va bino haqiqiy 3D. Tekstura manbasi bo'lganlari "tekstura" deb belgilangan.
+
+Holat: **kutmoqda** / **qilinmoqda** / **tayyor** / **to'silgan**. "Yetmagani" — namunadan ochiq farqlar.
+
+| № | Rasm | Nimaga ishlatiladi | Holat | Yetmagani |
+|---|---|---|---|---|
+| 01 | man-front | yigit yuzi: shakl va rang (old), mo'ylov qatlami | kutmoqda | |
+| 02 | man-left | yigit yon shakli va teri proyeksiyasi | kutmoqda | |
+| 03 | man-right | yigit o'ng yoni (solishtirish) | kutmoqda | |
+| 04 | man-back | yigit ensa va soch orqasi | kutmoqda | |
+| 05 | woman-front | qiz: chakka tolalari shakli | kutmoqda | |
+| 06 | woman-left | qiz: chakka tolalari yon ko'rinishi | kutmoqda | |
+| 07 | woman-right | qiz o'ng yoni | kutmoqda | |
+| 08 | woman-back | qiz orqasi, tugun | kutmoqda | |
+| 09 | man-body-left | yigit tana va kiyim (yon) | kutmoqda | |
+| 10 | man-body-right | yigit tana va kiyim (o'ng) | kutmoqda | |
+| 11 | woman-body-left | qiz tana, sviter, plisse yubka, krossovka | kutmoqda | |
+| 12 | woman-body-right | qiz tana (o'ng) | kutmoqda | |
+| 13 | navy-knit | tekstura: ko'k trikotaj | kutmoqda | |
+| 14 | rose-knit | tekstura: pushti trikotaj | kutmoqda | |
+| 15 | black-denim | tekstura: qora jinsi | kutmoqda | |
+| 16 | bark | tekstura: chinor po'stlog'i | kutmoqda | |
+| 17 | paving | tekstura: yo'lak (chetida chok bor) | kutmoqda | |
+| 18 | brick | tekstura: g'isht | kutmoqda | |
+| 19 | asphalt | tekstura: asfalt | kutmoqda | |
+| 20 | leaves | tekstura: chinor bargi atlasi | kutmoqda | |
+| 21 | taxi-side | taksi shakli (yon) | kutmoqda | |
+| 22 | taxi-front | taksi (old) | kutmoqda | |
+| 23 | taxi-rear | taksi (orqa) | kutmoqda | |
+| 24 | cafe | kafe fasadi | kutmoqda | |
+| 25 | bench-lamp | skameyka va fonar | kutmoqda | |
+| 26 | street-night | tungi ko'cha kadri, ho'l yo'lak | kutmoqda | |
+| 27 | living-room | mehmonxona kadri | kutmoqda | |
+| 28 | hug | quchoqlash pozasi, kunduzgi ko'cha kadri | kutmoqda | |
+| 29 | man-shaved | yigit yuz teksturasi (mo'ylovsiz) | kutmoqda | |
+| 30 | man-closed | yigit yumuq qovoq teksturasi | kutmoqda | |
+| 31 | man-smile | yigit tabassumi shakli | kutmoqda | |
+| 32 | woman-front | qiz yuz teksturasi (tolasiz) | kutmoqda | |
+| 33 | woman-left | qiz yon teksturasi va shakli | kutmoqda | |
+| 34 | woman-closed | qiz yumuq qovoq teksturasi | kutmoqda | |
+| 35 | woman-smile | qiz tabassumi shakli | kutmoqda | |
+| 36 | man-crown | yigit sochi tepasi | kutmoqda | |
+| 37 | woman-crown | qiz sochi tepasi, tugun | kutmoqda | |
+| 38 | dark-hair | tekstura: qora soch tutamlari (alpha) | kutmoqda | |
+| 39 | copper-hair | tekstura: mis soch tutamlari (alpha) | kutmoqda | |
+| 40 | sedan-side | oq sedan shakli (yon) | kutmoqda | |
+| 41 | sedan-front | oq sedan (old) | kutmoqda | |
+| 42 | sedan-rear | oq sedan (orqa) | kutmoqda | |
+| 43 | bus-side | avtobus (yon) | kutmoqda | |
+| 44 | bus-front | avtobus (old) | kutmoqda | |
+| 45 | sofa | burchak divan, yostiqlar, yopinchiq | kutmoqda | |
+| 46 | suzani | tekstura: devor so'zanasi | kutmoqda | |
+| 47 | carpet | tekstura: gilam | kutmoqda | |
+| 48 | parquet | tekstura: parket | kutmoqda | |
+| 49 | bedroom | yotoqxona kadri | kutmoqda | |
+| 50 | kitchen | oshxona kadri | kutmoqda | |
+| 51 | facade | turar-joy fasadi | kutmoqda | |
+| 52 | balcony | balkon panjarasi va manzara | kutmoqda | |
+
+Qo'shimcha: `kiyimlar.jpg` (A3 papkasidan) — shkafdagi 6 obraz.
