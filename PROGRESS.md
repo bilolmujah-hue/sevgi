@@ -85,7 +85,16 @@ Halol cheklovlar: 1920×1080 Yuqori rejimda uyda ~28 FPS (720p — 54, telefon O
 
 ## 6-topshiriq: 3D mukammal (branch `3d-mukammal`, main ga push/deploy YO'Q)
 
-### A bosqich: personajlar (davom etmoqda)
-- [x] Nazorat kadrlari (oldin): `game/docs/3d/oldin/`.
-- [x] Blender 4.5 + MPFB2 bilan yigit va qiz modeli: `game/scripts/blender/` (`qur.sh m|f` — bittadan). Tana, ko'z, kiprik, qosh, tish alohida; blink/smile/open morflari; kiyim ostidagi teri va shim `_hide` bitlari bilan yashiriladi.
-- [ ] **Keyingi qadam:** soqol, ko'zoynak, qiz etigi; futbolka etagi; keyin GLB larni kichraytirib o'yinga ulash.
+### A bosqich: personajlar — TUGADI (2026-12-24), foydalanuvchi "davom et" deyishini kutmoqda
+- [x] Yigit va qiz: Blender 4.5 + MPFB2 (`game/scripts/blender/qur.sh m|f|mf`, keyin `npm run odam`). Tana 21.7k / 24.4k uchburchak, LOD (piyoda) bitta mesh.
+- [x] Soch: yigit 7, qiz 8 tur; soqol 5; ko'zoynak 3; do'ppi, durra. Yigit: 4 ustki, 2 shim, kurtka, palto. Qiz: 3 ustki, 2 shim, 2 yubka, 2 ko'ylak, kurtka, palto.
+- [x] Eski `avatar_json` moslash jadvali (`src/player/avatar/options.js`), serverda yangi maydonlar va narxlar.
+- [x] Tiriklik (`src/player/alive.js`): ko'z yumish 2–6 s, nafas, sherikka qarash, tabassum. Klip tayyorlash (`src/player/motion.js`): o'zimiz yozgan "turish", qadam tezligi o'lchanadi.
+- [x] Quchish, yonoqdan o'pish, qo'l ushlash, divanda bag'riga bosish — qo'l IK. Ovqat, choy, qo'l silkitish, telefon (👋 tugmasi); sherikka `s.e` maydoni bilan boradi.
+- [x] Eski Ready Player Me va Michelle modellari olib tashlandi; `ASSETS_LICENSES.md` to'liq (CC0 / CC-BY).
+- O'lchov (noutbuk, 1280×720, "O'rta"): bulvar 90–99 FPS, 174–201 chizish, 400–475k uchburchak; uy 144 FPS, 70 chizish, 76k. Yurishda panja sirpanishi ~0.1 m/s (oldin 0.8). Yugurishda alohida raqam olinmagan. Qo'l ushlab yurganda bilaklar orasi ko'pi bilan 0.10–0.12 m.
+- Testlar: backend 42/42 (`python tests/test_game_backend.py`, `test_game_home.py`; EconomyTests ilgari fayl to'g'ridan-to'g'ri ishga tushganda bajarilmas edi — tuzatildi). `tests/sim/juft.mjs` (ko'cha, `uy`, `yuz`) — bitta sahifa + WebSocket bot. Build o'tdi.
+- Kadrlar: `game/docs/3d/A/`, kombinatsiyalar `game/docs/3d/A/kombinatsiyalar/` (344 ta).
+- **Ochiq qolgan:** telefonda sinalmagan. "O'rta" ko'chada 150 chizish / 300k uchburchak chegarasidan oshadi (shahar hisobiga). Dastlabki yuklama ~18 MB asset + JS (chegara 15 MB; personajlar 3 MB, eng kattasi PBR teksturalar 7.9 MB). Polo etagida mayda teshiklar. Ikki sahifali `birga_oynash.mjs` va `uy_yakuniy.mjs` hamda 10 ta nazorat kadri qayta ishga tushirilmadi (bitta sahifa qoidasi).
+- **Keyingi qadam:** foydalanuvchi tasdig'i, keyin B bosqich.
+

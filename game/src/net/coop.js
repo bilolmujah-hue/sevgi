@@ -485,7 +485,7 @@ export function createCoop(deps) {
   }
   /** Qo'l sumkasi quchoqlashda va o'ng qo'l band bo'lganda ko'rinmaydi (sherikning ichiga kirmasin) */
   function stowBag(c, w) {
-    if (c.handbag) c.handbag.visible = !(c.alive?.gestureName || Math.max(w.hug, w.kiss) > 0.3 || (w.hold > 0.3 && (c === partner?.character) !== lead));
+    if (c.handbag) c.handbag.visible = !(c.alive?.gestureName || Math.abs(c.holder.quaternion.w) < 0.95 /* yotibdi */ || Math.max(w.hug, w.kiss) > 0.3 || (w.hold > 0.3 && (c === partner?.character) !== lead));
   }
 
   return {

@@ -38,6 +38,7 @@ function settle(ch, { clip = 'Idle', t = 0.3, yaw = 0, x = 0, z = 0, gesture = n
   ch.setForced(ch.actions[clip] && clip === 'Dance' ? clip : null);
   for (let i = 0; i < 40; i++) ch.update(0.05, st); // o'tishlar tugasin
   ch.actions[clip].time = t; ch.update(0, st);
+  if (lod) ch.applySit(sit);
   if (!lod) { ch.alive.gesture(null); ch.alive.applyGesture(9); ch.applySit(sit); if (gesture) { ch.gesture(gesture); let k = 0; for (; k < gt; k += 0.05) { ch.update(0.05, st); ch.applySit(sit); ch.applyGesture(0.05); } } }
 }
 window.duo = async ({ a = {}, b = {}, act = 'hug', gap = 0.3, off = 0.045, yaw = 0.8, view = 'full', t = 0.3, w = 480, h = 560 }) => {

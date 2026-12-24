@@ -43,10 +43,10 @@ ws.onmessage = (ev) => {
     } else if (m.act === 'hold') {
       bot.a = 'hold:0';
       bot.follow = true;
-    }
+    } else if (m.act === 'cuddle') bot.a += '|cuddle';
     ws.send(JSON.stringify({ t: 'act', k: 'res', id: m.id, ok: true }));
   } else if (m.t === 'act' && m.k === 'end') {
-    bot.a = '';
+    bot.a = bot.a.includes('|') ? bot.a.split('|')[0] : bot.a.startsWith('sit') || bot.a.includes(':') && !bot.a.startsWith('hold') ? bot.a : '';
     bot.v = 0;
     bot.follow = false;
   }
@@ -58,7 +58,7 @@ const tick = setInterval(() => ws.readyState === 1 && ws.send(JSON.stringify({ t
 const browser = await launch();
 try {
   const A = await mkPage(browser, { mobile: false, w: 1280, h: 720 });
-  await A.goto(`${GAME}?dev=42&room=${inv.room_id}&q=medium&soat=17&street&stop`);
+  await A.goto(`${GAME}?dev=42&room=${inv.room_id}&q=medium&soat=17${only[0] === 'uy' ? '' : '&street'}&stop`);
   await waitFor(A, () => window.__sevgi?.coop?.partnerOnline, 60000);
   await A.addStyleTag({ content: '#hud,.coop-ask,.toast{opacity:0!important}' });
   await A.evaluate(() => {
@@ -73,6 +73,63 @@ try {
       cam.lookAt(x, p.y + ly, z);
     };
   });
+  const act = async (n) => { await A.evaluate((n) => window.__sevgi.coop.request(n), n); await wait(1500); };
+  if (only[0] === 'uy') {
+    // uy: bag'riga bosish, choy va ovqat, birga uxlash
+    await waitFor(A, () => window.__sevgi.homeLife?.home && window.__sevgi.interiors.inside === 'home', 60000);
+    const tp = (x, z, yaw) => A.evaluate(([x, z, yaw]) => window.__sevgi.interiors.teleportLocal({ x, y: 12, z, yaw }), [x, z, yaw]);
+    const run = async (sub) => {
+      await wait(500);
+      const r = await A.evaluate((sub) => { const o = window.__sevgi.interact.options.find((o) => o.label.includes(sub)); const l = window.__sevgi.interact.options.map((o) => o.label).join(' | '); o?.run(); return o ? '' : l; }, sub);
+      if (r) throw new Error(`"${sub}" yo'q: ${r}`);
+      await wait(700);
+    };
+    const view = async (n, pos, look) => {
+      await A.evaluate(([p, l]) => window.__sevgi.homeLife.debugView({ x: p[0], y: p[1], z: p[2] }, { x: l[0], y: l[1], z: l[2] }), [pos, look]);
+      await wait(700);
+      await A.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 88 });
+    };
+    // bot mendan narigi o'rindiqqa o'tiradi: mening kodimdagi raqamga qarab
+    const seatBot = async (pick) => { bot.a = await A.evaluate(pick); await wait(700); };
+    const other = (prop) => `(() => { const s = window.__sevgi, code = s.interiors.actionCode(), me = s.interiors.seat; const m = code.match(/^(.*?)(\\d+)$/); let best = '', bd = 9; const mp = s.interiors.myPose().position; for (let i = 0; i < 60; i++) { const c = m[1] + i; if (c === code) continue; const q = s.interiors.partnerSeat(c); if (!q?.seat || !q.seat.${prop} || !!q.seat.lie !== !!me.lie) continue; const d = q.position.distanceTo(mp); if (d > 0.2 && d < bd) { bd = d; best = c; } } return best; })()`;
+    await tp(13.7, -3.1, Math.PI);
+    await run("Divanga o'tirish");
+    await seatBot(other('sofa'));
+    console.log('divan:', bot.a);
+    await act('cuddle');
+    await wait(900);
+    await view('uy-bagriga', [13.0, 13.35, -0.2], [13.0, 12.85, -3.1]);
+    await A.evaluate(() => window.__sevgi.coop.stop());
+    await run('Turish');
+    await tp(14.5, -6.75, Math.PI);
+    await run("O'tirish");
+    await seatBot(other('dining'));
+    console.log('stol:', bot.a);
+    bot.e = 'tea';
+    await A.evaluate(() => { const h = window.__sevgi.interiors.ctxOf('home').home; h.setTea(2); });
+    await run('Choy ichish');
+    console.log('harakat:', await A.evaluate(() => window.__sevgi.avatar.alive.gestureName));
+    await wait(500);
+    await view('uy-choy', [16.6, 13.6, -7.7], [14.5, 12.85, -7.7]);
+    bot.e = 'eat';
+    await A.evaluate(() => window.__sevgi.avatar.gesture('eat'));
+    await wait(300);
+    await view('uy-ovqat', [16.6, 13.6, -7.7], [14.5, 12.85, -7.7]);
+    bot.e = '';
+    await A.evaluate(() => window.__sevgi.avatar.gesture(null));
+    await run('Turish');
+    await A.evaluate(() => window.__sevgi.tod.setHour(23));
+    await tp(8.3, -8.2, Math.PI);
+    await run('Yotish');
+    await seatBot(other('bed'));
+    console.log('karavot:', bot.a);
+    await view('uy-uxlash', [8.6, 14.6, -7.6], [8.6, 12.5, -9.8]);
+    console.log('stat', JSON.stringify(await A.evaluate(() => window.__sevgiStats)));
+    console.log('xatolar', A.errors.length, A.errors.slice(0, 5).join('\n'));
+    process.exitCode = 0;
+    await browser.close();
+    process.exit(0);
+  }
   const X = 64.6, Z = -15.4;
   const reset = async (gap = 1.2) => {
     await A.evaluate(([X, Z]) => { const s = window.__sevgi; if (s.coop.action) s.coop.stop(); s.avatar.gesture(null); s.player.teleport({ x: X, y: 0.2, z: Z }); s.player.setYaw(0); s.tod.setHour(16.5); }, [X, Z]);
@@ -84,10 +141,45 @@ try {
     await wait(250);
     await A.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 88 });
   };
-  const act = async (n) => { await A.evaluate((n) => window.__sevgi.coop.request(n), n); await wait(1500); };
   const FACE = [1.57, 2.3, 1.55, 1.42], BACK = [-1.57, 2.3, 1.55, 1.42], FULL = [1.1, 4.6, 1.3, 0.95];
 
   await reset();
+  if (only[0] === 'yuz') {
+    // yaqindan, to'rt tomondan: o'yinning o'zida, tabiiy yorug'likda
+    await A.evaluate(() => {
+      const s = window.__sevgi, cam = s.world.camera, orig = s.followCam.update;
+      s.followCam.update = (...a) => {
+        if (!window.__face) return orig(...a);
+        const [g, yaw, d] = window.__face;
+        const c = [s.avatar, s.coop.partner.character].find((x) => x.gender === g);
+        c.setLook(null);
+        const h = c.alive.pos('Head', c.root.position.clone()), y = c.root.rotation.y + yaw;
+        cam.fov = d > 2 ? 30 : 26; cam.updateProjectionMatrix();
+        const ly = d > 2 ? c.root.position.y + 0.92 : h.y + 0.07;
+        cam.position.set(h.x + Math.sin(y) * d, ly + (d > 2 ? 0.35 : 0.02), h.z + Math.cos(y) * d);
+        cam.lookAt(h.x, ly, h.z);
+      };
+    });
+    await A.evaluate(() => { const s = window.__sevgi; s.player.teleport({ x: 64.6, y: 0.2, z: -15.4 }); s.player.setYaw(0.35); s.tod.setHour(16.5); const t = s.coop.partner.character.root.children.find((o) => o.isSprite); if (t) t.visible = false; });
+    Object.assign(bot, { p: [71.6, 0.15, -15.4], r: 0.35, a: '', e: '' }); // uzoqroqda: ikkalasi oldinga qaraydi
+    await wait(1200);
+    for (const g of ['m', 'f'])
+      for (const [n, yaw, d] of [['old', 0, 1.15], ['chap', 1.2, 1.15], ['orqa', Math.PI, 1.15], ['ong', -1.2, 1.15], ['boy', 0.35, 4.4]]) {
+        await A.evaluate((f) => (window.__face = f), [g, yaw, d]);
+        await wait(300);
+        await A.screenshot({ path: `${out}/${g === 'm' ? 'yigit' : 'qiz'}-${n}.jpg`, type: 'jpeg', quality: 90 });
+      }
+    console.log('stat', JSON.stringify(await A.evaluate(() => window.__sevgiStats)));
+    // yaratish oynasi
+    await A.evaluate(() => { window.__face = null; document.querySelectorAll('style').forEach((e) => e.textContent.includes('opacity:0!important') && e.remove()); });
+    await A.screenshot({ path: `${out}/hud.jpg`, type: 'jpeg', quality: 85 });
+    await A.evaluate(() => window.__sevgi.creator.open?.(window.__sevgi.myAvatar));
+    await wait(1200);
+    await A.screenshot({ path: `${out}/yaratish.jpg`, type: 'jpeg', quality: 85 });
+    console.log('xatolar', A.errors.length, A.errors.slice(0, 5).join('\n'));
+    await browser.close();
+    process.exit(0);
+  }
   if (want('qarash')) await shot('qarash', [1.1, 4.2, 1.4, 1.05]);
   for (const n of ['hug', 'kiss']) {
     if (!want(n)) continue;
