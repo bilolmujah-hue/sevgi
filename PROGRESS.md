@@ -172,4 +172,6 @@ AMD da to'liq 1080p o'lchamda (moslashuvsiz) 60 ga yetmaydi. Telefon rejimi **ha
 Yuklanish (sekin tarmoq, `tests/sim/yuklanish.mjs`): 8 Mbit/s da 41 s → 19 s (33 MB → 12.5 MB), telefon ko'rinishi 4 Mbit/s da 31 s. Oq ekran yo'q, chiziq birinchi yarim soniyada; avval uy ochiladi, shahar fonda keladi va oldindan tayyorlanadi. Shahar yuklanmasdan eshikdan chiqilsa "Shahar yuklanmoqda" yozuvi chiqadi (`tests/sim/chiqish.mjs`). Uydan birinchi chiqishda ~1.3 s tutilish qoladi (oldin 8 s).
 
 **6. Tugatish**
-- [x] 6.1 Maxfiylik tekshiruvi, testlar, build  - [x] 6.2 PR va hisobot (merge va deploy qilinmagan)
+- [ ] 6.1 Maxfiylik tekshiruvi, testlar, build (oxirgi tuzatishlardan keyin qayta)  - [ ] 6.2 PR va hisobot
+
+Ochiq xato: 2026-12-25 da ikki sahifali uy sinovida (`uy_yakuniy.mjs`) ikkala sahifa yiqildi va noutbuk qotdi. Sababi tekshirilmoqda.
