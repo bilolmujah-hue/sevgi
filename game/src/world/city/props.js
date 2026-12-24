@@ -271,10 +271,10 @@ export function createProps(physics, glowTex) {
       jm.chiroq.color.setRGB(1, 0.72, 0.4).multiplyScalar(0.7 + night * 9);
       jm.oyna.emissiveIntensity = night * 1.5;
       jm.oyna.opacity = 0.24 + night * 0.25;
-      poolMat.opacity = night * 0.4;
+      poolMat.opacity = night * 0.12;
       pools.visible = night > 0.02;
-      streakMat.uniforms.uIntensity.value = night * 0.5;
-      streaks.visible = night > 0.02;
+      streakMat.uniforms.uIntensity.value = 0;
+      streaks.visible = false; // aks endi holYer.js da
       haloPts.material.opacity = night * 0.5;
       haloPts.visible = night > 0.02;
       beaconMesh.visible = t % 1.6 < 0.6;

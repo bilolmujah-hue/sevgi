@@ -9,6 +9,7 @@ import { buildBlocks } from './blocks.js';
 import { buildRoads, makeRoadMaterials } from './roads.js';
 import { createSignSystem } from './signs.js';
 import { createProps } from './props.js';
+import { createHolYer } from './holYer.js';
 import { createRng } from './rng.js';
 import { createTrees } from '../trees/index.js';
 import { createGroundCover } from '../trees/ground.js';
@@ -38,11 +39,12 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
   const leds = [];
 
   const blocks = planBlocks();
+  const vitrinalar = []; // yorug' vitrina markazlari (tungi aks uchun)
   const grassRegions = [];
   const flowerBeds = [];
   const doors = []; // ichkarisi bor binolarning eshiklari (interiors)
   buildRoads({ buckets, physics, props, grassRegions });
-  buildBlocks(blocks, { buckets, physics, props, signs, leds, grassRegions, flowerBeds, doors });
+  buildBlocks(blocks, { buckets, physics, props, signs, leds, grassRegions, flowerBeds, doors, vitrinalar });
   buildSkyline(buckets);
   buildBusStops(buckets, physics, props);
   // spawn va eshiklar oldida jihoz bo'lmasin (o'yinchi ichida paydo bo'lmasin, kirish to'silmasin)
@@ -87,7 +89,7 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
   const materials = {
     glassBlue: glassMat('#8fb4d8'),
     glassTeal: glassMat('#7fd0cc'),
-    glassGold: glassMat('#e0c48a'),
+    glassGold: glassMat('#a9b4bc'),
     stone: wallMat(fac.stone),
     office: wallMat(fac.office),
     panel: wallMat(fac.panel),
@@ -117,13 +119,13 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
   setPbrAnisotropy(renderer.capabilities.getMaxAnisotropy());
   const usePbrFacade = quality.rank >= 1;
   const FACADE_PBR = {
-    stone: ['white_plaster_02', { tint: '#e9e1d3', texMeters: 2.6, contrast: 0.35 }],
+    stone: ['white_plaster_02', { tint: '#e9e1d3', texMeters: 2.6, contrast: 0.35, rom: '#e9e6df' }],
     office: ['concrete_tile_facade', { tint: '#c9ced3', texMeters: 3.4, contrast: 0.7 }],
-    panel: ['concrete_wall_003', { tint: '#ddd3c0', texMeters: 3.0, contrast: 0.5 }],
-    brick: ['a5/gisht', { tint: '#ffffff', texMeters: 0.96 }],
+    panel: ['white_plaster_02', { tint: '#dcc9a8', texMeters: 3.0, contrast: 0.3, rom: '#efede8' }],
+    brick: ['a5/gisht', { tint: '#ffffff', texMeters: 0.96, rom: '#1d1f22' }],
   };
   if (usePbrFacade) {
-    upgradeShopfront(materials.shop);
+    loadPbr('a5/gisht', quality).then((gisht) => upgradeShopfront(materials.shop, { gisht }));
     for (const [key, [tex, opts]] of Object.entries(FACADE_PBR)) {
       const f = FACADES[key];
       loadPbr(tex, quality).then((set) => upgradeFacade(materials[key], set, { ...opts, winW: f.winW, winH: f.winH }));
@@ -132,11 +134,15 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
   // Yer va mayda qismlar (uvScale: trotuar 4 m, asfalt 7 m, bordyur 2 m, tom 6 m)
   loadPbr('a5/plitka', quality).then((s) => applyPbr(materials.sidewalk, s, { repeat: 4 / 1.6, color: '#a9a8a8' }));
   loadPbr('a5/asfalt', quality).then((s) => applyPbr(materials.asphalt, s, { repeat: 7 / 2.4 }));
-  loadPbr('concrete_wall_003', quality).then((s) => {
-    applyPbr(materials.curb, s, { repeat: 2 / 2.5, color: '#c9c5bc' });
-    applyPbr(materials.roof, s, { repeat: 6 / 3, color: '#a9a8a6' });
-    applyPbr(materials.trim, s, { repeat: 0.5, color: '#d6d0c4' });
+  loadPbr('white_plaster_02', quality).then((s) => {
+    applyPbr(materials.curb, s, { repeat: 2 / 2.5, color: '#a5a29b' });
+    applyPbr(materials.roof, s, { repeat: 6 / 3, color: '#8b8a88' });
+    applyPbr(materials.trim, s, { repeat: 0.5, color: '#d8cbb4' });
   });
+  const holYer = createHolYer(quality);
+  holYer.manba(props.lamps.map(([x, y, z]) => [x, y + 3.32, z]), vitrinalar);
+  holYer.qoll(materials.sidewalk, 1);
+  holYer.qoll(materials.asphalt, 0.85);
 
   const meshes = buckets.build(materials, {
     castShadow: { shelterGlass: false, shelterSign: false, doorLight: false, asphalt: false, marking: false, markingYellow: false, sidewalk: false, grass: false, path: false, soil: false, lightStrip: false, skyline: false, water: false },
@@ -160,7 +166,7 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
   console.info(`[shahar] ${buildMs} ms, ${meshes.length} mesh, ${propInfo.lampCount} chiroq, ${propInfo.treeCount} daraxt`);
 
   // ---------------------------------------------------------------- yangilash
-  function update(dt, t) {
+  function update(dt, t, camera) {
     const s = tod.state;
     const night = s.night;
     // Derazalar shomda asta yonadi
@@ -173,6 +179,7 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
     road.asphalt.roughness = 1.0 - wet * 0.35; // PBR roughnessMap bilan ko'paytiriladi: haddan silliq bo'lmasin
     signs.update(night, wet, t);
     props.update(night, t);
+    holYer.update(night, camera, t);
     if (ledMesh) {
       ledMesh.material.uniforms.uTime.value = t;
       ledMesh.material.uniforms.uIntensity.value = 0.6 + night * 0.9;

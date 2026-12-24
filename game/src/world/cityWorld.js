@@ -36,7 +36,7 @@ export function createCityWorld(physics, quality, renderer, tod, { avatarLib = n
   function update(dt, t, playerPos) {
     focus = playerPos;
     sky.update(camera, playerPos, t);
-    city.update(dt, t);
+    city.update(dt, t, camera);
     city.trees.update(dt, camera, tod);
     city.ground.update(dt, camera);
     traffic.update(dt);

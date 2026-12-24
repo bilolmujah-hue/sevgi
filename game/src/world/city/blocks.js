@@ -123,9 +123,19 @@ export function buildBlocks(blocks, ctx) {
       buckets.add('lightStrip', tint(g, ...color), x, z);
   }
 
+  /** Vitrinalar yorug'i: har oyna markazi, devordan 0.4 m oldinda (holYer.js) */
+  function vitrinaYorug(x, z, w, d) {
+    const B = SHOP_OPTS.bayW;
+    for (const s of [1, -1]) {
+      for (let a = B / 2; a < w; a += B) ctx.vitrinalar.push([x - s * (w / 2 - a), CURB_H + 1.9, z + s * (d / 2 + 0.4)]);
+      for (let a = B / 2; a < d; a += B) ctx.vitrinalar.push([x + s * (w / 2 + 0.4), CURB_H + 1.9, z + s * (d / 2 - a)]);
+    }
+  }
+
   /** Podium: do'kon vitrinali 2 qavatli asos (to'liq yoki qisman) */
   function podium(x, z, w, d, h = PODIUM_H) {
     buckets.add('shop', facadeBox(x, CURB_H, z, w, h, d, { ...SHOP_OPTS, ox: rng.int(0, 3) }), x, z);
+    vitrinaYorug(x, z, w, d);
     buckets.add('roof', box(x, CURB_H + h, z, w + 0.4, 0.5, d + 0.4, 6), x, z);
     collider(x, CURB_H, z, w, h, d);
     return CURB_H + h + 0.5;
@@ -283,6 +293,9 @@ export function buildBlocks(blocks, ctx) {
       const h = 26;
       building(b.cx, mz, iw, id - plaza, h, 'glassGold', { floorH: 4.3 });
       const faceZ = mz + f.nz * ((id - plaza) / 2);
+      // birinchi qavat: vitrinalar qatori (bo'sh qora oyna emas)
+      buckets.add('shop', facadeBox(b.cx, CURB_H, mz, iw + 0.08, SHOP_FLOOR, id - plaza + 0.08, { ...SHOP_OPTS, ox: 1 }), b.cx, mz);
+      vitrinaYorug(b.cx, mz, iw, id - plaza);
       // LED ekran (animatsiyali shader, alohida mesh)
       leds.push({ x: b.cx, y: CURB_H + 13.5, z: faceZ + f.nz * 0.12, w: 30, h: 10, nx: f.nx, nz: f.nz });
       signs.add('navroz', b.cx, CURB_H + h - 3.2, faceZ + f.nz * 0.1, f.nx, f.nz, 4.0, NEON.gold, { intensity: 1.15 });
