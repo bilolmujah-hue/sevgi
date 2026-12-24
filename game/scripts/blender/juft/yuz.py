@@ -73,7 +73,7 @@ xa, ya = mix(1.3); xb, yb = mix(5); B1 = mblur(s1, (w1 > .02) * okf + 1e-4, k14)
 col = B1 * xa[..., None] + B2 * ya[..., None] + Bf * (1 - xa - ya)[..., None] + (s1 - B1) * xb[..., None] + (s2 - B2) * yb[..., None] + (fl - Bf) * (1 - xb - yb)[..., None]
 # UV'da ikkinchi yengil tekislash: jag' osti va bo'yin yuz bilan bir tusda (chiziq qolmaydi)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-e = nuqta.soch_e(c, P).astype(np.float32); hairz = ss(1, 9, e)
+e = nuqta.soch_e(c, P).astype(np.float32); hairz = ss(1, 9, e) if g == 'f' else ss(-3, 11, e + 1.4 * pn) # yigit: chegarada siyrak tola soyasi
 lipz = ss(32, 26, ax) * ss(-84, -80, z) * ss(-50, -54, z) * (y < -35); lk = (ok & (lum(col) > .16) & (e < -4)).astype(np.float32) * (1 - lipz); lk *= (w1 + w2 > .25); LF, ld = mblur(col, lk, 11 * S / 2048)
 zj = np.interp(y, *(((-80, -60, 45), (-119, -112, -62)) if g == 'm' else ((-58, -40, 48), (-104, -101, -52)))); nk = np.maximum(ss(5, -9, z - zj), und) # jag' chizig'idan past: bo'yin va iyak osti
 k_ = S / 2048; good = (lk * (1 - nk) * (1 - ear) * ss(.35, .6, w1 + w2) * (1 - ss(20, 32, z) * .7)).astype(np.float32); LS = np.broadcast_to(base, col.shape); wsum = 0
@@ -117,7 +117,8 @@ for n, pr, wv, PP in ((c['old'][0], p_old, -Nn[..., 1], P), (c['yon'][0], p_yon,
     if n == c['tepa'][0]: yq = np.mgrid[0:I.shape[0], 0:I.shape[1]][0]; hm &= yq < c['tepa'][2] + (330 if g == 'm' else 160); hm &= (yq > c['tepa'][2] - 58 * 2.85) if g == 'f' else True
     if n == c['old'][0]: yq = np.mgrid[0:I.shape[0], 0:I.shape[1]][0]; hm &= (yq < c['old'][2] - 60 * 3.2) | (np.abs(np.mgrid[0:I.shape[0], 0:I.shape[1]][1] - c['old'][1]) > 60 * 3.2); hm &= (yq > c['old'][2] - 112 * 3.15) if g == 'f' else True
     L = lin(fill(I, hm)); md = np.median(L[hm], 0); ref = md if ref is None else ref; L = L * (ref / md) ** .8; wv = np.clip(wv, 0, 1) ** 4 * (.01 + ss(.5, .95, smp(blur(hm.astype(np.float32), 2)[..., None], pr(PP))[..., 0])) + 1e-6; acc += smp(L, pr(PP)) * wv[..., None]; wt += wv[..., None]
-hcol = acc / wt; e = nuqta.soch_e(c, P).astype(np.float32); lh = lum(hcol); hp = blur(lh, .8) - blur(lh, 7); st = hp / hp[ok].std(); alp = ss(-.5, 5.5, e + np.clip(st, -2, 2) * 1.3) * ok
+hcol = acc / wt; e = nuqta.soch_e(c, P).astype(np.float32); lh = lum(hcol); hp = blur(lh, .8) - blur(lh, 7); st = hp / hp[ok].std(); alp = (ss(-.5, 5.5, e + np.clip(st, -2, 2) * 1.3) if g == 'f' else ss(0, 9, e + np.clip(st, -2, 2) * 2.8)) * ok
+if g == 'm': hcol = (hcol * .68 + lh[..., None] * .32) * .9 # qizg'ish tus kamroq (01-04)
 if g == 'f':
     T_ = nuqta.TUG; mp, okb, _ = raster(q['bu'][q['bf']] * [S, -S] + [0, S], None, S, np.concatenate([q['bv'][q['bf']], q['bn'][q['bf']]], 2).astype(np.float32)); Pb = G3(mp[..., :3]); n0 = mp[..., 3:]; C_ = np.array(T_['C'], float); ax_ = np.array(T_['a'], float); d_ = Pb - C_; h_ = d_ @ ax_; n0 = d_ - h_[..., None] * ax_; n0 = n0 / T_['R'] ** 2 + h_[..., None] * ax_ / T_['H'] ** 2; n0 /= np.maximum(np.linalg.norm(n0, axis=2, keepdims=True), 1e-9); q1, q2 = T_['orqa'], T_['tepa']; Pa = Pb.copy(); acc = 0; wt = 0
     for n, pr, wv in ((c['orqa'][0], np.stack([q1[0] - Pb[..., 0] * q1[2] / 1e3, q1[1] - (Pb[..., 2] - C_[2]) * q1[3] / 1e3], -1), n0[..., 1]), (c['tepa'][0], np.stack([q2[0] + Pb[..., 0] * q2[2] / 1e3, q2[1] - (Pb[..., 1] - C_[1]) * q2[3] / 1e3], -1), n0[..., 2] * .8), (c['old'][0], px(c['old'], Pb[..., 0], Pb[..., 2]), -n0[..., 1]), (c['yon'][0], px(c['yon'], Pb[..., 1], Pb[..., 2]), np.abs(n0[..., 0]) * .9)):

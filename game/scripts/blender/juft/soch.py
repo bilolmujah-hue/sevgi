@@ -59,10 +59,10 @@ def shell(V, FF, g):
     rs = np.hstack([a, a[:, :1]]).ravel()
     for i, e in enumerate(d):
         far = o3 + e * .3; h = bv.ray_cast(Vector(far), Vector(-e)); rk[i] = np.linalg.norm(np.array(h[0]) - o3) * 1000 if h[0] else rs[i] - 6
-    sk = C + d * rk[:, None]; e = nuqta.soch_e(c, sk); L = sst(0, c['lift'], e)
+    sk = C + d * rk[:, None]; e = nuqta.soch_e(c, sk); fr_ = sst(12, -16, sk[:, 1]) * sst(0, 20, sk[:, 2]) if g == 'm' else 0; L = sst(0, c['lift'] + 11 * fr_, e) # yigit: peshona va chakkada soch ildizdan asta ko'tariladi
     if g == 'm': L = np.where((sk[:, 1] > -6) & (sk[:, 1] < 40) & (sk[:, 2] < 14), np.minimum(L, .5), L)
     r = lerp(rk - 1.2, np.maximum(rs, rk + 2.5), L)
-    nn = nz2(C + d * rs[:, None], d); hh = rel4(c, C + d * rs[:, None], nn); q = hh.reshape(RI + 1, SG + 1); q[0] = q[0].mean(); q[:, -1] = q[:, 0]; top = sst(20, 75, sk[:, 2]); r = r + L * hh * (lerp(.7, 2.6, top) if g == 'm' else .45)
+    nn = nz2(C + d * rs[:, None], d); hh = rel4(c, C + d * rs[:, None], nn); q = hh.reshape(RI + 1, SG + 1); q[0] = q[0].mean(); q[:, -1] = q[:, 0]; top = sst(20, 75, sk[:, 2]); r = r + L * hh * (lerp(.9, 3.9, top) * lerp(1, .3, sst(-38, -60, (C + d * rs[:, None])[:, 1])) if g == 'm' else .45)
     P = C + d * r[:, None]; o = Out(); idx = lambda i, j: i * (SG + 1) + j; keep = e > -5
     for i in range(RI):
         for j in range(SG):
@@ -101,15 +101,25 @@ def cards_m(o, c, seed=4):
     """Yigit: qobiq ustida ingichka jingalak tolalar — siluetni tabiiy buzadi, qalin tutam yo'q"""
     rg = np.random.default_rng(seed); bv = shell_bv(o); r = Out(); V = np.array(o.v); mm = (V - [0, c['y0'], c['ez']]) * 1000; F = np.array(o.f); T = V[F]; ce = mm[F].mean(1); ar = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1)
     e = nuqta.soch_e(c, ce); topk = sst(35, 80, ce[:, 2])
-    for n, w in ((900, (e > 7) * topk), (260, (e > 4) * (1 - topk)), (120, (e > 2) * (e < 10) * (ce[:, 2] < -55))):
+    for n, w in ((560, (e > 12) * topk), (260, (e > 4) * (1 - topk)), (260, (e > 1) * (e < 8) * (ce[:, 2] < -55) * (ce[:, 2] > -88))):
         p = ar * w; p /= p.sum()
         for i in rg.choice(len(F), n, p=p):
             q = rg.dirichlet((1, 1, 1)) @ T[i]; q, nn = near(bv, q); m = (q - [0, c['y0'], c['ez']]) * 1000; t = sst(35, 80, m[2]); s = np.sign(m[0]) or 1; fr = sst(-30, -60, m[1]) * t
-            d = nz(lerp(np.array([0, .45 if m[1] < 60 else .1, -.9]), np.array([.55 * s + .5 * np.sin(m[1] * .06), lerp(.75, -.35, fr), lerp(.0, .8, fr)]), t) + rg.normal(size=3) * .3)
-            L = lerp(.012, .030, t) * rg.uniform(.6, 1.3); k = 6; am = lerp(.0004, .0036, t) * rg.uniform(.4, 1.2); ph = rg.uniform(0, 6); H = lerp(.0009, .0050, t) * rg.uniform(.2, 1) ** 1.4; P, Q = [], []
+            d = nz(lerp(np.array([0, .45 if m[1] < 60 else .1, -.9]), np.array([.55 * s + .5 * np.sin(m[1] * .06), lerp(.75, -.35, fr), lerp(.0, .8, fr)]), t) + rg.normal(size=3) * .16)
+            L = lerp(.012, .036, t) * rg.uniform(.6, 1.3); k = 6; am = lerp(.0004, .0036, t) * rg.uniform(.4, 1.2); ph = rg.uniform(0, 6); H = lerp(.0008, .0034, t) * rg.uniform(.2, 1) ** 1.4; P, Q = [], []
             for j in range(k):
                 a = j / (k - 1); d = nz(d - nn * d.dot(nn)); w_ = np.cross(d, nn); P.append(q + nn * (-.0010 + H * np.sin(np.pi * (a * .8 + .1))) + w_ * am * np.sin(ph + a * 6)); Q.append(nn); q, nn = near(bv, q + d * L / (k - 1))
+            if min(p_[2] for p_ in P) - c['ez'] < -.100: continue # bo'yinga tushib qolmasin
             tola(r, P, Q, rg.uniform(.0006, .0011), rg)
+    # peshona chizig'i: terining o'zidan chiqib qobiqqa qo'shiladigan ingichka tolalar (chegara keskin bo'lmaydi)
+    y, z, ax = ce[:, 1], ce[:, 2], np.abs(ce[:, 0]); ch = (e > -1.5) * (e < 7) * np.exp(-((e - 1.5) / 3.) ** 2)
+    for n, w, old in ((330, ch * (y < -22) * (z > 48), True), (260, ch * (y >= -26) * (y < 6) * (z > -18) * (z < 66), False)):
+        p = ar * w; p /= p.sum()
+        for i in rg.choice(len(F), n, p=p):
+            q = rg.dirichlet((1, 1, 1)) @ T[i]; q, nn = near(bv, q); m = (q - [0, c['y0'], c['ez']]) * 1000; s = np.sign(m[0]) or 1; k = 6; a_ = min(1, abs(m[0]) / 60)
+            d = nz((np.array([s * lerp(.12, .75, a_), .1, lerp(1., .55, a_)]) if old else np.array([.1 * s, .75, -.45])) + rg.normal(size=3) * .24); L = rg.uniform(.010, .026) if old else rg.uniform(.007, .014); H = rg.uniform(.0004, .0016); P, Q = [], []
+            for j in range(k): a = j / (k - 1); d = nz(d - nn * d.dot(nn)); P.append(q + nn * (.0005 + H * np.sin(np.pi * a * .9))); Q.append(nn); q, nn = near(bv, q + d * L / (k - 1))
+            tola(r, P, Q, rg.uniform(.0004, .0008), rg)
     return r
 def cards_f(o, c, bn, seed=6):
     """Qiz: silliq sochdan chiqib turgan yakka tolalar, tugun atrofidagi tolalar, chakkadan osilgan uzun to'lqinli tolalar (05, 08-rasm)"""
