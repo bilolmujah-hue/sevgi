@@ -303,6 +303,38 @@ export function butaTex() {
   return t;
 }
 
+/** O'yma panjara naqshi (51: balkon va friz): sakkiz qirrali gul, takrorlanadi */
+export function ornamentTex() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const x = c.getContext('2d');
+  x.fillStyle = '#e3d3b4';
+  x.fillRect(0, 0, 256, 256);
+  const chiz = (dx, dy, rang) => {
+    x.save();
+    x.translate(dx, dy);
+    x.fillStyle = rang;
+    for (const [cx, cy] of [[64, 64], [192, 64], [64, 192], [192, 192]]) {
+      for (let i = 0; i < 8; i++) {
+        x.save();
+        x.translate(cx, cy);
+        x.rotate((i * Math.PI) / 4);
+        x.beginPath(); x.moveTo(0, 13); x.quadraticCurveTo(15, 30, 0, 50); x.quadraticCurveTo(-15, 30, 0, 13); x.fill();
+        x.restore();
+      }
+      for (const [a, b] of [[-58, -58], [58, -58], [-58, 58], [58, 58]]) { x.beginPath(); x.moveTo(cx + a, cy + b * 0.42); x.lineTo(cx + a * 0.42, cy + b); x.lineTo(cx + a, cy + b); x.fill(); }
+    }
+    x.restore();
+  };
+  chiz(-2, -2, '#fff2d6');
+  chiz(1.5, 1.5, '#8d7a5b');
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
 /** Donador granit: mayda dog'li takrorlanadigan tekstura */
 export function granitTex() {
   const c = document.createElement('canvas');

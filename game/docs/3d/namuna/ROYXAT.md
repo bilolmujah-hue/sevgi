@@ -30,9 +30,9 @@ Holat: **kutmoqda** / **qilinmoqda** / **tayyor** / **to'silgan**. "Yetmagani" �
 | 21 | taxi-side | taksi shakli (yon) | tayyor | 3D kuzov 3 kontur kesishmasidan; chiroq/panjara detali haqiqiy sirtdagi tekstura. Kamchilik: eshik choklari geometriya emas, chizma |
 | 22 | taxi-front | taksi (old) | tayyor | 3D kuzov 3 kontur kesishmasidan; chiroq/panjara detali haqiqiy sirtdagi tekstura. Kamchilik: eshik choklari geometriya emas, chizma |
 | 23 | taxi-rear | taksi (orqa) | tayyor | 3D kuzov 3 kontur kesishmasidan; chiroq/panjara detali haqiqiy sirtdagi tekstura. Kamchilik: eshik choklari geometriya emas, chizma |
-| 24 | cafe | kafe fasadi | kutmoqda | |
-| 25 | bench-lamp | skameyka va fonar | kutmoqda | |
-| 26 | street-night | tungi ko'cha kadri, ho'l yo'lak | kutmoqda | |
+| 24 | cafe | kafe fasadi | tayyor | haqiqiy geometriya (`binolar.js`), `A5/kafe.jpg`. Kam joyi: ichkari sodda (4.6 m, mijoz yo'q), oynada ko'cha aksi yo'q |
+| 25 | bench-lamp | skameyka va fonar | tayyor | `jihoz.js`, `A5/skameyka.jpg`, `A5/fonar.jpg`. Kam joyi: cho'yan naqshi namunadagidan soddaroq |
+| 26 | street-night | tungi ko'cha kadri, ho'l yo'lak | tayyor | `holYer.js`, `A5/tun-kafe.jpg`, `A5/tun-yolak.jpg`. Kam joyi: yerda faqat chiroq va vitrina yorug'i aks etadi, bino va odam aksi yo'q |
 | 27 | living-room | mehmonxona kadri | kutmoqda | |
 | 28 | hug | quchoqlash pozasi, kunduzgi ko'cha kadri | tayyor | poza mos; ko'cha foni 2-bo'limda |
 | 29 | man-shaved | yigit yuz teksturasi (mo'ylovsiz) | kutmoqda | |
@@ -57,7 +57,7 @@ Holat: **kutmoqda** / **qilinmoqda** / **tayyor** / **to'silgan**. "Yetmagani" �
 | 48 | parquet | tekstura: parket | kutmoqda | |
 | 49 | bedroom | yotoqxona kadri | kutmoqda | |
 | 50 | kitchen | oshxona kadri | kutmoqda | |
-| 51 | facade | turar-joy fasadi | kutmoqda | |
+| 51 | facade | turar-joy fasadi | tayyor | `A5/turar-joy.jpg`. Kam joyi: lodjiyalar devordan chiqib turadi (namunada ichkariga kirgan), bino 9 qavat, 1-qavati do'konlar |
 | 52 | balcony | balkon panjarasi va manzara | kutmoqda | |
 | 53 | photo_…21-32-22 | ko'k sport sedan (yon) — yangi 3D model, ko'cha harakatiga | tayyor | 3D kuzov, belgisiz. Kamchilik: old panjara shakli namunaga yaqin, shu sinfdagi haqiqiy mashinani eslatadi |
 | 54 | photo_…21-32-44 | ko'k sport sedan (old) — yangi 3D model, ko'cha harakatiga | tayyor | 3D kuzov, belgisiz. Kamchilik: old panjara shakli namunaga yaqin, shu sinfdagi haqiqiy mashinani eslatadi |

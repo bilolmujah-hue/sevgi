@@ -142,16 +142,51 @@ export function createPeople(scene, { physics, quality, blocks, benches, lib, an
   }
 
   // ---------------------------------------------------------------- uzoq siluetlar
+  // Yengil odam shakli (~400 uchburchak): kiyim — instance rangi, teri/soch/shim — vertex rangi (a = 1).
+  // Oyoq-qo'l qadami shaderda, fazasi yurilgan yo'ldan: turgan odam oyog'ini qimirlatmaydi.
   const figGeo = (() => {
-    const body = new THREE.CapsuleGeometry(0.2, 0.95, 2, 6);
-    body.translate(0, 0.86, 0);
-    const head = new THREE.SphereGeometry(0.12, 6, 4);
-    head.translate(0, 1.58, 0);
-    const legs = new THREE.BoxGeometry(0.3, 0.5, 0.18);
-    legs.translate(0, 0.25, 0);
-    return mergeGeometries([body.toNonIndexed(), head.toNonIndexed(), legs.toNonIndexed()]);
+    const list = [];
+    const add = (g, hex, qism = 0) => {
+      const o = g.index ? g.toNonIndexed() : g;
+      const n = o.attributes.position.count;
+      const c = new THREE.Color(hex || '#ffffff');
+      const rang = new Float32Array(n * 4);
+      const qad = new Float32Array(n).fill(qism);
+      for (let i = 0; i < n; i++) rang.set([c.r, c.g, c.b, hex ? 1 : 0], i * 4);
+      o.setAttribute('aRang', new THREE.BufferAttribute(rang, 4));
+      o.setAttribute('aQadam', new THREE.BufferAttribute(qad, 1));
+      o.deleteAttribute('uv');
+      list.push(o);
+    };
+    const lathe = (pts, sx, sz) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 9).scale(sx, 1, sz);
+    add(lathe([[0.15, 0.82], [0.165, 0.95], [0.14, 1.08], [0.175, 1.28], [0.185, 1.38], [0.12, 1.46], [0.05, 1.49]], 1.12, 0.72));
+    add(new THREE.CylinderGeometry(0.045, 0.05, 0.12, 7).translate(0, 1.51, 0), '#b98768');
+    add(new THREE.SphereGeometry(0.098, 9, 7).scale(0.9, 1.18, 1).translate(0, 1.62, 0.01), '#c29274');
+    add(new THREE.SphereGeometry(0.106, 9, 6, 0, Math.PI * 2, 0, 1.75).scale(0.95, 1.12, 1.03).rotateX(-0.35).translate(0, 1.645, -0.012), '#1d1512');
+    for (const e of [-1, 1]) {
+      add(new THREE.CylinderGeometry(0.082, 0.052, 0.82, 7).translate(e * 0.085, 0.47, 0), '#23262e', e);
+      add(new THREE.BoxGeometry(0.085, 0.07, 0.24).translate(e * 0.085, 0.035, 0.04), '#15130f', e);
+      add(new THREE.CylinderGeometry(0.05, 0.036, 0.56, 6).rotateZ(e * 0.1).translate(e * 0.23, 1.13, 0), null, -e * 2);
+      add(new THREE.SphereGeometry(0.04, 6, 5).translate(e * 0.258, 0.83, 0.01), '#c29274', -e * 2);
+    }
+    return mergeGeometries(list);
   })();
   const figMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85 });
+  figMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 aRang;\nattribute float aQadam;')
+      .replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = mix(vColor.rgb, aRang.rgb, aRang.a);')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        if (aQadam != 0.0) {
+          float faza = (instanceMatrix[3].x + instanceMatrix[3].z) * 4.4;
+          float qol = step(1.5, abs(aQadam));
+          float b = sin(faza) * sign(aQadam) * mix(0.42, 0.34, qol);
+          float oq = mix(0.88, 1.4, qol);
+          float y = transformed.y - oq;
+          transformed.z += -y * sin(b);
+          transformed.y = oq + y * cos(b);
+        }`);
+  };
   const figures = new THREE.InstancedMesh(figGeo, figMat, Math.max(1, total));
   figures.frustumCulled = false;
   figures.castShadow = false;

@@ -30,7 +30,7 @@ export function loadPbr(name, quality) {
 }
 
 /** Oddiy (UV metrda) material uchun: repeat = 1 / tekstura qoplagan metr (uvScale hisobga olingan) */
-export function applyPbr(material, set, { repeat = 1, normalScale = 1, aoIntensity = 1, color = null } = {}) {
+export function applyPbr(material, set, { repeat = 1, normalScale = 1, aoIntensity = 1, color = null, yorug = 1 } = {}) {
   const clone = (t) => {
     const c = t.clone();
     c.repeat.set(repeat, repeat);
@@ -45,7 +45,8 @@ export function applyPbr(material, set, { repeat = 1, normalScale = 1, aoIntensi
   material.aoMap = arm;
   material.aoMapIntensity = aoIntensity;
   if (set.metal) material.metalnessMap = arm;
-  if (color) material.color.set(color);
+  // yorug: to'q teksturani o'rtacha yorqinligiga bo'lish (aks holda rang ikki marta qorayadi)
+  if (color) material.color.set(color).multiplyScalar(yorug);
   material.needsUpdate = true;
   return material;
 }

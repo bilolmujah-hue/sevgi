@@ -46,10 +46,12 @@ const SKY_FRAG = /* glsl */ `
 
     #ifdef SKY_STARS
     if (uNight > 0.01 && h > 0.0) {
-      vec3 cell = floor(d * 260.0);
-      float st = hash(cell);
-      float tw = 0.6 + 0.4 * sin(uTime * 2.0 + st * 40.0);
-      col += vec3(step(0.9965, st) * tw * uNight * smoothstep(0.0, 0.25, h) * 0.9);
+      // nuqtaviy yulduzlar: katak markaziga yaqin joy yonadi, shomda hali ko'rinmaydi
+      vec3 sq = d * 210.0;
+      float st = hash(floor(sq));
+      float tw = 0.7 + 0.3 * sin(uTime * 2.0 + st * 400.0);
+      float nuqta = 1.0 - smoothstep(0.08, 0.3, length(fract(sq) - 0.5));
+      col += vec3(0.85, 0.9, 1.0) * step(0.988, st) * nuqta * tw * smoothstep(0.8, 1.0, uNight) * smoothstep(0.05, 0.4, h) * (0.25 + 0.6 * fract(st * 1731.0));
     }
     #endif
 
@@ -305,7 +307,11 @@ const HDR_FRAG = /* glsl */ `
     vec3 c = vec3(0.0);
     if (uW.x > 0.001) c += samp(uDay, d, uRot.x, uK.x) * uW.x;
     if (uW.y > 0.001) c += samp(uDusk, d, uRot.y, uK.y) * uW.y;
-    if (uW.z > 0.001) c += samp(uNightTex, d, uRot.z, uK.z) * uW.z;
+    if (uW.z > 0.001) {
+      // tungi HDRI natriy chiroqlari sarg'ish-yashil: rangi so'ndiriladi, oyna va yo'l sariq bo'lib qolmaydi
+      vec3 n = samp(uNightTex, d, uRot.z, uK.z);
+      c += mix(vec3(dot(n, vec3(0.2126, 0.7152, 0.0722))), n, 0.25) * vec3(1.03, 0.98, 1.0) * uW.z;
+    }
     gl_FragColor = vec4(c * uTint * uIntensity, 1.0);
   }
 `;

@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { createRng } from './rng.js';
 import { box, groundQuad, facadeBox, facadeCylinder, tint } from './geometry.js';
 import { NEON } from './signs.js';
@@ -72,6 +73,18 @@ export function buildBlocks(blocks, ctx) {
       ];
       for (const [sx, sz, dx, dz, nx, nz, len] of sides) {
         const bays = Math.floor(len / bayW);
+        // tepa friz, tarnov quvurlari, deraza yonidagi konditsionerlar
+        buckets.add('ornament', box(sx + (dx * len) / 2 + nx * 0.05, y0 + h - 1.25, sz + nz * 0.05, len, 0.62, 0.1, 0.62), x, z);
+        for (let k = 0; k <= bays; k += 6) buckets.add('trim', box(sx + dx * Math.min(k * bayW + 0.12, len - 0.12) + nx * 0.1, y0, sz + nz * 0.1, 0.11, h - 0.5, 0.11), x, z);
+        for (let k = 0; k < bays; k++) {
+          if (((k + ox) % 8) % 3 === 1) continue;
+          for (let f = 0; f < floors; f++) {
+            if (!rng.chance(0.13)) continue;
+            const [ax, ay, az] = [sx + dx * (k + 0.5) * bayW + dx * 0.9, y0 + f * floorH + 0.28, sz + nz * 0.2];
+            buckets.add('konditsioner', box(ax, ay, az, 0.78, 0.52, 0.3), x, z);
+            buckets.add('konditsioner', tint(new THREE.CircleGeometry(0.2, 14).rotateY(nz > 0 ? 0 : Math.PI).translate(ax - 0.12, ay + 0.26, az + nz * 0.156), 0.06, 0.065, 0.07), x, z);
+          }
+        }
         for (let k = 0; k < bays; k++) {
           if (((k + ox) % 8) % 3 !== 1) continue;
           const cx = sx + dx * (k + 0.5) * bayW;
@@ -79,12 +92,22 @@ export function buildBlocks(blocks, ctx) {
           for (let f = 1; f < floors; f++) {
             if (((f + oy) % 8) % 4 === 3) continue; // ba'zi qavatlarda balkon yo'q (xilma-xillik)
             const fy = y0 + f * floorH;
-            const bw = bayW * 0.86;
-            const bd = 1.1;
-            buckets.add('trim', box(cx + nx * (bd / 2), fy, cz + nz * (bd / 2), nz ? bw : bd, 0.14, nz ? bd : bw), x, z);
-            buckets.add('trim', box(cx + nx * (bd - 0.05), fy + 0.14, cz + nz * (bd - 0.05), nz ? bw : 0.08, 1.0, nz ? 0.08 : bw), x, z);
-            for (const sd of [-1, 1])
-              buckets.add('trim', box(cx + nx * (bd / 2) + (nz ? sd * (bw / 2 - 0.04) : 0), fy + 0.14, cz + nz * (bd / 2) + (nz ? 0 : sd * (bw / 2 - 0.04)), nz ? 0.08 : bd, 1.0, nz ? bd : 0.08), x, z);
+            const bw = bayW * 0.9;
+            const bd = 0.85;
+            const B = (key, a, y, c, wA, hh, wC, uv) => buckets.add(key, box(cx + dx * a + nx * c, y, cz + dz * a + nz * c, nz ? wA : wC, hh, nz ? wC : wA, uv), x, z);
+            // lodjiya: plita, o'yma panjara, ikki yon devor (51)
+            B('trim', 0, fy - 0.06, bd / 2, bw, 0.16, bd);
+            B('ornament', 0, fy + 0.18, bd - 0.05, bw - 0.24, 0.72, 0.09, 0.72);
+            B('trim', 0, fy + 0.9, bd - 0.05, bw, 0.1, 0.16);
+            B('trim', 0, fy + 0.1, bd - 0.05, bw, 0.08, 0.13);
+            for (const sd of [-1, 1]) B('trim', sd * (bw / 2 - 0.06), fy + 0.1, bd / 2, 0.12, floorH - 0.16, bd);
+            const q = rng.range(0, 1);
+            if (q < 0.4) B('konditsioner', 0.95, fy + 1.75, 0.2, 0.8, 0.55, 0.3);
+            else if (q < 0.75) for (let u = 0; u < 3; u++) { // guldonlar
+              const a = -0.8 + u * 0.55;
+              buckets.add('konditsioner', tint(box(cx + dx * a + nx * (bd - 0.05), fy + 1.0, cz + dz * a + nz * (bd - 0.05), 0.22, 0.16, 0.22), 0.42, 0.16, 0.08), x, z);
+              buckets.add('konditsioner', tint(new THREE.IcosahedronGeometry(rng.range(0.17, 0.25), 1).translate(cx + dx * a + nx * (bd - 0.05), fy + 1.3, cz + dz * a + nz * (bd - 0.05)), 0.09, rng.range(0.18, 0.26), 0.05), x, z);
+            }
           }
         }
       }
@@ -320,10 +343,17 @@ export function buildBlocks(blocks, ctx) {
       const pz = f.z - f.nz * 7;
       const restX = b.cx - 18;
       const clubX = b.cx + 18;
-      podium(restX, pz, 18, 12, 7);
-      buckets.add('awning', box(restX, CURB_H + 3.6, pz + f.nz * 7, 18, 0.2, 2.4), restX, pz);
-      signs.add('oqshom', restX, CURB_H + 5.4, pz + f.nz * 6.1, f.nx, f.nz, 2.0, NEON.gold, { reflect: true, intensity: 1.2 });
-      entrance('cafe', '"Oqshom" kafesi', restX, pz + f.nz * 6, f.nx, f.nz);
+      // kafe (A5 24): g'isht fasad, yoysimon oynalar, ichida stollar — haqiqiy geometriya (binolar.js)
+      const kz = pz + f.nz * 6;
+      ctx.kafeJoy.push({ x: restX, z: kz, nx: f.nx, nz: f.nz });
+      collider(restX, CURB_H, pz, 18, 5.3, 12);
+      ctx.doors.push({ id: 'cafe', label: '"Oqshom" kafesi', x: restX, z: kz + f.nz * 1.1, nx: f.nx, nz: f.nz, faceX: restX, faceZ: kz });
+      signs.add('oqshom', restX, CURB_H + 6.05, kz + f.nz * 0.1, f.nx, f.nz, 1.15, NEON.gold, { reflect: false, intensity: 1.0 });
+      for (const s of [-1, 1]) {
+        for (const e of [8.42, 2.12]) props.wallLamp(restX + s * e, CURB_H + 3.0, kz + f.nz * (e > 5 ? 0.27 : 0.18), Math.atan2(f.nx, f.nz));
+        for (const e of [8.42, 2.75]) props.planter(restX + s * e, kz + f.nz * 0.72, 0);
+        for (const e of [4, 6.6]) ctx.vitrinalar.push([restX + s * e, CURB_H + 2, kz + f.nz * 0.4]);
+      }
       building(clubX, pz, 16, 12, 8, 'brick', { floorH: 4 });
       signs.add('neon', clubX, CURB_H + 5.6, pz + f.nz * 6.1, f.nx, f.nz, 2.2, NEON.pink, { reflect: true, flicker: true, intensity: 1.3 });
       signs.add('bar', clubX + 7.4, CURB_H + 4.5, pz + f.nz * 6.1, f.nx, f.nz, 0.9, NEON.cyan, { reflect: true });

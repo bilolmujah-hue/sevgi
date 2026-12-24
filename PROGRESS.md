@@ -145,10 +145,10 @@ Izoh (1 va 4): uxlash pozasi yangi modelda alohida kadr bilan tekshirilmagan (3.
 - [x] 2.2 Chinor: barg atlasi, po'stloq, uzoqdagi daraxt
 - [x] 2.3 Taksi, sedan, avtobus (Blender)
 - [x] 2.3b Yangi 3 mashina (53–61): ko'k sport sedan, qora hashamatli sedan, oq elektr fastbek — alohida 3D model, ko'cha harakatiga (Spark, Damas va yuk mashinasiga namuna yo'q: harakatdan olindi; Damas va yuk mashinasi eski quti ko'rinishida, Damas oynasi kuzov rangida ko'rinadi)
-- [ ] 2.4 Skameyka, fonar, tuvak, buta
-- [ ] 2.5 Kafe va turar-joy fasadi, vitrinalar
-- [ ] 2.6 Teleminora, moviy gumbaz
-- [ ] 2.7 Yorug'lik: kun, shom, tun (ho'l yo'lak)
+- [x] 2.4 Skameyka, fonar, tuvak, buta
+- [x] 2.5 Kafe va turar-joy fasadi, vitrinalar
+- [x] 2.6 Teleminora, moviy gumbaz
+- [x] 2.7 Yorug'lik: kun, shom, tun (ho'l yo'lak)
 
 **3. Uy**
 - [ ] 3.1 Mehmonxona  - [ ] 3.2 Yotoqxona  - [ ] 3.3 Oshxona  - [ ] 3.4 Balkon  - [ ] 3.5 Eski funksiyalar sinovi
