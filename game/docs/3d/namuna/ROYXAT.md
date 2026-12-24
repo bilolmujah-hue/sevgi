@@ -1,6 +1,6 @@
 # A5 namuna rasmlari ro'yxati
 
-Asl rasmlar: `Desktop\A5` (52 ta). Siqilgan nusxasi (900 px): `a5/`. Oldingi A3 rasmlari tavsifi: `NAMUNA.md`.
+Asl rasmlar: `Desktop\A5` (52 ta + keyin 9 ta). Siqilgan nusxasi (900 px): `a5/`. Oldingi A3 rasmlari tavsifi: `NAMUNA.md`.
 Rasm — namuna: odam, mashina va bino haqiqiy 3D. Tekstura manbasi bo'lganlari "tekstura" deb belgilangan.
 
 Holat: **kutmoqda** / **qilinmoqda** / **tayyor** / **to'silgan**. "Yetmagani" — namunadan ochiq farqlar.
@@ -59,5 +59,16 @@ Holat: **kutmoqda** / **qilinmoqda** / **tayyor** / **to'silgan**. "Yetmagani" �
 | 50 | kitchen | oshxona kadri | kutmoqda | |
 | 51 | facade | turar-joy fasadi | kutmoqda | |
 | 52 | balcony | balkon panjarasi va manzara | kutmoqda | |
+| 53 | photo_…21-32-22 | ko'k sport sedan (yon) — yangi 3D model, ko'cha harakatiga | kutmoqda | |
+| 54 | photo_…21-32-44 | ko'k sport sedan (old) — yangi 3D model, ko'cha harakatiga | kutmoqda | |
+| 55 | photo_…21-33-13 | ko'k sport sedan (orqa) — yangi 3D model, ko'cha harakatiga | kutmoqda | |
+| 56 | photo_…21-34-02 | qora hashamatli sedan (yon) — yangi 3D model, ko'cha harakatiga | kutmoqda | |
+| 57 | photo_…21-34-24 | qora hashamatli sedan (old) — yangi 3D model, ko'cha harakatiga | kutmoqda | |
+| 58 | photo_…21-34-54 | qora hashamatli sedan (orqa) — yangi 3D model, ko'cha harakatiga | kutmoqda | |
+| 59 | photo_…21-35-08 | oq elektr fastbek (yon) — yangi 3D model, ko'cha harakatiga | kutmoqda | |
+| 60 | photo_…21-36-30 | oq elektr fastbek (old) — yangi 3D model, ko'cha harakatiga | kutmoqda | |
+| 61 | photo_…21-36-39 | oq elektr fastbek (orqa) — yangi 3D model, ko'cha harakatiga | kutmoqda | |
+
+53–61 keyin qo'shildi (2026-12-24): taksi va oq sedanning boshqa tomoni emas, uchta yangi mashina. Shakli Blender'da yasaladi, rasm yopishtirilmaydi, brend belgisi qo'yilmaydi.
 
 Qo'shimcha: `kiyimlar.jpg` (A3 papkasidan) — shkafdagi 6 obraz.

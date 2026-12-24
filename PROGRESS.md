@@ -142,6 +142,7 @@ Qoida: tasdiq kutilmaydi; har qadam commit, har bo'lim push; oxirida PR (merge v
 - [ ] 2.1 Choksiz teksturalar (yo'lak, g'isht, asfalt) + normal/roughness
 - [ ] 2.2 Chinor: barg atlasi, po'stloq, uzoqdagi daraxt
 - [ ] 2.3 Taksi, sedan, avtobus (Blender)
+- [ ] 2.3b Yangi 3 mashina (53–61): ko'k sport sedan, qora hashamatli sedan, oq elektr fastbek — alohida 3D model, ko'cha harakatiga
 - [ ] 2.4 Skameyka, fonar, tuvak, buta
 - [ ] 2.5 Kafe va turar-joy fasadi, vitrinalar
 - [ ] 2.6 Teleminora, moviy gumbaz
