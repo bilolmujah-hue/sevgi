@@ -58,17 +58,33 @@ export const SPECS = {
   taxi: {
     label: 'Taksi', kind: 'sedan', taxi: true, len: 4.48, w: 1.73, h: 1.51, clear: 0.32, belt: 0.98, hood: 1.05, trunk: 0.95,
     wheelZ: [1.32, -1.29], r: 0.31, track: 1.48, floor: 0.38, seats: [{ x: 0.38, y: 0.27, z: -0.08 }, { x: -0.38, y: 0.27, z: -0.08 }],
-    mass: 1150, power: 2000, vmax: 44, drive: 'F', colors: [['#f2c230', 1]],
+    mass: 1150, power: 2000, vmax: 44, drive: 'F', colors: [['#f5b800', 1]],
   },
   bus: {
     label: 'Avtobus', kind: 'bus', len: 10.6, w: 2.45, h: 3.0, clear: 0.34, belt: 1.25, hood: 0, trunk: 0,
     wheelZ: [3.55, -2.6], r: 0.48, track: 2.05, floor: 0.6, seats: [{ x: 0.75, y: 0.42, z: 4.3 }, { x: -0.6, y: 0.42, z: 2.6 }],
-    mass: 9000, power: 9000, vmax: 22, drive: 'R', colors: [[WHITE, 0.5], ['#2f8a4a', 0.3], ['#e8c547', 0.2]],
+    mass: 9000, power: 9000, vmax: 22, drive: 'R', colors: [['#0f9a4c', 1]],
   },
   truck: {
     label: 'Yuk mashinasi', kind: 'truck', len: 6.6, w: 2.1, h: 3.05, clear: 0.36, belt: 1.55, hood: 0, trunk: 0,
     wheelZ: [2.35, -1.6], r: 0.42, track: 1.7, floor: 0.95, seats: [{ x: 0.5, y: 0.4, z: 2.45 }, { x: -0.5, y: 0.4, z: 2.45 }],
     mass: 4500, power: 6000, vmax: 26, drive: 'R', colors: [[WHITE, 0.5], [BLUE, 0.25], [GREY, 0.15], [RED, 0.1]],
+  },
+  // A5 (53-61): uch yangi mashina. O'lchamlar yuklangan modeldan olinadi (models.js)
+  sport: {
+    label: 'Sport sedan', kind: 'sedanSleek', len: 4.97, w: 1.94, h: 1.5, clear: 0.24, belt: 0.95, hood: 1.4, trunk: 0.9,
+    wheelZ: [1.59, -1.46], r: 0.38, track: 1.68, floor: 0.32, seats: [{ x: 0.37, y: 0.3, z: -0.06 }, { x: -0.37, y: 0.3, z: -0.06 }],
+    mass: 1900, power: 4600, vmax: 66, drive: 'R', colors: [['#0a18a8', 0.7], [BLACK, 0.15], [WHITE, 0.15]],
+  },
+  hashamat: {
+    label: 'Hashamatli sedan', kind: 'sedanSleek', len: 5.25, w: 1.98, h: 1.55, clear: 0.24, belt: 0.98, hood: 1.4, trunk: 0.9,
+    wheelZ: [1.69, -1.52], r: 0.38, track: 1.72, floor: 0.32, seats: [{ x: 0.37, y: 0.3, z: -0.06 }, { x: -0.37, y: 0.3, z: -0.06 }],
+    mass: 2100, power: 3900, vmax: 60, drive: 'R', colors: [['#0b0b0d', 0.75], ['#10151f', 0.15], ['#17110f', 0.1]],
+  },
+  elektr: {
+    label: 'Elektr fastbek', kind: 'sedanSleek', len: 4.8, w: 1.92, h: 1.5, clear: 0.22, belt: 0.95, hood: 1.2, trunk: 0.7,
+    wheelZ: [1.5, -1.49], r: 0.38, track: 1.66, floor: 0.3, seats: [{ x: 0.37, y: 0.3, z: -0.06 }, { x: -0.37, y: 0.3, z: -0.06 }],
+    mass: 2050, power: 4200, vmax: 55, drive: 'R', colors: [[WHITE, 0.6], [GREY, 0.2], [BLUE, 0.1], [BLACK, 0.1]],
   },
 };
 
@@ -76,10 +92,10 @@ export const MODEL_IDS = Object.keys(SPECS);
 
 /** Yo'l harakatidagi taqsimot (Toshkent ko'chalari: Cobalt, Nexia, Damas, Spark ko'p) */
 export const TRAFFIC_MIX = [
-  ['cobalt', 0.24], ['nexia', 0.18], ['gentra', 0.13], ['spark', 0.12], ['damas', 0.1], ['malibu', 0.07], ['taxi', 0.1], ['truck', 0.06],
+  ['cobalt', 0.2], ['nexia', 0.18], ['gentra', 0.16], ['taxi', 0.14], ['elektr', 0.13], ['sport', 0.09], ['hashamat', 0.1],
 ];
 /** Yo'l chetida turgan mashinalar */
-export const PARKED_MIX = [['cobalt', 0.26], ['nexia', 0.2], ['gentra', 0.15], ['spark', 0.15], ['damas', 0.1], ['malibu', 0.1], ['taxi', 0.04]];
+export const PARKED_MIX = [['cobalt', 0.25], ['nexia', 0.22], ['gentra', 0.21], ['elektr', 0.12], ['sport', 0.07], ['hashamat', 0.08], ['taxi', 0.05]];
 
 export function pickWeighted(list, r) {
   let acc = 0;

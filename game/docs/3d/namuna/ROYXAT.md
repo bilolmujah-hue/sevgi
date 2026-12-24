@@ -22,14 +22,14 @@ Holat: **kutmoqda** / **qilinmoqda** / **tayyor** / **to'silgan**. "Yetmagani" �
 | 13 | navy-knit | tekstura: ko'k trikotaj | kutmoqda | |
 | 14 | rose-knit | tekstura: pushti trikotaj | kutmoqda | |
 | 15 | black-denim | tekstura: qora jinsi | kutmoqda | |
-| 16 | bark | tekstura: chinor po'stlog'i | kutmoqda | |
-| 17 | paving | tekstura: yo'lak (chetida chok bor) | kutmoqda | |
-| 18 | brick | tekstura: g'isht | kutmoqda | |
-| 19 | asphalt | tekstura: asfalt | kutmoqda | |
-| 20 | leaves | tekstura: chinor bargi atlasi | kutmoqda | |
-| 21 | taxi-side | taksi shakli (yon) | kutmoqda | |
-| 22 | taxi-front | taksi (old) | kutmoqda | |
-| 23 | taxi-rear | taksi (orqa) | kutmoqda | |
+| 16 | bark | tekstura: chinor po'stlog'i | tayyor | choksiz plitka + normal; dog'lar namunadan |
+| 17 | paving | tekstura: yo'lak (chetida chok bor) | tayyor | choksiz plitka (chok olib tashlandi) |
+| 18 | brick | tekstura: g'isht | tayyor | choksiz plitka |
+| 19 | asphalt | tekstura: asfalt | tayyor | choksiz plitka |
+| 20 | leaves | tekstura: chinor bargi atlasi | tayyor | 2×2 shox-barg atlasi |
+| 21 | taxi-side | taksi shakli (yon) | tayyor | 3D kuzov 3 kontur kesishmasidan; chiroq/panjara detali haqiqiy sirtdagi tekstura. Kamchilik: eshik choklari geometriya emas, chizma |
+| 22 | taxi-front | taksi (old) | tayyor | 3D kuzov 3 kontur kesishmasidan; chiroq/panjara detali haqiqiy sirtdagi tekstura. Kamchilik: eshik choklari geometriya emas, chizma |
+| 23 | taxi-rear | taksi (orqa) | tayyor | 3D kuzov 3 kontur kesishmasidan; chiroq/panjara detali haqiqiy sirtdagi tekstura. Kamchilik: eshik choklari geometriya emas, chizma |
 | 24 | cafe | kafe fasadi | kutmoqda | |
 | 25 | bench-lamp | skameyka va fonar | kutmoqda | |
 | 26 | street-night | tungi ko'cha kadri, ho'l yo'lak | kutmoqda | |
@@ -46,11 +46,11 @@ Holat: **kutmoqda** / **qilinmoqda** / **tayyor** / **to'silgan**. "Yetmagani" �
 | 37 | woman-crown | qiz sochi tepasi, tugun | kutmoqda | |
 | 38 | dark-hair | tekstura: qora soch tutamlari (alpha) | kutmoqda | |
 | 39 | copper-hair | tekstura: mis soch tutamlari (alpha) | kutmoqda | |
-| 40 | sedan-side | oq sedan shakli (yon) | kutmoqda | |
-| 41 | sedan-front | oq sedan (old) | kutmoqda | |
-| 42 | sedan-rear | oq sedan (orqa) | kutmoqda | |
-| 43 | bus-side | avtobus (yon) | kutmoqda | |
-| 44 | bus-front | avtobus (old) | kutmoqda | |
+| 40 | sedan-side | oq sedan shakli (yon) | tayyor | 3D kuzov; nexia va cobalt shu kuzovda. Kamchilik: ikkala nom bir xil ko'rinadi |
+| 41 | sedan-front | oq sedan (old) | tayyor | 3D kuzov; nexia va cobalt shu kuzovda. Kamchilik: ikkala nom bir xil ko'rinadi |
+| 42 | sedan-rear | oq sedan (orqa) | tayyor | 3D kuzov; nexia va cobalt shu kuzovda. Kamchilik: ikkala nom bir xil ko'rinadi |
+| 43 | bus-side | avtobus (yon) | tayyor | 3D kuzov, salon, tutqichlar. Kamchilik: chap tomonda ham eshik bor (chap yon rasmi yo'q) |
+| 44 | bus-front | avtobus (old) | tayyor | tablo "28 CHORSU". Kamchilik: orqa tomoni namunada yo'q, o'zimiz chizdik |
 | 45 | sofa | burchak divan, yostiqlar, yopinchiq | kutmoqda | |
 | 46 | suzani | tekstura: devor so'zanasi | kutmoqda | |
 | 47 | carpet | tekstura: gilam | kutmoqda | |
@@ -59,15 +59,15 @@ Holat: **kutmoqda** / **qilinmoqda** / **tayyor** / **to'silgan**. "Yetmagani" �
 | 50 | kitchen | oshxona kadri | kutmoqda | |
 | 51 | facade | turar-joy fasadi | kutmoqda | |
 | 52 | balcony | balkon panjarasi va manzara | kutmoqda | |
-| 53 | photo_…21-32-22 | ko'k sport sedan (yon) — yangi 3D model, ko'cha harakatiga | kutmoqda | |
-| 54 | photo_…21-32-44 | ko'k sport sedan (old) — yangi 3D model, ko'cha harakatiga | kutmoqda | |
-| 55 | photo_…21-33-13 | ko'k sport sedan (orqa) — yangi 3D model, ko'cha harakatiga | kutmoqda | |
-| 56 | photo_…21-34-02 | qora hashamatli sedan (yon) — yangi 3D model, ko'cha harakatiga | kutmoqda | |
-| 57 | photo_…21-34-24 | qora hashamatli sedan (old) — yangi 3D model, ko'cha harakatiga | kutmoqda | |
-| 58 | photo_…21-34-54 | qora hashamatli sedan (orqa) — yangi 3D model, ko'cha harakatiga | kutmoqda | |
-| 59 | photo_…21-35-08 | oq elektr fastbek (yon) — yangi 3D model, ko'cha harakatiga | kutmoqda | |
-| 60 | photo_…21-36-30 | oq elektr fastbek (old) — yangi 3D model, ko'cha harakatiga | kutmoqda | |
-| 61 | photo_…21-36-39 | oq elektr fastbek (orqa) — yangi 3D model, ko'cha harakatiga | kutmoqda | |
+| 53 | photo_…21-32-22 | ko'k sport sedan (yon) — yangi 3D model, ko'cha harakatiga | tayyor | 3D kuzov, belgisiz. Kamchilik: old panjara shakli namunaga yaqin, shu sinfdagi haqiqiy mashinani eslatadi |
+| 54 | photo_…21-32-44 | ko'k sport sedan (old) — yangi 3D model, ko'cha harakatiga | tayyor | 3D kuzov, belgisiz. Kamchilik: old panjara shakli namunaga yaqin, shu sinfdagi haqiqiy mashinani eslatadi |
+| 55 | photo_…21-33-13 | ko'k sport sedan (orqa) — yangi 3D model, ko'cha harakatiga | tayyor | 3D kuzov, belgisiz. Kamchilik: old panjara shakli namunaga yaqin, shu sinfdagi haqiqiy mashinani eslatadi |
+| 56 | photo_…21-34-02 | qora hashamatli sedan (yon) — yangi 3D model, ko'cha harakatiga | tayyor | 3D kuzov, belgisiz, faqat to'q ranglar. Kamchilik: yelkasida ingichka oq aks chizig'i qolgan; panjara shakli haqiqiy mashinani eslatadi |
+| 57 | photo_…21-34-24 | qora hashamatli sedan (old) — yangi 3D model, ko'cha harakatiga | tayyor | 3D kuzov, belgisiz, faqat to'q ranglar. Kamchilik: yelkasida ingichka oq aks chizig'i qolgan; panjara shakli haqiqiy mashinani eslatadi |
+| 58 | photo_…21-34-54 | qora hashamatli sedan (orqa) — yangi 3D model, ko'cha harakatiga | tayyor | 3D kuzov, belgisiz, faqat to'q ranglar. Kamchilik: yelkasida ingichka oq aks chizig'i qolgan; panjara shakli haqiqiy mashinani eslatadi |
+| 59 | photo_…21-35-08 | oq elektr fastbek (yon) — yangi 3D model, ko'cha harakatiga | tayyor | 3D kuzov, belgisiz. Kamchilik: oldingi oyna yoni ustunida namunadagi aks izlari bor |
+| 60 | photo_…21-36-30 | oq elektr fastbek (old) — yangi 3D model, ko'cha harakatiga | tayyor | 3D kuzov, belgisiz. Kamchilik: oldingi oyna yoni ustunida namunadagi aks izlari bor |
+| 61 | photo_…21-36-39 | oq elektr fastbek (orqa) — yangi 3D model, ko'cha harakatiga | tayyor | 3D kuzov, belgisiz. Kamchilik: oldingi oyna yoni ustunida namunadagi aks izlari bor |
 
 53–61 keyin qo'shildi (2026-12-24): taksi va oq sedanning boshqa tomoni emas, uchta yangi mashina. Shakli Blender'da yasaladi, rasm yopishtirilmaydi, brend belgisi qo'yilmaydi.
 

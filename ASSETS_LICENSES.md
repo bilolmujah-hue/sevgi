@@ -132,3 +132,13 @@ SOFTWARE.
 
 - Yuz teksturasi: foydalanuvchi bergan portret (`game/docs/3d/namuna/yigit-yuz.jpg`, Astra) proyeksiyasi + Rocketbox terisi (MIT). Portretning o'z litsenziyasi foydalanuvchidan.
 - Soch, mo'ylov, yoqa, botinka tagi, trikotaj va jinsi to'qimasi: o'zimiz yaratgan (`game/scripts/blender/yigit/`), tashqi asset yo'q.
+
+## A5 (foydalanuvchi bergan namuna rasmlardan o'zimiz qurganlar)
+
+| Fayl | Manba |
+|---|---|
+| `game/public/models/mashina/*` | geometriya: `game/scripts/blender/mashina/` (o'zimizniki); atlas: foydalanuvchining A5 rasmlaridan, brend belgilarisiz |
+| `game/public/textures/a5/*` | foydalanuvchining A5 rasmlaridan choksiz qilingan plitkalar (`game/scripts/kocha_tex.*`) |
+| Juftlik kiyimi, soch relyefi, mato plitkalari | o'zimiz qurgan, A5 rasmlari asosida |
+
+A5 rasmlarining asl muallifi/litsenziyasi noma'lum (foydalanuvchi bergan).

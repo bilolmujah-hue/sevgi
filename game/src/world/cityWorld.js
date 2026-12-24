@@ -18,7 +18,7 @@ export function createCityWorld(physics, quality, renderer, tod, { avatarLib = n
   let focus = null; // o'yinchi pozitsiyasi (oxirgi kadr; mashinada bo'lsa — mashina)
   let extraObstacles = null; // vehicles: qoldirilgan va sherik mashinalari
   const parkedDensity = quality.rank >= 2 ? 1 : quality.rank === 1 ? 0.75 : 0.5;
-  const carRenderer = createCarRenderer(scene, { maxCars: quality.cars + 8 + 260, glowTex: city.glow, shadows: quality.shadows });
+  const carRenderer = createCarRenderer(scene, { maxCars: quality.cars + 8 + 260, glowTex: city.glow, shadows: quality.shadows, quality });
   const traffic = createTraffic(scene, {
     physics,
     quality,
@@ -41,7 +41,7 @@ export function createCityWorld(physics, quality, renderer, tod, { avatarLib = n
     city.ground.update(dt, camera);
     traffic.update(dt);
     parked.update(dt, camera.position);
-    carRenderer.update(tod.state.night);
+    carRenderer.update(tod.state.night, camera.position);
     people.update(dt);
   }
 
