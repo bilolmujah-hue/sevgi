@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { KINDS, yawOf } from './catalog.js';
 import { instance, rugMaterial, paintingTexture } from './assets.js';
+import * as BUYUM from './buyum.js';
+import { buyumMatlari, meshlar, gilamMat } from './mato.js';
 
 // Ko'chiriladigan mebel: serverdagi ro'yxat ({id, kind, x, z, r}) bo'yicha sahnada quriladi.
 // Har buyumda: model (yoki protsedural shakl), kontakt soyasi, fizik to'siq, o'tirish joylari.
@@ -15,7 +17,10 @@ export function createFurniture({ group, physics, origin, ay, mats, quality, tvS
   function addCollider(it, obj, foot, height) {
     const [w, d] = foot;
     const yaw = yawOf(it.r);
-    return [physics.addBox({ x: origin.x + it.x, y: origin.y + ay + height / 2, z: origin.z + it.z }, { x: w / 2, y: height / 2, z: d / 2 }, yaw)];
+    const out = [];
+    const q = KINDS[it.kind].qoshimcha; // shezlong: ikkinchi to'siq [x, z, w, d]
+    if (q) out.push(physics.addBox({ x: origin.x + it.x + q[0] * Math.cos(yaw) + q[1] * Math.sin(yaw), y: origin.y + ay + height / 2, z: origin.z + it.z - q[0] * Math.sin(yaw) + q[1] * Math.cos(yaw) }, { x: q[2] / 2, y: height / 2, z: q[3] / 2 }, yaw));
+    return [...out, physics.addBox({ x: origin.x + it.x, y: origin.y + ay + height / 2, z: origin.z + it.z }, { x: w / 2, y: height / 2, z: d / 2 }, yaw)];
   }
 
   function shadowFor(foot, round = false) {
@@ -28,20 +33,10 @@ export function createFurniture({ group, physics, origin, ay, mats, quality, tvS
     return s;
   }
 
+  const bm = buyumMatlari(quality);
   function lampObject() {
-    const g = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.04, 20), mats.darkSteel);
-    base.position.y = 0.02;
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1.45, 8), mats.steel);
-    pole.position.y = 0.76;
-    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.24, 0.3, 24, 1, true), mats.lampShade);
-    shade.position.y = 1.55;
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), mats.bulb);
-    bulb.position.y = 1.5;
-    // nur — uy chiroqlari puli orqali (home/index.js), bu yerda alohida PointLight yo'q
-    for (const o of [base, pole]) o.castShadow = true;
-    g.add(base, pole, shade, bulb);
-    g.userData.shade = shade;
+    const g = meshlar(BUYUM.torsher(), bm, { alohida: ['soya', 'nur'] });
+    g.userData.shade = { material: g.userData.alohida.soya }; // nur — uy chiroqlari puli orqali (home/index.js)
     return g;
   }
 
@@ -65,7 +60,17 @@ export function createFurniture({ group, physics, origin, ay, mats, quality, tvS
     const k = KINDS[it.kind];
     if (!k) return null;
     const root = new THREE.Group();
-    if (k.model) {
+    if (k.buyum) {
+      const o = meshlar(BUYUM[k.buyum](), bm);
+      if (k.wall) o.position.y = k.y;
+      root.add(o);
+    } else if (k.gilam) {
+      const [w, d] = k.size;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.014, d), gilamMat(quality));
+      m.position.y = 0.007;
+      m.receiveShadow = true;
+      root.add(m);
+    } else if (k.model) {
       const o = await instance(k.model);
       o.scale.setScalar(k.scale || 1);
       root.add(o);
@@ -74,13 +79,6 @@ export function createFurniture({ group, physics, origin, ay, mats, quality, tvS
         root.add(st);
         o.position.y = 0.62;
         o.scale.setScalar(0.62);
-      }
-      if (k.pillows) {
-        const p = await instance('throw_pillows_01');
-        p.name = 'yostiq';
-        p.position.set(0, 0.44, -0.12);
-        p.scale.setScalar(1.15);
-        root.add(p);
       }
     } else if (k.rug) {
       const [w, d] = k.size;

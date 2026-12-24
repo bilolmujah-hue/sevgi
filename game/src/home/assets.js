@@ -37,6 +37,32 @@ export async function instance(name) {
   return t.clone(true);
 }
 
+/** Oq marmar: mayin kulrang tomirlar (50) */
+function marmarTex() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#efebe4';
+  g.fillRect(0, 0, 512, 512);
+  let s = 5;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 26; i++) {
+    g.strokeStyle = `rgba(${150 + r() * 30},${138 + r() * 20},${124 + r() * 20},${0.06 + r() * 0.2})`;
+    g.lineWidth = 0.6 + r() * (i < 6 ? 7 : 1.6);
+    g.filter = i < 6 ? 'blur(5px)' : 'blur(0.6px)';
+    let [x, y] = [r() * 512, r() * 512];
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let k = 0; k < 14; k++) g.lineTo((x += 14 + r() * 34), (y += (r() - 0.35) * 46));
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+
 let mats = null;
 /** Uy materiallari: darhol yaratiladi (rang bilan), PBR teksturalar yuklangach almashadi */
 export function homeMaterials(quality) {
@@ -52,7 +78,7 @@ export function homeMaterials(quality) {
     velvet: std({ color: '#3f5f70', roughness: 0.9 }),
     linen: std({ color: '#f1ece2', roughness: 0.95 }),
     blanket: std({ color: '#9a3b3b', roughness: 0.95 }),
-    curtain: std({ color: '#d9c7a6', roughness: 0.95, side: THREE.DoubleSide }),
+    curtain: std({ color: '#b59676', roughness: 0.95, side: THREE.DoubleSide }),
     kitchenWood: std({ color: '#c09a6e', roughness: 0.55 }),
     cabinetWhite: std({ color: '#f3f1ec', roughness: 0.35 }),
     steel: std({ color: '#c8ccd0', metalness: 0.9, roughness: 0.28 }),
@@ -62,6 +88,11 @@ export function homeMaterials(quality) {
     rail: std({ color: '#3a3d42', metalness: 0.8, roughness: 0.35 }),
     balconyFloor: std({ color: '#9a958c', roughness: 0.9 }),
     woodDark: std({ color: '#5e4330', roughness: 0.55 }),
+    qoraRom: std({ color: '#17181a', metalness: 0.5, roughness: 0.42 }),
+    karniz: std({ color: '#f6efe2', roughness: 0.7 }),
+    tyul: std({ color: '#fffaf0', roughness: 1, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false }),
+    plitkaBalkon: std({ color: '#b98a68', roughness: 0.6 }),
+    led: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.9, 1.1) }),
     lampShade: new THREE.MeshStandardMaterial({ color: '#fff3dc', emissive: new THREE.Color('#ffd9a0'), emissiveIntensity: 1.2, roughness: 1, side: THREE.DoubleSide }),
     bulb: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.8, 1.2) }),
     shadow: null, // kontakt soyasi (pastda)
@@ -83,15 +114,15 @@ export function homeMaterials(quality) {
     loadPbr(name, quality)
       .then((s) => applyPbr(mat, s, opts))
       .catch((e) => console.warn('[uy] tekstura', name, e));
-  set('rectangular_parquet', mats.parquet, { repeat: 1, color: '#ffffff' });
+  // 48: archa parket, 1.13 × 1.37 m bo'lak (UV: 1.6 m = 1)
+  set('a5/parket', mats.parquet, { repeat: [1.6 / 1.13, 1.6 / 1.37], color: '#cdb89a' });
   set('floor_tiles_06', mats.tile, { repeat: 1, color: '#ffffff' });
-  set('marble_01', mats.marble, { repeat: 1, color: '#ffffff' });
-  set('plastered_wall_04', mats.wall, { repeat: 0.8, color: '#fbf3e6', normalScale: 0.6 });
+  mats.marble.map = marmarTex();
+  set('plastered_wall_04', mats.wall, { repeat: 0.8, color: '#fbeedb', yorug: 2.9, normalScale: 0.25, aoIntensity: 0.3 });
   set('plastered_wall_04', mats.wallAccent, { repeat: 0.8, color: '#a9c1b3', normalScale: 0.6 });
   set('velour_velvet', mats.velvet, { repeat: 2, color: '#6f93a8' });
   set('rough_linen', mats.linen, { repeat: 2, color: '#ffffff' });
   set('rough_linen', mats.blanket, { repeat: 2, color: '#c25252' });
-  set('rough_linen', mats.curtain, { repeat: 1.5, color: '#efe0c2' });
   set('kitchen_wood', mats.kitchenWood, { repeat: 1, color: '#ffffff' });
   return mats;
 }

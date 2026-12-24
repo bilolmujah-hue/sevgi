@@ -33,7 +33,7 @@ export function loadPbr(name, quality) {
 export function applyPbr(material, set, { repeat = 1, normalScale = 1, aoIntensity = 1, color = null, yorug = 1 } = {}) {
   const clone = (t) => {
     const c = t.clone();
-    c.repeat.set(repeat, repeat);
+    c.repeat.set(...(Array.isArray(repeat) ? repeat : [repeat, repeat]));
     c.needsUpdate = true;
     return c;
   };

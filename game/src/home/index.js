@@ -5,6 +5,9 @@ import { createFurniture } from './furniture.js';
 import { createCityView } from './view.js';
 import { createTvMedia, createMusicPlayer, CHANNELS, TRACKS } from './media.js';
 import { KINDS, MODEL_FILES, yawOf } from './catalog.js';
+import { taom, piyola } from './buyum.js';
+import { buyumMatlari, meshlar } from './mato.js';
+import { Yigma } from '../world/city/jihoz.js';
 
 // O'yinchining uyi (podyezd interyeri ichida, 5-qavat): qo'zg'almas qism (shell), mebel
 // (furniture, serverdan), derazadan shahar (view), uy tizimlari: chiroqlar, pardalar, TV,
@@ -13,16 +16,37 @@ import { KINDS, MODEL_FILES, yawOf } from './catalog.js';
 // buildHome() — interyer quruvchisi chaqiradi; tashqi bog'lanish (server, UI, coop) home/life.js da.
 
 const LIGHTS = {
-  living: { at: [13.5, -1.5], i: 10, d: 11 },
+  living: { at: [13.5, -1.5], i: 9, d: 12 },
   kitchen: { at: [14.5, -8], i: 8, d: 9 },
   bed: { at: [8.5, -8], i: 6.5, d: 8 },
   bath: { at: [7.5, 0.5], i: 5, d: 6 },
   hall: { at: [7.5, -3], i: 4, d: 6 },
 };
 
+/** Xona ichi aksi (equirect): yorug' shift va devorlar, deraza, iliq pol — jez, chinni, lak shu bilan jonlanadi */
+function xonaAksi() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const g = c.getContext('2d');
+  const q = g.createLinearGradient(0, 0, 0, 128);
+  for (const [t, r] of [[0, '#f6e6cc'], [0.3, '#cdb391'], [0.5, '#a88c6c'], [0.62, '#7a5a3c'], [1, '#5a3c24']]) q.addColorStop(t, r);
+  g.fillStyle = q;
+  g.fillRect(0, 0, 256, 128);
+  g.filter = 'blur(3px)';
+  g.fillStyle = '#ffffff';
+  for (const [x, y, w, h] of [[20, 30, 16, 12], [118, 12, 26, 10], [200, 26, 14, 14]]) g.fillRect(x, y, w, h);
+  g.fillStyle = '#3a4668';
+  g.fillRect(60, 44, 34, 24);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  return t;
+}
+
 export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
   const m = homeMaterials(quality);
-  const shell = buildShell(scene, b, m, ay);
+  const shell = buildShell(scene, b, m, ay, quality);
   const A = shell.anchors;
   const content = shell.group;
   MODEL_FILES.forEach((f) => loadModel(f).catch(() => {})); // fonda oldindan
@@ -53,10 +77,15 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
   const lights = {};
   for (const [k, L] of Object.entries(LIGHTS)) {
     const l = { intensity: L.i, position: new THREE.Vector3(L.at[0], ay + H - 0.35, L.at[1]), distance: L.d };
-    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.1, 20), m.lampShade.clone());
-    shade.position.set(L.at[0], ay + H - 0.06, L.at[1]);
-    content.add(shade);
-    lights[k] = { light: l, base: L.i, shade };
+    // qandil/fonus/stol chiroqlari shell'da; hammom va dahlizda oddiy shift chirog'i
+    const guruh = A.chiroqlar[k];
+    let shade = null;
+    if (!guruh) {
+      shade = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.1, 20), m.lampShade.clone());
+      shade.position.set(L.at[0], ay + H - 0.06, L.at[1]);
+      content.add(shade);
+    }
+    lights[k] = { light: l, base: L.i, shade, guruh };
   }
   const tvGlow = { intensity: 0, position: new THREE.Vector3(), color: new THREE.Color('#5a7ad0'), distance: 5 };
   const cands = [];
@@ -111,35 +140,46 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
 
   // ---------------- pardalar (mehmonxona va yotoqxona derazalari)
   const curtains = {};
-  const mkCurtain = (key, w, alongZ, x, y, z, h) => {
+  // Shiftdan polgacha: qalin mato (ochilib-yopiladi) va yonlarida oq tyul (27, 49)
+  const TOP = ay + H - 0.17;
+  const parda = (w, h, n, chuq) => {
+    const geo = new THREE.PlaneGeometry(w, h, n * 8, 6);
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) / w + 0.5, y = p.getY(i) / h + 0.5;
+      p.setZ(i, Math.sin(x * n * Math.PI * 2 + Math.sin(y * 2 + x * 9) * 0.35) * chuq * (0.75 + 0.25 * (1 - y)));
+    }
+    geo.computeVertexNormals();
+    return geo;
+  };
+  const mkCurtain = (key, W, ish, h0 = 0.02) => { // ish: xona ichi tomoni (x bo'yicha ±1)
     const panels = [];
+    const bot = ay + h0, h = TOP - bot, w = W.w;
+    const pivot = new THREE.Group();
+    pivot.position.set(W.x + ish * 0.24, bot + h / 2, W.z);
+    pivot.rotation.y = -Math.PI / 2;
+    content.add(pivot);
     for (const side of [-1, 1]) {
-      const geo = new THREE.PlaneGeometry(w / 2 + 0.15, h + 0.3, 12, 1);
-      // burmalar: to'lqinli sirt
-      const p = geo.attributes.position;
-      for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 22) * 0.035);
-      geo.computeVertexNormals();
+      const geo = parda(w / 2 + 0.15, h, 9, 0.045);
       geo.translate(side * (w / 4 + 0.075), 0, 0);
       const mesh = new THREE.Mesh(geo, m.curtain);
       mesh.castShadow = true;
-      const pivot = new THREE.Group();
-      pivot.position.set(x, y + h / 2, z);
-      if (alongZ) pivot.rotation.y = -Math.PI / 2;
+      mesh.receiveShadow = true;
       pivot.add(mesh);
-      mesh.position.x = side * 0.0;
-      mesh.userData.side = side;
-      content.add(pivot);
       panels.push({ mesh, side, w });
+      const t = new THREE.Mesh(parda(0.5, h - 0.02, 8, 0.02), m.tyul);
+      t.position.set(side * (w / 2 - 0.42), 0, ish * 0.09);
+      t.renderOrder = 3;
+      pivot.add(t);
     }
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, w + 0.6, 8), m.steel);
-    rod.rotation.z = Math.PI / 2;
-    if (alongZ) rod.rotation.set(Math.PI / 2, 0, 0);
-    rod.position.set(x, y + h + 0.2, z);
+    const rod = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, w + 0.7), m.karniz);
+    rod.position.set(W.x + ish * 0.22, TOP + 0.01, W.z);
     content.add(rod);
     curtains[key] = { panels, t: 0 };
   };
-  mkCurtain('living', A.livingWindow.w, true, A.livingWindow.x - 0.12, A.livingWindow.y, A.livingWindow.z, A.livingWindow.h);
-  mkCurtain('bed', A.bedWindow.w, false, A.bedWindow.x, A.bedWindow.y, A.bedWindow.z + 0.12, A.bedWindow.h);
+  mkCurtain('living', A.livingWindow, -1);
+  mkCurtain('bed', A.bedWindow, 1);
+  mkCurtain('oshxona', A.kitchenWindow, -1, 0.95);
 
   // ---------------- dush suvi (zarrachalar)
   const dropN = 260;
@@ -268,7 +308,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     const lw = A.livingWindow;
     if (near(p.x, p.z, lw.x - 0.6, lw.z, 1.6)) out.push({ id: 'cur-l', label: state.curtains.living ? '🪟 Pardani ochish' : '🪟 Pardani yopish', run: () => apply({ curtains: { living: state.curtains.living ? 0 : 1 } }) });
     const bw = A.bedWindow;
-    if (near(p.x, p.z, bw.x, bw.z + 0.7, 1.4)) out.push({ id: 'cur-b', label: state.curtains.bed ? '🪟 Pardani ochish' : '🪟 Pardani yopish', run: () => apply({ curtains: { bed: state.curtains.bed ? 0 : 1 } }) });
+    if (near(p.x, p.z, bw.x + 0.7, bw.z + 0.6, 1.4)) out.push({ id: 'cur-b', label: state.curtains.bed ? '🪟 Pardani ochish' : '🪟 Pardani yopish', run: () => apply({ curtains: { bed: state.curtains.bed ? 0 : 1 } }) });
     if (near(p.x, p.z, A.ward.x - 0.9, A.ward.z, 1.0)) out.push({ id: 'ward', label: '👗 Shkaf: kiyim almashtirish', run: () => actions.wardrobe?.() });
     if (near(p.x, p.z, A.mirrorBed.x + 0.9, A.mirrorBed.z, 0.9)) out.push({ id: 'mir-b', label: "🪞 Ko'zguga qarash (soch)", run: () => actions.mirror?.('bed') });
     if (near(p.x, p.z, A.mirrorBath.x - 0.8, A.mirrorBath.z, 0.8)) out.push({ id: 'mir-h', label: "🪞 Ko'zguga qarash (soch)", run: () => actions.mirror?.('bath') });
@@ -287,26 +327,20 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     dish = d && d.portions > 0 ? d : null;
     for (const c of [...tableGroup.children]) if (c.userData.dish) tableGroup.remove(c);
     if (!dish) return;
-    const colors = { osh: ['#c98a3a', '#f2d29a'], lagmon: ['#d9a35a', '#c0392b'], tuxum: ['#f7e48a', '#ffffff'] }[dish.dish] || ['#c98a3a', '#fff'];
+    const map = taom(dish.dish);
     for (let i = 0; i < dish.portions; i++) {
-      const g = new THREE.Group();
-      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.11, 0.025, 24), m.cabinetWhite);
-      const food = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2.4), new THREE.MeshStandardMaterial({ color: colors[0], roughness: 0.7 }));
-      food.scale.y = 0.45;
-      food.position.y = 0.012;
-      const top = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshStandardMaterial({ color: colors[1], roughness: 0.6 }));
-      top.position.set(0.03, 0.04, 0.01);
-      g.add(plate, food, top);
-      g.position.set(A.dining.x, ay + A.dining.top + 0.012, A.dining.z + (i ? -0.32 : 0.32));
+      const g = meshlar(map, buyumMatlari(quality));
+      g.position.set(A.dining.x, ay + A.dining.top + 0.002, A.dining.z + (i ? -0.42 : 0.42));
       g.userData.dish = true;
       tableGroup.add(g);
     }
   }
+  const piyolaMap = (() => { const Y = new Yigma(); piyola(Y, 0, 0, 0); return Y.tayyor(); })();
   function setTea(n) {
     for (const c of [...tableGroup.children]) if (c.userData.tea) tableGroup.remove(c);
     for (let i = 0; i < n; i++) {
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.06, 14), new THREE.MeshStandardMaterial({ color: '#2a6fb0', roughness: 0.3 }));
-      cup.position.set(A.dining.x + 0.22, ay + A.dining.top + 0.03, A.dining.z + (i ? -0.25 : 0.25));
+      const cup = meshlar(piyolaMap, buyumMatlari(quality));
+      cup.position.set(A.dining.x + 0.24, ay + A.dining.top + 0.002, A.dining.z + (i ? -0.3 : 0.3));
       cup.userData.tea = true;
       tableGroup.add(cup);
     }
@@ -364,7 +398,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
         spots.push({ x: st.data.x + Math.cos(yaw) * lx, z: st.data.z - Math.sin(yaw) * lx, y: ay + KINDS.tv_stand.top, yaw });
       }
     }
-    spots.push({ x: 7.25, z: -10.6, y: ay + 0.62, yaw: 0 }, { x: 9.95, z: -10.6, y: ay + 0.62, yaw: 0 });
+    spots.push({ x: 7.4, z: -10.5, y: ay + 0.62, yaw: 0 }, { x: 9.8, z: -10.5, y: ay + 0.62, yaw: 0 });
     for (let i = 0; i < Math.min(list.length, spots.length); i++) {
       const ph = list[list.length - 1 - i];
       const sp = spots[i];
@@ -410,18 +444,37 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
 
   // ---------------- har kadr
   let elapsed = 0;
+  const aks = xonaAksi();
+  let ildiz = null;
+  let yoniq = 1;
   function update(dt, p, tod, extra = {}) {
     elapsed += dt;
     const s = tod.state;
     view.update(s);
     const day = 1 - s.night;
+    if (!ildiz) {
+      ildiz = scene;
+      while (ildiz.parent) ildiz = ildiz.parent;
+      ildiz.environment = aks;
+    }
+    // tarqoq yorug'lik: kunduzi derazadan, kechqurun yoqilgan chiroqlardan (shift va devordan qaytgan nur)
+    const shu = lights[roomAt(p.x, p.z)];
+    const yq = shu ? shu.light.intensity / shu.base : 0.5;
+    yoniq += (Math.max(yq, state.lamp && !state.dim ? 0.35 : 0.1) - yoniq) * Math.min(1, dt * 4);
+    ildiz.environmentIntensity = 0.12 + yoniq * 0.5 + day * 0.35;
     // chiroqlar
     for (const [k, L] of Object.entries(lights)) {
       const on = state.lights[k];
       const dimmed = k === 'living' && state.dim ? 0.12 : 1;
       const target = on ? L.base * dimmed : 0;
       L.light.intensity += (target - L.light.intensity) * Math.min(1, dt * 6);
-      L.shade.material.emissiveIntensity = on ? 1.2 * dimmed : 0.02;
+      if (L.shade) L.shade.material.emissiveIntensity = on ? 1.2 * dimmed : 0.02;
+      if (L.guruh) for (const o of L.guruh) {
+        const q = o.userData.alohida;
+        q.soya.emissiveIntensity = on ? 1.35 * dimmed : 0.02;
+        q.oymaJ.emissiveIntensity = on ? 0.7 * dimmed : 0;
+        q.nur?.color.setRGB(2.4, 2.0, 1.5).multiplyScalar(on ? dimmed : 0.08);
+      }
     }
     lampI += ((state.lamp ? (state.dim ? 1.4 : 5) : 0) - lampI) * Math.min(1, dt * 6);
     for (const e of furniture.byKind('lamp')) {
@@ -431,7 +484,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     }
     // pardalar (silliq ochiladi/yopiladi)
     for (const [k, c] of Object.entries(curtains)) {
-      c.t += (state.curtains[k] - c.t) * Math.min(1, dt * 2.5);
+      c.t += ((state.curtains[k] || 0) - c.t) * Math.min(1, dt * 2.5);
       for (const pn of c.panels) {
         const sc = 0.22 + 0.78 * c.t;
         pn.mesh.scale.x = sc;
@@ -448,7 +501,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     sun.visible = sun.intensity > 0.005;
     sun.color.copy(s.sunColor);
     sun.position.set(13 + view.sunDir.x * 40, ay + Math.max(6, view.sunDir.y * 40), -4.5 + view.sunDir.z * 40);
-    extra.hemi && (extra.hemi.intensity = 0.25 + day * 0.55 * open);
+    extra.hemi && (extra.hemi.intensity = 0.18 + yoniq * 0.42 + day * 0.6 * open);
     // TV
     const tvE = furniture.byKind('tv')[0];
     if (state.tv.on && tvE) {

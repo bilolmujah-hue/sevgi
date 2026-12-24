@@ -44,6 +44,7 @@ FURNITURE: Dict[str, Dict[str, Any]] = {
     "rug_blue": {"label": "Gilam: ko'k", "price": 650_000, "comfort": 5, "cat": "gilam"},
     "rug_beige": {"label": "Gilam: och jigarrang", "price": 600_000, "comfort": 4, "cat": "gilam"},
     "plant": {"label": "Gul (tuvakda)", "price": 180_000, "comfort": 3, "cat": "gul"},
+    "suzani": {"label": "So'zana (qo'lda tikilgan)", "price": 550_000, "comfort": 4, "cat": "rasm"},
     "painting_registon": {"label": "Rasm: Registon", "price": 350_000, "comfort": 3, "cat": "rasm"},
     "painting_chorvoq": {"label": "Rasm: Chorvoq", "price": 350_000, "comfort": 3, "cat": "rasm"},
     "painting_lola": {"label": "Rasm: Lolaqizg'aldoq", "price": 300_000, "comfort": 3, "cat": "rasm"},
@@ -73,7 +74,8 @@ STARTER_ITEMS = [
     {"kind": "boombox", "x": 10.0, "z": 1.55, "r": 4},
     {"kind": "plant", "x": 17.2, "z": 1.2, "r": 0},
     {"kind": "lamp", "x": 9.8, "z": -4.2, "r": 0},
-    {"kind": "painting_registon", "x": 13.0, "z": -4.93, "r": 0},
+    {"kind": "painting_registon", "x": 15.6, "z": 1.93, "r": 4},
+    {"kind": "suzani", "x": 13.0, "z": -4.93, "r": 0},
 ]
 
 GIFTS = {
@@ -141,6 +143,16 @@ def _furniture(prop) -> dict:
         f = {"items": [{"id": i + 1, "paid": False, **it} for i, it in enumerate(STARTER_ITEMS)], "gifts": [], "next": len(STARTER_ITEMS) + 1}
     f.setdefault("gifts", [])
     f.setdefault("next", max([it["id"] for it in f["items"]] + [0]) + 1)
+    # Eski uylar: divan ustidagi bepul rasm joyidan qimirlamagan bo'lsa, so'zana qo'shiladi, rasm qarshi
+    # devorga o'tadi. Hech narsa o'chmaydi; ro'yxat keyingi saqlashda yoziladi, ungacha natija bir xil.
+    if not any(it["kind"] == "suzani" for it in f["items"]) and not f.get("suzani"):
+        for it in f["items"]:
+            if it["kind"] == "painting_registon" and not it.get("paid") and abs(it["x"] - 13.0) < 0.01 and abs(it["z"] + 4.93) < 0.01:
+                it.update(x=15.6, z=1.93, r=4)
+                f["items"].append({"id": f["next"], "paid": False, "kind": "suzani", "x": 13.0, "z": -4.93, "r": 0})
+                f["next"] += 1
+                break
+    f["suzani"] = True
     return f
 
 

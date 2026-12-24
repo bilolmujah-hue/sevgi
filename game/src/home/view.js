@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { teleminora, gumbaz } from '../world/city/binolar.js';
 
 // Derazadan ko'rinadigan shahar (uy 5-qavatda, poldan 12 m baland): osmon gradienti va quyosh
 // (kun vaqti bilan), atrofda yuzlab bino (tunda derazalari yonadi), ko'chalar va chiroqlar.
@@ -16,16 +17,41 @@ void main() {
 const SKY_FRAG = /* glsl */ `
 uniform vec3 zen; uniform vec3 hor; uniform vec3 sunDir; uniform vec3 sunColor; uniform float night;
 varying vec3 vDir;
+float hs(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float nz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hs(i), hs(i + vec2(1, 0)), f.x), mix(hs(i + vec2(0, 1)), hs(i + vec2(1, 1)), f.x), f.y); }
 void main() {
   float h = clamp(vDir.y, -0.2, 1.0);
   vec3 c = mix(hor, zen, pow(max(h, 0.0), 0.55));
   float s = max(dot(normalize(vDir), normalize(sunDir)), 0.0);
   c += sunColor * (pow(s, 900.0) * 6.0 + pow(s, 12.0) * 0.35) * (1.0 - night);
   // yulduzlar
-  float st = fract(sin(dot(floor(vDir * 420.0), vec3(12.9898, 78.233, 45.164))) * 43758.5453);
-  c += vec3(step(0.9985, st) * night * smoothstep(0.05, 0.4, h));
+  vec3 sq = normalize(vDir) * 210.0;
+  float st = fract(sin(dot(floor(sq), vec3(12.9898, 78.233, 45.164))) * 43758.5453);
+  c += vec3(0.85, 0.9, 1.0) * step(0.99, st) * (1.0 - smoothstep(0.08, 0.3, length(fract(sq) - 0.5))) * smoothstep(0.8, 1.0, night) * smoothstep(0.05, 0.4, h) * 0.6;
+  // cho'zinchoq bulutlar: pastidan quyosh rangi tushadi (52)
+  if (h > 0.01) {
+    vec2 q = vec2(atan(vDir.z, vDir.x) * 5.0, h * 26.0);
+    float b = nz(q) * 0.5 + nz(q * vec2(2.1, 1.7) + 7.0) * 0.3 + nz(q * vec2(4.7, 3.1) + 3.0) * 0.2;
+    float bul = smoothstep(0.5, 0.78, b) * smoothstep(0.02, 0.1, h) * (1.0 - smoothstep(0.35, 0.8, h));
+    vec3 bc = mix(mix(hor, zen, 0.55) * 1.1 + sunColor * (0.12 + pow(s, 5.0) * 0.6) * (1.0 - night), zen * 1.6 + 0.012, night);
+    c = mix(c, bc, bul * 0.7);
+  }
   gl_FragColor = vec4(c, 1.0);
 }`;
+
+/** Yumshoq dumaloq nur nuqtasi */
+function yulduzcha() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g = c.getContext('2d');
+  const q = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  q.addColorStop(0, '#fff');
+  q.addColorStop(0.35, 'rgba(255,255,255,.7)');
+  q.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = q;
+  g.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(c);
+}
 
 export function createCityView(scene, { center, floorY, quality }) {
   const group = new THREE.Group();
@@ -52,7 +78,7 @@ export function createCityView(scene, { center, floorY, quality }) {
   const gc = document.createElement('canvas');
   gc.width = gc.height = 256;
   const g = gc.getContext('2d');
-  g.fillStyle = '#4a4d48';
+  g.fillStyle = '#3f4a36';
   g.fillRect(0, 0, 256, 256);
   g.fillStyle = '#2a2c2e';
   g.fillRect(0, 108, 256, 40);
@@ -68,32 +94,34 @@ export function createCityView(scene, { center, floorY, quality }) {
   const gt = new THREE.CanvasTexture(gc);
   gt.colorSpace = THREE.SRGBColorSpace;
   gt.wrapS = gt.wrapT = THREE.RepeatWrapping;
-  gt.repeat.set(24, 24);
+  gt.repeat.set(30, 30);
   gt.anisotropy = 8;
   const groundMat = new THREE.MeshStandardMaterial({ map: gt, roughness: 0.95 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), groundMat);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800), groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(cx, 0, cz);
   group.add(ground);
 
   // ---------------- binolar (deraza teksturasi; tunda yonadi)
   const wc = document.createElement('canvas');
-  wc.width = 64;
-  wc.height = 128;
+  wc.width = 256;
+  wc.height = 512;
   const w = wc.getContext('2d');
   w.fillStyle = '#000';
-  w.fillRect(0, 0, 64, 128);
-  for (let y = 4; y < 128; y += 16) {
-    for (let x = 4; x < 64; x += 15) {
-      const lit = Math.random();
-      w.fillStyle = lit > 0.55 ? `rgb(255,${200 + ((lit * 40) | 0)},${120 + ((lit * 60) | 0)})` : '#101418';
-      w.fillRect(x, y, 9, 10);
+  w.fillRect(0, 0, 256, 512);
+  for (let y = 0; y < 8; y++) {
+    for (let x = 0; x < 8; x++) {
+      if (Math.random() < 0.6) continue;
+      const k = 0.35 + Math.random() * 0.65;
+      w.fillStyle = `rgb(${(255 * k) | 0},${((168 + Math.random() * 40) * k) | 0},${((84 + Math.random() * 50) * k) | 0})`;
+      w.fillRect(x * 32 + 10, y * 64 + 18, 5.5, 26);
+      w.fillRect(x * 32 + 17, y * 64 + 18, 5.5, 26);
     }
   }
   const wt = new THREE.CanvasTexture(wc);
   wt.colorSpace = THREE.SRGBColorSpace;
   wt.wrapS = wt.wrapT = THREE.RepeatWrapping;
-  wt.repeat.set(2, 3);
+  wt.anisotropy = 8;
   const bMat = new THREE.MeshStandardMaterial({ color: '#c8c2b8', roughness: 0.85, emissive: new THREE.Color('#ffffff'), emissiveMap: wt, emissiveIntensity: 0 });
   // derazalar dunyo o'lchamida (har qavat 3.2 m, deraza oralig'i 4 m): bino kattaligidan qat'i nazar
   bMat.onBeforeCompile = (sh) => {
@@ -112,30 +140,68 @@ export function createCityView(scene, { center, floorY, quality }) {
 #endif`,
     );
   };
-  const N = quality?.rank >= 2 ? 320 : 180;
+  const boy = quality?.rank >= 2;
+  const N = boy ? 520 : 260;
   const boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), bMat, N);
   const o = new THREE.Object3D();
   const col = new THREE.Color();
   let n = 0;
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  // past, daraxtli shahar (27, 52): yaqinda 2-4 qavat, uzoqda baland uylar; ufq ochiq qoladi
   while (n < N) {
     const a = rnd() * Math.PI * 2;
-    const r = 75 + Math.pow(rnd(), 0.7) * 380;
+    const r = 85 + Math.pow(rnd(), 0.62) * 640;
     const x = cx + Math.cos(a) * r;
     const z = cz + Math.sin(a) * r;
-    // ko'chalarga (har 60 m) bino qo'yilmaydi
-    if (Math.abs(((x % 60) + 60) % 60 - 30) > 24 || Math.abs(((z % 60) + 60) % 60 - 30) > 24) continue;
-    const tall = r > 200 ? 25 + rnd() * 75 : 9 + rnd() * 30;
+    if (Math.abs(((x % 60) + 60) % 60 - 30) > 22 || Math.abs(((z % 60) + 60) % 60 - 30) > 22) continue;
+    const tall = r > 420 && rnd() < 0.3 ? 28 + rnd() * 30 : r > 220 && rnd() < 0.25 ? 18 + rnd() * 14 : 5.5 + rnd() * 6;
     o.position.set(x, 0, z);
     o.rotation.y = Math.round(rnd() * 3) * (Math.PI / 2);
-    o.scale.set(10 + rnd() * 18, tall, 10 + rnd() * 18);
+    o.scale.set((tall > 17 ? 12 : 14) + rnd() * 16, tall, 9 + rnd() * 9);
     o.updateMatrix();
     boxes.setMatrixAt(n, o.matrix);
-    col.setHSL(0.08 + rnd() * 0.06, 0.12 + rnd() * 0.15, 0.55 + rnd() * 0.25);
+    col.setHSL(0.09 + rnd() * 0.04, 0.16 + rnd() * 0.16, 0.6 + rnd() * 0.2);
     boxes.setColorAt(n, col);
     n++;
   }
+  // daraxt tojlari
+  const TN = boy ? 2600 : 900;
+  const tojGeo = new THREE.IcosahedronGeometry(1, 1);
+  const tp = tojGeo.attributes.position;
+  for (let i = 0; i < tp.count; i++) { const k = 0.82 + 0.3 * Math.abs(Math.sin(tp.getX(i) * 7 + tp.getY(i) * 11 + tp.getZ(i) * 5)); tp.setXYZ(i, tp.getX(i) * k, tp.getY(i) * k, tp.getZ(i) * k); }
+  tojGeo.computeVertexNormals();
+  const tMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 });
+  const toj = new THREE.InstancedMesh(tojGeo, tMat, TN);
+  for (let i = 0; i < TN; i++) {
+    const a = rnd() * Math.PI * 2;
+    const r = 34 + Math.pow(rnd(), 0.8) * 520;
+    const k = 2.6 + rnd() * 2.6;
+    const tik = rnd() < 0.2; // terak
+    o.position.set(cx + Math.cos(a) * r, k * (tik ? 1.9 : 1.25), cz + Math.sin(a) * r);
+    o.rotation.y = rnd() * 6;
+    o.scale.set(k * (tik ? 0.6 : 1.15), k * (tik ? 1.9 : 1), k * (tik ? 0.6 : 1.15));
+    o.updateMatrix();
+    toj.setMatrixAt(i, o.matrix);
+    toj.setColorAt(i, col.setHSL(0.24 + rnd() * 0.06, 0.32 + rnd() * 0.15, 0.13 + rnd() * 0.09));
+  }
+  group.add(toj);
+  // teleminora va moviy gumbaz
+  const rl = [];
+  const ramz = (map, x, z, ry, k) => {
+    for (const [nom, geo] of map) {
+      const nur = /Nur/.test(nom);
+      const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: new THREE.Color(nur ? '#ffd9a0' : /minora/.test(nom) ? '#ffcf9a' : '#ffb060'), emissiveIntensity: 0 });
+      const e = new THREE.Mesh(geo, m);
+      e.position.set(x, 0, z);
+      e.rotation.y = ry;
+      e.scale.setScalar(k);
+      group.add(e);
+      rl.push([m, nur ? 1.6 : nom === 'minora' ? 0.55 : 0.22]);
+    }
+  };
+  ramz(teleminora(), cx + 540, cz - 95, 0.4, 0.5);
+  ramz(gumbaz(), cx + 300, cz - 190, -Math.PI / 2 - 0.5, 0.75);
   boxes.instanceMatrix.needsUpdate = true;
   group.add(boxes);
 
@@ -147,12 +213,12 @@ export function createCityView(scene, { center, floorY, quality }) {
   }
   const lightsGeo = new THREE.BufferGeometry();
   lightsGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  const lightsMat = new THREE.PointsMaterial({ color: new THREE.Color(2.2, 1.6, 0.9), size: 2.2, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, fog: false });
+  const lightsMat = new THREE.PointsMaterial({ color: new THREE.Color(2.2, 1.6, 0.9), size: 1.1, sizeAttenuation: true, map: yulduzcha(), blending: THREE.AdditiveBlending, transparent: true, opacity: 0, depthWrite: false, fog: false });
   const lights = new THREE.Points(lightsGeo, lightsMat);
   group.add(lights);
 
   // quyosh nuri interyerda (home/index.js, soyalar bilan): bu yerda faqat binolarning kunduzgi rangi
-  const fog = new THREE.Fog('#9fb4c8', 90, 700);
+  const fog = new THREE.Fog('#9fb4c8', 160, 1150);
   scene.fog = fog;
 
   const viewSun = new THREE.Vector3();
@@ -168,7 +234,9 @@ export function createCityView(scene, { center, floorY, quality }) {
       skyMat.uniforms.sunColor.value.copy(s.sunColor);
       skyMat.uniforms.night.value = s.night;
       fog.color.copy(s.hor).lerp(s.fogColor, 0.5);
-      bMat.emissiveIntensity = 0.05 + Math.pow(s.night, 1.5) * 1.3;
+      bMat.emissiveIntensity = Math.pow(s.night, 1.3) * 1.5;
+      for (const [m, k] of rl) m.emissiveIntensity = s.night * k;
+      tMat.color.copy(s.hemiSky).lerp(s.sunColor, 0.4).multiplyScalar(0.35 + (1 - s.night) * 1.6);
       bMat.color.copy(s.hemiSky).lerp(s.sunColor, 0.5).multiplyScalar(0.5 + (1 - s.night) * 0.6);
       groundMat.color.setScalar(0.35 + (1 - s.night) * 0.65);
       lightsMat.opacity = s.night;
