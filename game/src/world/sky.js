@@ -1,3 +1,4 @@
+import { keyin } from '../core/navbat.js';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { createNearSun, followNearSun } from './nearShadow.js';
@@ -156,7 +157,7 @@ export function createSky(scene, renderer, quality, tod) {
   const showEnv = new URLSearchParams(location.search).has('env'); // debug: HDRI aralashmasi fon sifatida
   if (useEnv) {
     const loader = new HDRLoader().setDataType(THREE.HalfFloatType);
-    Promise.all(HDRI_FILES.map((f) => loader.loadAsync(`hdri/${f}.hdr`)))
+    keyin(() => Promise.all(HDRI_FILES.map((f) => loader.loadAsync(`hdri/${f}.hdr`))))
       .then((texs) => {
         texs.forEach((t, i) => {
           t.wrapS = THREE.RepeatWrapping;

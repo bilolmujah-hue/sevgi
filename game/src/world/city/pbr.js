@@ -1,9 +1,9 @@
 import * as THREE from 'three';
+import { sifatliTex } from '../../core/navbat.js';
 
 // Fotosurat asosidagi PBR teksturalar (Poly Haven, CC0): albedo + normal + ARM (AO, roughness, metall).
 // Telefon (Past/O'rta) 1K, Yuqori/Ultra 2K. Fonda yuklanadi: tayyor bo'lguncha eski material ko'rinadi.
 
-const loader = new THREE.TextureLoader();
 const cache = new Map();
 let maxAniso = 8;
 export const setPbrAnisotropy = (a) => (maxAniso = Math.min(8, a));
@@ -18,7 +18,7 @@ export function loadPbr(name, quality) {
   const key = `${name}_${size}`;
   if (cache.has(key)) return cache.get(key);
   const one = (map, srgb) =>
-    loader.loadAsync(`textures/${a5 ? '' : 'pbr/'}${name}_${map}_${size}.webp`).then((t) => {
+    sifatliTex(...[size, a5 ? 'yengil' : '1k'].map((s) => `textures/${a5 ? '' : 'pbr/'}${name}_${map}_${s}.webp`)).then((t) => {
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = maxAniso;
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;

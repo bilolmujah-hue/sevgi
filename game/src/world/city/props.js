@@ -1,3 +1,4 @@
+import { keyin } from '../../core/navbat.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -195,8 +196,7 @@ export function createProps(physics, glowTex) {
     const _p = new THREE.Vector3();
     const swap = (file, matrices, hide, maxDist, cast = true) => {
       if (!matrices.length) return;
-      loader
-        .loadAsync('models/props/' + file + '.glb')
+      keyin(() => loader.loadAsync('models/props/' + file + '.glb'))
         .then((gltf) => {
           gltf.scene.updateMatrixWorld(true);
           const pos = matrices.map((m) => new THREE.Vector3().setFromMatrixPosition(m));
@@ -245,14 +245,14 @@ export function createProps(physics, glowTex) {
     // barg va gul: normal hajmdan olingan, orqa yuzada ag'darilmasin (aks holda yarmi qorayadi)
     jm.barg.onBeforeCompile = (sh) => (sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0;\nvec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;'));
     jm.barg.customProgramCacheKey = () => 'jihoz-barg-1';
-    loadPbr('kitchen_wood', quality).then((set) => {
+    keyin(() => loadPbr('kitchen_wood', quality)).then((set) => {
       applyPbr(jm.yogoch, set, { repeat: 1 });
       jm.yogoch.color.setRGB(1.75, 1.95, 1.7);
     });
     swap('metal_trash_can', bins.map(([x, y, z, yaw]) => mat4(x, y, z, yaw, 0.6)), [binMesh], 70 * far);
     swap('concrete_road_barrier_02', barriers.map(([x, y, z, yaw]) => mat4(x, y, z, yaw, 1)), [], 120 * far);
     // ustunlar: metall PBR
-    loadPbr('metal_plate', quality).then((set) => applyPbr(metal, { ...set, metal: true }, { repeat: 1, color: '#3a3f47' }));
+    keyin(() => loadPbr('metal_plate', quality)).then((set) => applyPbr(metal, { ...set, metal: true }, { repeat: 1, color: '#3a3f47' }));
 
     // ---------------- aviatsiya chiroqlari (qizil, lipillaydi)
     const beaconMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.3, 0.2), fog: false });

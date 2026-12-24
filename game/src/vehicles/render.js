@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { SPECS, MODEL_IDS } from './specs.js';
 import { partsFor, wheelGeometries } from './geometry.js';
-import { carModels, atlasCell, loadCarAtlas, carBodyMaterial, carLightMaterial } from './models.js';
+import { carModels, atlasCell, loadCarAtlas, carBodyMaterial, carLightMaterial, mashinaKelganda } from './models.js';
 
 // Hamma mashinalar (yo'l harakati, to'xtab turganlar, o'yinchi va sherik mashinalari) bitta
 // chizish tizimida: kuzov, oyna, chiroqlar — har biri bitta BatchedMesh (har xil modellar bitta
@@ -74,9 +74,12 @@ export function createCarRenderer(scene, { maxCars, glowTex, shadows = true, qua
   const geoIds = {};
   const seen = new Map();
   const put = (mesh, g) => {
-    if (!seen.has(g)) seen.set(g, mesh.addGeometry(g));
-    return seen.get(g);
+    if (!seen.has(g)) seen.set(g, { mesh, id: mesh.addGeometry(g) });
+    return seen.get(g).id;
   };
+  mashinaKelganda(() => {
+    for (const [g, { mesh, id }] of seen) mesh.setGeometryAt(id, g);
+  });
   for (const m of MODEL_IDS) {
     const p = parts[m];
     geoIds[m] = {

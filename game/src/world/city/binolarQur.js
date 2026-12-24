@@ -1,4 +1,5 @@
 import { detal } from '../../core/detal.js';
+import { keyin } from '../../core/navbat.js';
 import * as THREE from 'three';
 import { kafe, teleminora, gumbaz } from './binolar.js';
 import { granitTex } from './jihoz.js';
@@ -48,11 +49,11 @@ export function createBinolar(scene, { quality, kafeJoy }) {
     binoNur: ozNur(std({ roughness: 0.6 }, true), uBinoNur),
     oltin: std({ roughness: 0.25, metalness: 0.9 }),
   };
-  loadPbr('a5/gisht', quality).then((s) => {
+  keyin(() => loadPbr('a5/gisht', quality)).then((s) => {
     applyPbr(mats.gisht, s, { repeat: 1, color: '#ffffff', yorug: 1.25 });
     if (quality.rank >= 2) detal(mats.gisht, { tur: 'tosh', k: 9, kuch: 0.4, rang: 0.2 });
   });
-  loadPbr('white_plaster_02', quality).then((s) => applyPbr(mats.tosh, s, { repeat: 1, color: '#ffffff', yorug: 2.6 }));
+  keyin(() => loadPbr('white_plaster_02', quality)).then((s) => applyPbr(mats.tosh, s, { repeat: 1, color: '#ffffff', yorug: 2.6 }));
 
   const qoy = (bolak, [x, y, z], yaw, k, soya) => {
     for (const [m, g] of bolak) {

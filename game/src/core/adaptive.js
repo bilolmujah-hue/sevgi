@@ -88,5 +88,11 @@ export function createAdaptiveQuality({ quality, mobile = false, applyScale, onT
     }
   }
 
-  return { update, get scale() { return scale; } };
+  /** Fonda shahar tayyorlanayotganda yoki sahna almashganda: shu soniyalar hisobga olinmaydi */
+  function kut(s = 4) {
+    warmup = Math.max(warmup, s);
+    frames = acc = yomon = 0;
+  }
+
+  return { update, kut, get scale() { return scale; } };
 }

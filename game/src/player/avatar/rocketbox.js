@@ -3,6 +3,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { createCharacter } from '../character.js';
 import { createWardrobe, dress } from './kiyim.js';
 import { detal } from '../../core/detal.js';
+import { sifatliTex } from '../../core/navbat.js';
 
 // Microsoft Rocketbox personajlari (MIT): fotosurat asosidagi teri, soch va kiyim.
 // Fayllar scripts/blender/rocketbox.py + scripts/rocketbox.mjs bilan tayyorlanadi (public/models/rb/).
@@ -18,13 +19,12 @@ const TEX = ['yuz', 'yuz_n', 'yuz_s', 'tana', 'tana_n', 'tana_s', 'soch', 'qobiq
 export async function loadRocketbox(loadGLTF, renderer, quality) {
   const manifest = await (await fetch('models/rb/manifest.json')).json();
   const size = quality.rank >= 2 ? '2k' : '1k';
-  const tl = new THREE.TextureLoader();
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const chars = {};
   await Promise.all(
     Object.entries(manifest.characters).map(async ([g, meta]) => {
       const names = meta.moylov ? [...TEX, 'moylov'] : TEX;
-      const [gltf, ...tex] = await Promise.all([loadGLTF(`models/${meta.dir}model.glb`), ...names.map((n) => tl.loadAsync(`models/${meta.dir}${size}/${n}.webp`))]);
+      const [gltf, ...tex] = await Promise.all([loadGLTF(`models/${meta.dir}model.glb`), ...names.map((n) => sifatliTex(`models/${meta.dir}${size}/${n}.webp`, `models/${meta.dir}1k/${n}.webp`))]);
       const t = {};
       tex.forEach((x, i) => {
         x.flipY = false; // glTF UV

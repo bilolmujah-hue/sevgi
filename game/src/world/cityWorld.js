@@ -1,3 +1,4 @@
+import { keyin } from '../core/navbat.js';
 import * as THREE from 'three';
 import { createSky } from './sky.js';
 import { createCity } from './city/index.js';
@@ -15,6 +16,7 @@ export function createCityWorld(physics, quality, renderer, tod, { avatarLib = n
   const sky = createSky(scene, renderer, quality, tod);
   const city = createCity(scene, { physics, renderer, quality, tod });
 
+  keyin(() => city.ready); // daraxtlar ham shahar tayyorligiga kiradi
   let focus = null; // o'yinchi pozitsiyasi (oxirgi kadr; mashinada bo'lsa — mashina)
   let extraObstacles = null; // vehicles: qoldirilgan va sherik mashinalari
   const parkedDensity = quality.rank >= 2 ? 1 : quality.rank === 1 ? 0.75 : 0.5;

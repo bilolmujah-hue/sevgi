@@ -6,7 +6,32 @@
   <meta name="theme-color" content="#0b1330">
   <title>Sevgi Shahri</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <script src="https://telegram.org/js/telegram-web-app.js?59"></script>
+  <style>
+    /* Yuklash ekrani darhol chizilsin: asosiy CSS va skriptlar kelguncha oq ekran bo'lmaydi */
+    html, body { margin: 0; height: 100%; background: #0b1330; color: #fff; font-family: system-ui, sans-serif; }
+    #loading { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: radial-gradient(120% 80% at 50% 100%, #3a2550 0%, #0b1330 60%); }
+    .loading-inner { text-align: center; padding: 24px; max-width: 320px; }
+    .logo { font-weight: 800; font-size: 34px; }
+    .logo span { color: #ffb648; }
+    .bar { width: 220px; height: 6px; margin: 18px auto 0; border-radius: 3px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
+    .bar i { display: block; height: 100%; width: 2%; background: #ffb648; }
+    .tip { margin: 16px 0 0; font-size: 14px; opacity: 0.75; min-height: 2.8em; }
+  </style>
+  <script>
+    // Telegram skripti faqat Telegram ichida kerak. Oddiy brauzerda telegram.org ochilmasa ham o'yin kutib qolmaydi
+    window.__tg = (function () {
+      var ichida = /tgWebApp/.test(location.hash) || window.TelegramWebviewProxy || (window.external && 'notify' in window.external) || window.parent !== window;
+      try { ichida = ichida || sessionStorage.getItem('__telegram__initParams'); } catch (e) {}
+      if (!ichida) return Promise.resolve();
+      return new Promise(function (ok) {
+        var s = document.createElement('script');
+        s.src = 'https://telegram.org/js/telegram-web-app.js?59';
+        s.onload = s.onerror = ok;
+        setTimeout(ok, 10000);
+        document.head.appendChild(s);
+      });
+    })();
+  </script>
 </head>
 <body>
   <canvas id="game" aria-label="O'yin sahnasi"></canvas>
@@ -15,13 +40,13 @@
     <div class="loading-inner">
       <div class="logo">Sevgi <span>Shahri</span></div>
       <div class="bar"><i id="loading-bar"></i></div>
-      <p class="tip" id="loading-tip"></p>
+      <p class="tip" id="loading-tip">Yuklanmoqda…</p>
     </div>
   </div>
 
   <div id="hud"></div>
   <pre id="stats" hidden></pre>
 
-  <script type="module" src="/src/main.js"></script>
+  <script type="module" src="/src/boshla.js"></script>
 </body>
 </html>

@@ -155,7 +155,21 @@ Izoh (1 va 4): uxlash pozasi yangi modelda alohida kadr bilan tekshirilmagan (3.
 - [x] 3.5 Eski funksiyalar: `tests/sim/uy_yakuniy.mjs` (shkaf, kino, ovqat, balkon, uxlash) va `QISM=buyum` (bezash, xarid, sovg'a, selfi) — ikki brauzer, 0 xato. Yo'lda tuzatildi: yotganda yostiq tanaga kirardi, divanda yuz orqaga qarardi, devor bezagi xona o'rtasida osilib qolardi, selfi ramkasi qora edi
 
 **5. 4K va tezlik**
-- [ ] 5.1 O'lchov va tezlashtirish  - [ ] 5.2 4K rejim, 4K foto  - [ ] 5.3 Telefon rejimi  - [ ] 5.4 Yuklanish
+- [x] 5.1 O'lchov va tezlashtirish  - [x] 5.2 4K rejim, 4K foto  - [x] 5.3 Telefon rejimi  - [x] 5.4 Yuklanish
+
+O'lchov (1080p, yurib, `tests/sim/fps.mjs`). Muhim topilma: brauzer sukut bo'yicha RTX 3050 Ti emas, o'rnatilgan AMD grafikani ishlatadi (Windows → Grafika sozlamalari → Chrome → "Yuqori unumdorlik" bilan RTX ga o'tadi).
+
+| Rejim | AMD (o'rnatilgan) | RTX 3050 Ti |
+|---|---|---|
+| Ko'cha, kunduz, avtomatik | oldin 24–29 → 45–60 (o'lcham 0.85 → 0.75 ga tushadi) | Ultra 88–101 |
+| Ko'cha, tun, avtomatik | 47–50 (o'lcham 0.85) | Ultra ~64 (kadr olish paytida) |
+| Uy | 77–84 | o'lchanmagan |
+| 4K (3840×2160) ko'cha | tavsiya etilmaydi | 48–50 |
+| Telefon ko'rinishi, kompyuterda (412×915): O'rta / Past | 101–110 / 144 | — |
+
+AMD da to'liq 1080p o'lchamda (moslashuvsiz) 60 ga yetmaydi. Telefon rejimi **haqiqiy telefonda sinalmagan**.
+
+Yuklanish (sekin tarmoq, `tests/sim/yuklanish.mjs`): 8 Mbit/s da 41 s → 19 s (33 MB → 12.5 MB), telefon ko'rinishi 4 Mbit/s da 31 s. Oq ekran yo'q, chiziq birinchi yarim soniyada; avval uy ochiladi, shahar fonda keladi va oldindan tayyorlanadi. Shahar yuklanmasdan eshikdan chiqilsa "Shahar yuklanmoqda" yozuvi chiqadi (`tests/sim/chiqish.mjs`). Uydan birinchi chiqishda ~1.3 s tutilish qoladi (oldin 8 s).
 
 **6. Tugatish**
-- [ ] 6.1 Maxfiylik tekshiruvi, testlar, build  - [ ] 6.2 PR va hisobot
+- [x] 6.1 Maxfiylik tekshiruvi, testlar, build  - [x] 6.2 PR va hisobot (merge va deploy qilinmagan)

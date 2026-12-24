@@ -12,7 +12,8 @@ import { createPhysics } from './core/physics.js';
 import { createPostFx } from './core/postfx.js';
 import { createAdaptiveQuality } from './core/adaptive.js';
 import { foto4k, yukla } from './core/foto4k.js';
-import { createLoadingScreen } from './ui/loading.js';
+import { fonniOch, shaharTayyor } from './core/navbat.js';
+import { isit } from './core/isitish.js';
 import { createHud } from './ui/hud.js';
 import { createTimeOfDay } from './world/timeOfDay.js';
 import { createCityWorld } from './world/cityWorld.js';
@@ -43,7 +44,8 @@ import { createAmbience } from './audio/ambience.js';
 
 installHeightFog(); // materiallar kompilyatsiya qilinishidan oldin
 
-const loading = createLoadingScreen();
+const loading = window.__yuklash;
+const kochada = new URLSearchParams(location.search).has('street'); // test: ko'chada boshlash
 
 async function boot() {
   const quality = resolveQuality();
@@ -59,14 +61,6 @@ async function boot() {
     loading.progress(0.15 + p * 0.45);
   });
   const sessionP = startSession();
-  const charP = (async () => {
-    const manifest = await (await fetch('models/manifest.json')).json();
-    const [anim, lib] = await Promise.all([assets.loadGLTF('models/anims/base.glb'), createAvatarLibrary(assets.loadGLTF, manifest)]);
-    return { genders: lib.genders, anim, lib };
-  })().catch((e) => {
-    console.warn("Personaj yuklanmadi, vaqtinchalik ko'rinish ishlatiladi", e);
-    return null;
-  });
   // Juftlik: fotorealistik modellar (A5). Yuklanmasa oldingi modellar bilan davom etadi (?eski — sinov uchun)
   const rbP = new URLSearchParams(location.search).has('eski')
     ? null
@@ -74,6 +68,16 @@ async function boot() {
         console.warn('Juftlik modeli yuklanmadi, oldingi model ishlatiladi', e);
         return null;
       });
+  const charP = (async () => {
+    const manifest = await (await fetch('models/manifest.json')).json();
+    const [anim, kerak] = [assets.loadGLTF('models/anims/base.glb'), createAvatarLibrary(assets.loadGLTF, manifest, !rbP)];
+    let lib = await kerak;
+    if (rbP && !(await rbP)) lib = await createAvatarLibrary(assets.loadGLTF, manifest); // zaxira: oldingi to'liq modellar
+    return { genders: lib.genders, anim: await anim, lib };
+  })().catch((e) => {
+    console.warn("Personaj yuklanmadi, vaqtinchalik ko'rinish ishlatiladi", e);
+    return null;
+  });
   const carP = loadCarModels().catch((e) => console.warn('Mashina modellari yuklanmadi, soddasi ishlatiladi', e));
   const physics = await createPhysics();
   const charFiles = await charP;
@@ -89,7 +93,10 @@ async function boot() {
     animGltf: charFiles?.anim ?? null,
     npcGenders: charFiles ? charFiles.genders : ['f'],
   });
-  await world.ready; // daraxtlar (Web Worker) tayyor bo'lsin
+  if (kochada) {
+    fonniOch();
+    await world.ready; // daraxtlar (Web Worker) tayyor bo'lsin
+  }
   loading.progress(0.75);
   const sp = world.spawn;
   const player = createPlayerController(physics, sp);
@@ -278,6 +285,7 @@ async function boot() {
   economy.refresh();
   const roomId = session.room || getRoomParam(); // brauzerda parol bilan kirilgan xona; start_param, ?room= yoki hash (qaysi yo'l bilan ochilganidan qat'i nazar)
   if (session.offline && session.reason !== 'telegram') hud.toast(`${session.error}. Saqlash faqat shu qurilmada.`, 5000);
+  let oldSahna = null;
   const adaptive = createAdaptiveQuality({
     quality,
     mobile: isMobile,
@@ -362,6 +370,9 @@ async function boot() {
       hud.setClock(tod.clock, tod.state.label);
 
       stats.update(dt);
+      if (!window.__shaharIsidi && !noHome) adaptive.kut(3); // shahar hali fonda tayyorlanyapti
+      if (oldSahna !== interiors.inside) adaptive.kut(4);
+      oldSahna = interiors.inside;
       adaptive.update(dt);
       input.endFrame();
     },
@@ -376,12 +387,33 @@ async function boot() {
   // Test va debug uchun (?debug bilan Playwright skriptlari ishlatadi)
   window.__sevgi = { postfx, gfx, quality, player, physics, input, tod, world, renderer, followCam, vehicles, interact, interiors, economy, life, homeLife, get avatar() { return avatar; }, models, creator, session, coop, get myAvatar() { return myAvatar; } };
 
-  renderer.compile(world.scene, world.camera);
+  if (kochada) renderer.compile(world.scene, world.camera);
   // o'yin uyda boshlanadi: avval mezbon joyida (taklif qilingan bo'lsa — xonaga kirgach mehmon joyi)
-  const noHome = new URLSearchParams(location.search).has('street'); // test: ko'chada boshlash
+  const noHome = kochada;
   if (!noHome) await homeLife.spawn('inviter');
+  // uy teksturalari: chiziq bilan kutamiz (sekin internetda ko'pi bilan 8 s, qolgani o'yin ichida keladi)
+  const M = THREE.DefaultLoadingManager;
+  const uyTayyor = new Promise((ok) => {
+    let [n, k] = [1, 0];
+    M.onProgress = (_, a, b) => {
+      [k, n] = [a, b];
+      loading.progress(0.85 + 0.15 * (k / n));
+    };
+    M.onLoad = ok;
+    M.itemStart('uy'); // hozir hech narsa yuklanmayotgan bo'lsa ham onLoad kelsin
+    M.itemEnd('uy');
+  });
+  // kiyimsiz (faqat bosh va qo'l) ko'rinmasin: kiyim albatta kutiladi
+  await Promise.race([models[myAvatar?.gender]?.rig.dressed, new Promise((r) => setTimeout(r, 30000))]);
+  if (!noHome) await Promise.race([uyTayyor, new Promise((r) => setTimeout(r, 8000))]);
   loop.start();
   requestAnimationFrame(() => loading.done());
+  // shahar endi, fonda; tayyor bo'lgach shaderlari oldindan tuziladi (ko'chaga chiqqanda tutilmasin)
+  Promise.race([uyTayyor, new Promise((r) => setTimeout(r, 12000))])
+    .then(() => shaharTayyor())
+    .then(() => noHome || isit(renderer, world.scene, world.camera, postfx.composer))
+    .then(() => (window.__shaharIsidi = true))
+    .catch((e) => console.warn('[fon]', e));
   if (needCreator) await openCreator(true);
   let role = 'inviter';
   if (roomId && coop) {

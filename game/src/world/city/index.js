@@ -1,4 +1,5 @@
 import { detal } from '../../core/detal.js';
+import { keyin, kechTex } from '../../core/navbat.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Buckets, box, facadeBox, wallQuad } from './geometry.js';
@@ -21,9 +22,8 @@ import { CURB_H } from './layout.js';
 
 // Toshkent Siti: shaharni yig'adi va har kadr tun/kun bo'yicha yorug'liklarni yangilaydi.
 
-const groundLoader = new THREE.TextureLoader();
 function groundTex(name, srgb = true) {
-  const t = groundLoader.load(`textures/ground/${name}.webp`);
+  const t = kechTex(`textures/ground/${name}.webp`);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 4;
@@ -131,22 +131,22 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
     brick: ['a5/gisht', { tint: '#ffffff', texMeters: 0.96, rom: '#1d1f22' }],
   };
   if (usePbrFacade) {
-    loadPbr('a5/gisht', quality).then((gisht) => upgradeShopfront(materials.shop, { gisht }));
+    keyin(() => loadPbr('a5/gisht', quality)).then((gisht) => upgradeShopfront(materials.shop, { gisht }));
     for (const [key, [tex, opts]] of Object.entries(FACADE_PBR)) {
       const f = FACADES[key];
-      loadPbr(tex, quality).then((set) => upgradeFacade(materials[key], set, { ...opts, winW: f.winW, winH: f.winH }));
+      keyin(() => loadPbr(tex, quality)).then((set) => upgradeFacade(materials[key], set, { ...opts, winW: f.winW, winH: f.winH }));
     }
   }
   // Yer va mayda qismlar (uvScale: trotuar 4 m, asfalt 7 m, bordyur 2 m, tom 6 m)
-  loadPbr('a5/plitka', quality).then((s) => {
+  keyin(() => loadPbr('a5/plitka', quality)).then((s) => {
     applyPbr(materials.sidewalk, s, { repeat: 4 / 1.6, color: '#a9a8a8' });
     if (quality.rank >= 2) detal(materials.sidewalk, { tur: 'tosh', k: 9, kuch: 0.35, rang: 0.22 });
   });
-  loadPbr('a5/asfalt', quality).then((s) => {
+  keyin(() => loadPbr('a5/asfalt', quality)).then((s) => {
     applyPbr(materials.asphalt, s, { repeat: 7 / 2.4 });
     if (quality.rank >= 2) detal(materials.asphalt, { tur: 'tosh', k: 11, kuch: 0.45, rang: 0.28 });
   });
-  loadPbr('white_plaster_02', quality).then((s) => {
+  keyin(() => loadPbr('white_plaster_02', quality)).then((s) => {
     applyPbr(materials.curb, s, { repeat: 2 / 2.5, color: '#a5a29b', yorug: 2.4 });
     applyPbr(materials.roof, s, { repeat: 6 / 3, color: '#8b8a88', yorug: 1.8 });
     applyPbr(materials.trim, s, { repeat: 0.5, color: '#d8cbb4', yorug: 3 });

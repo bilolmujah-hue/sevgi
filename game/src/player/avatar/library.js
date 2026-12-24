@@ -4,12 +4,12 @@ import * as THREE from 'three';
 // yuklanadi. Qismlar bir xil skelet tartibida saqlangan (scripts/odam.mjs tekshiradi), shuning uchun
 // har qanday qism shu jinsdagi istalgan nusxaning skeletiga to'g'ridan-to'g'ri ulanadi.
 
-/** loadGLTF(url) → Promise<gltf>; manifest: public/models/manifest.json */
-export async function createAvatarLibrary(loadGLTF, manifest) {
+/** toliq=false: faqat piyodalar uchun yengil tana (juftlikning o'z modeli bor). loadGLTF(url) → Promise<gltf>; manifest: public/models/manifest.json */
+export async function createAvatarLibrary(loadGLTF, manifest, toliq = true) {
   const chars = {};
   await Promise.all(
     Object.entries(manifest.characters).map(async ([g, meta]) => {
-      const [full, lod] = await Promise.all([loadGLTF('models/' + meta.full), loadGLTF('models/' + meta.lod)]);
+      const [full, lod] = await Promise.all([toliq && loadGLTF('models/' + meta.full), loadGLTF('models/' + meta.lod)]);
       chars[g] = { meta, full, lod, lodParts: splitLod(lod), items: new Map(), bits: Object.fromEntries(Object.entries(meta.items).map(([k, v]) => [k, v.bit === undefined ? 0 : 1 << v.bit])) };
     }),
   );

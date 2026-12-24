@@ -1,3 +1,4 @@
+import { keyin, kechTex } from '../core/navbat.js';
 import * as THREE from 'three';
 import { SPECS } from './specs.js';
 
@@ -40,23 +41,44 @@ function geometriya(buf, [off, nv, nt, siz], cell, kerak, belgi) {
   return g;
 }
 
+const toldi = [];
+/** Kuzov geometriyasi kelganda chaqiriladi */
+export const mashinaKelganda = (f) => toldi.push(f);
+
 /** Yuklash; muvaffaqiyatsiz bo'lsa eski protsedural mashinalar qoladi */
 export async function loadCarModels() {
   const man = await (await fetch(YOL + 'mashina.json')).json();
+  // avval faqat o'lchamlar (json): joy ajratiladi, haqiqiy geometriya fonda shu obyektlarga to'ldiriladi
   const kuz = {};
-  await Promise.all(
+  for (const n of TART) if (man[n]) kuz[n] = new ArrayBuffer(Math.max(...Object.values(man[n].qism).map(([off, nv, nt, siz]) => off + nv * 44 + Math.max(nt, siz || 0) * 6 + 8)));
+  const quruvchi = [];
+  keyin(() => Promise.all(
     TART.filter((n) => man[n]).map(async (n) => {
       const r = await fetch(`${YOL}${n}.bin`);
       if (!r.ok) throw new Error(`${n}.bin ${r.status}`);
       kuz[n] = await r.arrayBuffer();
     }),
-  );
+  ).then(() => {
+    for (const f of quruvchi) f();
+    for (const f of toldi) f();
+  })).catch((e) => console.warn('Mashina modellari yuklanmadi', e));
   for (const [id, n] of Object.entries(KUZOV)) {
     const m = man[n];
     if (!m || !SPECS[id]) continue;
     const cell = atlasCell(n);
     const belgi = id === 'taxi' || id === 'bus';
-    const q = (k, uv) => (m.qism[k] ? geometriya(kuz[n], m.qism[k], cell, uv, belgi) : null);
+    const q = (k, uv) => {
+      if (!m.qism[k]) return null;
+      const qur = () => geometriya(kuz[n], m.qism[k], cell, uv, belgi);
+      const g = qur();
+      quruvchi.push(() => {
+        const y = qur();
+        for (const [nom, a] of Object.entries(y.attributes)) g.attributes[nom].array.set(a.array);
+        g.index.array.set(y.index.array);
+        g.boundingBox = g.boundingSphere = null;
+      });
+      return g;
+    };
     carModels.set(id, { kuzov: n, body: [q('body0', true), q('body1', true)], glass: [q('glass0'), q('glass1')], front: q('front0', true), rear: q('rear0', true), sign: belgi ? q('sign0', true) : null, disk: m.disk, cell });
     // o'lchamlar modeldan: fizika, o'tirish joyi va g'ildiraklar shunga mos
     const s = SPECS[id];
@@ -66,7 +88,7 @@ export async function loadCarModels() {
 }
 
 export function loadCarAtlas(quality, aniso = 4) {
-  const t = new THREE.TextureLoader().load(`${YOL}atlas_${(quality.rank ?? 0) >= 2 ? 'asl' : 'yengil'}.webp`);
+  const t = kechTex(`${YOL}atlas_${(quality.rank ?? 0) >= 2 ? 'asl' : 'yengil'}.webp`);
   t.colorSpace = THREE.SRGBColorSpace;
   t.flipY = false;
   t.premultiplyAlpha = false;

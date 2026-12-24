@@ -1,3 +1,4 @@
+import { kechTex } from '../../core/navbat.js';
 import * as THREE from 'three';
 
 // Yer qoplami: kamera atrofida tebranadigan o't (instanced, rejimga qarab), gulzorlar,
@@ -181,7 +182,7 @@ export function createGroundCover(scene, { quality, regions, flowerBeds, trees }
   meshes.push(flowers);
 
   // ---------------------------------------------------------------- tushgan barglar
-  const leafTex = new THREE.TextureLoader().load('textures/leaves_fallen.webp');
+  const leafTex = kechTex('textures/leaves_fallen.webp');
   leafTex.colorSpace = THREE.SRGBColorSpace;
   const leafGeo = new THREE.PlaneGeometry(1, 1);
   leafGeo.rotateX(-Math.PI / 2);

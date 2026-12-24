@@ -1,3 +1,4 @@
+import { kechTex } from '../../core/navbat.js';
 import * as THREE from 'three';
 import { SPECIES, VARIANTS_PER_SPECIES } from './species.js';
 import { bakeImpostors, createImpostorMesh } from './impostors.js';
@@ -10,7 +11,6 @@ import { bakeImpostors, createImpostorMesh } from './impostors.js';
 
 const TEX = 'textures/trees/';
 
-const loader = new THREE.TextureLoader();
 const texCache = new Map();
 const texPromises = [];
 function tex(name, { srgb = true, repeat = [1, 1] } = {}) {
@@ -18,7 +18,7 @@ function tex(name, { srgb = true, repeat = [1, 1] } = {}) {
   if (texCache.has(key)) return texCache.get(key);
   let done;
   texPromises.push(new Promise((r) => (done = r)));
-  const t = loader.load(name.startsWith('a5/') ? `textures/${name}` : TEX + name, done, undefined, done);
+  const t = kechTex(name.startsWith('a5/') ? `textures/${name}` : TEX + name, done, done);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(repeat[0], repeat[1]);
