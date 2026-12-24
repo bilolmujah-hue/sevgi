@@ -10,6 +10,7 @@ const want = (n) => !only.length || only.some((o) => n.includes(o));
 fs.mkdirSync(out, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const swap = process.env.MEN === 'f'; // kamera egasi qiz
+const OB = +(process.env.OBRAZ || 1);
 await setAvatar(42, swap ? AV_F : AV_M);
 const { token } = await setAvatar(43, swap ? AV_M : AV_F);
 const mt = (await j('/api/dev/messenger_token?chat_id=42')).token;
@@ -36,8 +37,8 @@ ws.onmessage = (ev) => {
     if (m.act === 'hug' || m.act === 'kiss') {
       const [x, , z] = bot.me.p;
       const dx = x - bot.p[0], dz = z - bot.p[2], l = Math.hypot(dx, dz) || 1;
-      const d = [dx / l, dz / l], g = m.act === 'hug' ? 0.28 : 0.3;
-      bot.p = [(x + bot.p[0]) / 2 - (d[0] * g) / 2 - d[1] * 0.045, bot.p[1], (z + bot.p[2]) / 2 - (d[1] * g) / 2 + d[0] * 0.045];
+      const d = [dx / l, dz / l], g = 0.3, y = m.act === 'hug' ? 0.015 : 0.1; // character.js: hugGap, hugSide
+      bot.p = [(x + bot.p[0]) / 2 - (d[0] * g) / 2 - d[1] * y, bot.p[1], (z + bot.p[2]) / 2 - (d[1] * g) / 2 + d[0] * y];
       bot.r = Math.atan2(d[0], d[1]);
       bot.a = m.act;
     } else if (m.act === 'hold') {
@@ -130,6 +131,7 @@ try {
     await browser.close();
     process.exit(0);
   }
+  await A.evaluate((n) => Promise.all([window.__sevgi.coop.partner.rig.setObraz(n), window.__sevgi.models[window.__sevgi.myAvatar.gender].rig.setObraz(n)]), OB);
   const X = 64.6, Z = -15.4;
   const reset = async (gap = 1.2) => {
     await A.evaluate(([X, Z]) => { const s = window.__sevgi; if (s.coop.action) s.coop.stop(); s.avatar.gesture(null); s.player.teleport({ x: X, y: 0.2, z: Z }); s.player.setYaw(0); s.tod.setHour(16.5); }, [X, Z]);
@@ -188,6 +190,8 @@ try {
     await shot(`${n}-1`, FACE);
     await shot(`${n}-2`, BACK);
     await shot(`${n}-3`, FULL);
+    await shot(`${n}-4`, [1.57, 5.2, 1.0, 0.92]);
+    await shot(`${n}-5`, [0.35, 2.4, 1.5, 1.2]);
     await A.evaluate(() => window.__sevgi.coop.stop());
   }
   if (want('hold')) {

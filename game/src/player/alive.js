@@ -347,8 +347,15 @@ export function coupleLean(me, { hug = 0, kiss = 0, tall = false }) {
     // namuna 28: yuzma-yuz, bir-biriga qarab, jilmayib (qarash — coop.js setLook)
     me.fwd(f1);
     me.right(r1);
-    me.spin('Spine', r1, 0.05 * hug);
-    me.spin('Spine2', r1, (tall ? -0.05 : 0.04) * hug);
+    // butun gavda to'piqdan bir-biriga qiyalaydi (oyoqlar joyida): qorin va ko'krak tegadi, boshlar esa ozgina orqada
+    const q = 0.036 * hug;
+    const hips = me.b('Hips');
+    hips.getWorldPosition(a1).addScaledVector(f1, q * 0.95);
+    hips.position.copy(hips.parent.worldToLocal(a1));
+    hips.updateMatrixWorld(true);
+    me.spin('Hips', r1, -q);
+    me.spin('Spine2', r1, (tall ? 0.03 : 0.07) * hug);
+    me.spin('Neck', r1, (tall ? -0.04 : 0.05) * hug);
     me.face.smile = 0.6;
     hug = 0;
   }
@@ -385,10 +392,11 @@ export function coupleArms(me, other, { hug = 0, kiss = 0, low = true }) {
     const o = s === 'Left' ? -1 : 1; // mening o'ng tomonimga
     if (low) {
       // belidan: kaftlar orqasida
-      if (other.thick) other.pos(s === 'Left' ? 'Spine' : 'Spine1', a1).addScaledVector(f2, -0.135).addScaledVector(r1, o * 0.1).addScaledVector(UP, s === 'Left' ? 0.0 : 0.05);
+      if (other.thick) other.pos(s === 'Left' ? 'Spine' : 'Spine1', a1).addScaledVector(f2, -0.147).addScaledVector(r1, o * 0.125).addScaledVector(UP, s === 'Left' ? 0.0 : 0.05);
       else other.pos(s === 'Left' ? 'Spine1' : 'Spine2', a1).addScaledVector(f2, -0.125).addScaledVector(r1, o * 0.075);
       me.reach(s, a1, a2.copy(r1).multiplyScalar(o).addScaledVector(UP, -0.35), w);
-      me.orientHand(s, a2.copy(r1).multiplyScalar(-o).addScaledVector(UP, 0.15), a3.copy(f2), w);
+      // kaft orqa bo'ylab yotadi: barmoqlar o'rtaga va ozgina tashqariga (kiyim ichiga kirmaydi)
+      me.orientHand(s, a2.copy(r1).multiplyScalar(-o).addScaledVector(UP, 0.12).addScaledVector(f2, other.thick ? -0.22 : 0), a3.copy(f2).addScaledVector(r1, other.thick ? -o * 0.2 : 0), w);
     } else if (other.thick && hug >= kiss) {
       // kaftlar uning yuqori bilagida (yelkaga yaqin), barmoqlar orqaga
       const os = s === 'Left' ? 'Right' : 'Left';
