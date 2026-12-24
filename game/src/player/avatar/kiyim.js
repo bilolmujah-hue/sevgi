@@ -4,10 +4,6 @@ import * as THREE from 'three';
 // Material nomi "<to'qima>_<rang>": to'qima — takrorlanadigan mayda plitka (yaqindan ip, qovurg'a, charm donasi ko'rinadi).
 // Yubka 16 zanjirli prujina: yurganda tebranadi, sonlar bilan to'qnashadi, o'tirganda o'rindiqda yotadi.
 
-export const OBRAZ = {
-  m: [[1, "Ko'k sviter va qora jinsi"], [2, "Zaytun kurtka, kapyushon va kargo"], [3, 'Charm kurtka']],
-  f: [[1, 'Pushti sviter va burma yubka'], [2, "Jinsi kurtka, kapyushon va kargo"], [3, 'Olcha rang bomber']],
-};
 // plitka: [fayl, metrga takror, normal kuchi, yorug'lik farqi, roughness, specular]
 const MATO = {
   trikotaj: ['trikotaj', 18, 0.9, 1.0, 0.95, 0.25],

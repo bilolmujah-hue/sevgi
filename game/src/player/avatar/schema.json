@@ -24,7 +24,9 @@
     "outerColor": { "type": "int", "min": 0, "max": 15, "default": 1 },
     "topStyle": { "type": "int", "min": 0, "max": 3, "default": 0 },
     "bottomStyle": { "type": "int", "min": 0, "max": 1, "default": 0 },
-    "shoeStyle": { "type": "int", "min": 0, "max": 2, "default": 0 }
+    "shoeStyle": { "type": "int", "min": 0, "max": 2, "default": 0 },
+    "obraz": { "type": "int", "min": 1, "max": 3, "default": 1 },
+    "moylov": { "type": "int", "min": 0, "max": 1, "default": 1 }
   },
   "rules": {
     "beardOnlyMale": true,

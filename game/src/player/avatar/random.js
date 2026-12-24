@@ -48,6 +48,7 @@ export function randomAvatar(seed, genders = ['m', 'f']) {
     shoeStyle: int(0, m ? 1 : 2),
     outer: r() < 0.25 ? int(1, 2) : 0,
     outerColor: [1, 2, 3, 4, 6, 8, 14, 15][int(0, 7)],
+    obraz: int(1, 3),
   };
   return normalizeAvatar(a);
 }

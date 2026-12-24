@@ -1,4 +1,4 @@
-import { CLOTH, SHOES, HAIR_COLOR, HAIR_CHOICES, TOP_CHOICES, BOTTOM_CHOICES, BOTTOM_TYPES, SHOE_CHOICES, GLASSES, WATCHES, BAGS, ROMOL } from '../player/avatar/options.js';
+import { CLOTH, SHOES, HAIR_COLOR, HAIR_CHOICES, TOP_CHOICES, BOTTOM_CHOICES, BOTTOM_TYPES, SHOE_CHOICES, GLASSES, WATCHES, BAGS, ROMOL, juftlik, OBRAZ, MOYLOV } from '../player/avatar/options.js';
 
 // Uy oynalari: shkaf (kiyim almashtirish), ko'zgu (soch), ovqat pishirish mini-o'yini,
 // bezash rejimi paneli. Hammasi o'zbekcha, faqat haqiqatan ishlaydigan tugmalar.
@@ -21,11 +21,13 @@ function el(html, cls) {
 export function wardrobePanel({ mode, avatar, owned, gender, onPreview, onSave }) {
   const a = { ...avatar };
   const start = { ...avatar };
-  const tabs = mode === 'hair'
+  const tabs = juftlik.on
+    ? [mode === 'hair' ? ['moylov', "Mo'ylov"] : ['obraz', 'Obraz']]
+    : mode === 'hair'
     ? [['hair', "Soch turmagi"], ['hairColor', 'Soch rangi']]
     : [['top', 'Ust kiyim'], ['bottom', gender === 'f' ? "Shim / yubka / ko'ylak" : 'Shim'], ['shoes', 'Oyoq kiyim'], ['outer', 'Ustki kiyim'], ['acc', 'Aksessuar']];
   let tab = tabs[0][0];
-  const box = el(`<h2>${mode === 'hair' ? "🪞 Ko'zgu: soch" : '👗 Shkaf: kiyim almashtirish'}</h2>
+  const box = el(`<h2>${mode === 'hair' ? (juftlik.on ? "🪞 Ko'zgu" : "🪞 Ko'zgu: soch") : '👗 Shkaf: kiyim almashtirish'}</h2>
     <div class="wr-tabs"></div><div class="wr-body"></div><p class="menu-note wr-note"></p>
     <div class="wr-btns"><button type="button" class="btn ghost" data-a="cancel">Bekor qilish</button><button type="button" class="btn primary" data-a="save">Kiyish</button></div>`, 'menu-modal glass wr-panel');
   const has = (f, v) => mode === 'hair' || !owned || (owned[f] || []).includes(v) || start[f] === v;
@@ -42,7 +44,9 @@ export function wardrobePanel({ mode, avatar, owned, gender, onPreview, onSave }
   function render() {
     box.querySelector('.wr-tabs').innerHTML = tabs.map(([k, l]) => `<button type="button" class="chip${k === tab ? ' on' : ''}" data-tab="${k}">${l}</button>`).join('');
     let h = '';
-    if (tab === 'hair') h = pick('hairStyle', HAIR_CHOICES[gender], 'Turmak');
+    if (tab === 'obraz') h = pick('obraz', OBRAZ[gender], 'Kiyim');
+    else if (tab === 'moylov') h = gender === 'm' ? pick('moylov', MOYLOV, "Mo'ylov") : `<p class="menu-note">Bugun juda chiroylisiz 💛</p>`;
+    else if (tab === 'hair') h = pick('hairStyle', HAIR_CHOICES[gender], 'Turmak');
     else if (tab === 'hairColor') h = sw('hairColor', HAIR_COLOR, 'Rang');
     else if (tab === 'top') h = a.bottomType === 'koylak' ? `<p class="menu-note">Ko'ylak kiyilgan: "Shim / yubka" bo'limidan almashtiring.</p>` : pick('topStyle', TOP_CHOICES[gender], 'Turi') + sw('top', CLOTH, 'Rang');
     else if (tab === 'bottom') {
@@ -59,7 +63,7 @@ export function wardrobePanel({ mode, avatar, owned, gender, onPreview, onSave }
     }
     box.querySelector('.wr-body').innerHTML = h;
     const locked = mode !== 'hair' && Object.keys(a).some((k) => a[k] !== start[k] && !has(k, a[k]));
-    box.querySelector('.wr-note').textContent = mode === 'hair' ? 'Soch turmagi va rangi bepul.' : locked ? "🔒 belgili kiyim shkafda yo'q — Navro'z savdo markazidagi do'kondan oling" : 'Shkafdagi kiyimlar bepul. Yangilarini Navro\'z savdo markazidan olasiz.';
+    box.querySelector('.wr-note').textContent = juftlik.on ? (mode === 'hair' ? '' : 'Shkafdagi obrazlar bepul.') : mode === 'hair' ? 'Soch turmagi va rangi bepul.' : locked ? "🔒 belgili kiyim shkafda yo'q — Navro'z savdo markazidagi do'kondan oling" : 'Shkafdagi kiyimlar bepul. Yangilarini Navro\'z savdo markazidan olasiz.';
     box.querySelector('[data-a="save"]').disabled = locked;
   }
   render();

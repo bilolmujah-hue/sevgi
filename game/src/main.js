@@ -23,7 +23,7 @@ import { createAvatarRig } from './player/avatar/apply.js';
 import { loadRocketbox, createRocketboxCharacter } from './player/avatar/rocketbox.js';
 import { createAvatarLibrary } from './player/avatar/library.js';
 import { randomAvatar } from './player/avatar/random.js';
-import { normalizeAvatar } from './player/avatar/options.js';
+import { normalizeAvatar, juftlik } from './player/avatar/options.js';
 import { createAssetLoader } from './core/assets.js';
 import { startSession, saveAvatar } from './net/api.js';
 import { createCreator } from './ui/creator.js';
@@ -65,11 +65,17 @@ async function boot() {
     console.warn("Personaj yuklanmadi, vaqtinchalik ko'rinish ishlatiladi", e);
     return null;
   });
-  // A2 namunasi (?namuna): o'yinchi va sherik — Rocketbox modellari. Tasdiqlangach standart bo'ladi
-  const rbP = new URLSearchParams(location.search).has('namuna') ? loadRocketbox(assets.loadGLTF, renderer, quality) : null;
+  // Juftlik: fotorealistik modellar (A5). Yuklanmasa oldingi modellar bilan davom etadi (?eski — sinov uchun)
+  const rbP = new URLSearchParams(location.search).has('eski')
+    ? null
+    : loadRocketbox(assets.loadGLTF, renderer, quality).catch((e) => {
+        console.warn('Juftlik modeli yuklanmadi, oldingi model ishlatiladi', e);
+        return null;
+      });
   const physics = await createPhysics();
   const charFiles = await charP;
   const rb = await rbP;
+  juftlik.on = !!rb;
   const session = await sessionP;
   loading.progress(0.6);
 

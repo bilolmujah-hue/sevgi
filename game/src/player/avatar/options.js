@@ -5,6 +5,15 @@ import schema from './schema.json';
 
 export const SCHEMA = schema;
 
+/** Juftlik fotorealistik model bilan (rocketbox.js). Yoqilganda oynalarda faqat unda ishlaydigan tanlovlar chiqadi:
+ *  obraz (kiyim), mo'ylov, teri tusi. main.js model yuklangach yoqadi */
+export const juftlik = { on: false };
+export const OBRAZ = {
+  m: [[1, "Ko'k sviter, qora jinsi"], [2, 'Zaytun kurtka, kapyushon, kargo'], [3, 'Charm kurtka, jinsi']],
+  f: [[1, 'Pushti sviter, burma yubka'], [2, 'Jinsi kurtka, kapyushon, kargo'], [3, 'Olcha rang bomber, keng jinsi']],
+};
+export const MOYLOV = [[1, "Mo'ylovli"], [0, "Mo'ylovsiz"]];
+
 export const SKIN = ['#f6dcc6', '#efcfb0', '#e6bd98', '#d9a77e', '#c99266', '#b57d52', '#9c6a44', '#835536', '#6a4229', '#4f301d'];
 
 export const HAIR_COLOR = ['#0e0b0a', '#2a1a12', '#3e2618', '#5a3a22', '#7a5230', '#a0703e', '#c69a5a', '#dcc08a', '#8a2e1c', '#b04a2a', '#6b6b6b', '#d6d6d6'];
@@ -108,6 +117,8 @@ export function defaultAvatar(gender = 'f') {
     topStyle: 0,
     bottomStyle: 0,
     shoeStyle: 0,
+    obraz: 1,
+    moylov: 1,
   };
 }
 

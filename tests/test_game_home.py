@@ -119,6 +119,19 @@ class HomeTests(unittest.TestCase):
         self.assertEqual(self.c.post("/api/game/wardrobe", headers=self.h(42), json={"avatar": {**cur, "hairStyle": 7}, "mirror": True}).status_code, 200)
         self.assertEqual(self.c.post("/api/game/wardrobe", headers=self.h(42), json={"avatar": {**cur, "hairStyle": 7, "skin": 8}, "mirror": True}).status_code, 400)
 
+    def test_obraz_free_and_moylov_only_at_mirror(self):
+        self.home(42)
+        self.assertEqual(self.c.put("/api/game/avatar", headers=self.h(42), json={"avatar": valid_avatar()}).status_code, 200)
+        av = self.c.get("/api/game/me", headers=self.h(42)).json()["avatar"]
+        self.assertEqual((av["obraz"], av["moylov"]), (1, 1))  # eski avatarlar standart qiymat oladi
+        r = self.c.post("/api/game/wardrobe", headers=self.h(42), json={"avatar": {**av, "obraz": 3}})
+        self.assertEqual(r.status_code, 200, r.text)
+        av = r.json()["avatar"]
+        self.assertEqual(av["obraz"], 3)
+        self.assertEqual(self.c.post("/api/game/wardrobe", headers=self.h(42), json={"avatar": {**av, "obraz": 4}}).status_code, 400)
+        self.assertEqual(self.c.post("/api/game/wardrobe", headers=self.h(42), json={"avatar": {**av, "moylov": 0}}).status_code, 400)
+        self.assertEqual(self.c.post("/api/game/wardrobe", headers=self.h(42), json={"avatar": {**av, "moylov": 0}, "mirror": True}).status_code, 200)
+
     def test_shop_purchase_goes_to_wardrobe(self):
         self.home(42)
         av = valid_avatar()

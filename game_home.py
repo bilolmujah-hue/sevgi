@@ -109,9 +109,10 @@ STARTER_WARDROBE = {
     "top": [0, 1, 4, 5, 13], "bottom": [1, 2, 4], "bottomType": ["shim", "yubka", "koylak"], "shoes": [0, 1, 2],
     "topStyle": [0, 1], "bottomStyle": [0], "shoeStyle": [0],
     "outer": [0, 1], "outerColor": [1, 4, 14], "glasses": [0], "watch": [0], "bag": [0], "doppi": [0], "romol": [0],
+    "obraz": [1, 2, 3],  # tayyor obrazlar (haqiqiy 3D kiyim): uchalasi shkafda bor
 }
 WARDROBE_FIELDS = list(game_api.CLOTH_FIELDS)
-MIRROR_FIELDS = ["hairStyle", "hairColor"]  # ko'zgu oldida bepul
+MIRROR_FIELDS = ["hairStyle", "hairColor", "moylov"]  # ko'zgu oldida bepul
 
 
 # ---------------------------------------------------------------- yordamchilar

@@ -41,7 +41,7 @@ async def game_user(authorization: Optional[str] = Header(None)) -> int:
     return chat_id
 
 
-CLOTH_FIELDS = ("top", "bottom", "bottomType", "shoes", "glasses", "watch", "bag", "doppi", "romol", "outer", "outerColor", "topStyle", "bottomStyle", "shoeStyle")
+CLOTH_FIELDS = ("top", "bottom", "bottomType", "shoes", "glasses", "watch", "bag", "doppi", "romol", "outer", "outerColor", "topStyle", "bottomStyle", "shoeStyle", "obraz")
 
 
 def _avatar_out(row):
@@ -92,7 +92,7 @@ async def put_avatar(data: AvatarRequest, authorization: Optional[str] = Header(
     if old:
         fields = list(CLOTH_FIELDS)
         if old.get("gender") != avatar.get("gender"):
-            fields = [f for f in fields if f not in ("bottomType", "romol", "doppi", "topStyle", "bottomStyle", "shoeStyle")]  # jins almashganda majburiy moslashuv
+            fields = [f for f in fields if f not in ("bottomType", "romol", "doppi", "topStyle", "bottomStyle", "shoeStyle", "obraz")]  # jins almashganda majburiy moslashuv
         if any(old.get(f) != avatar.get(f) for f in fields):
             raise HTTPException(status_code=402, detail="Kiyimni Navro'z savdo markazidagi do'kondan oling")
     try:

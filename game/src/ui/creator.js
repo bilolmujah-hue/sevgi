@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   SKIN, HAIR_COLOR, CLOTH, SHOES, HAIR_CHOICES, TOP_CHOICES, BOTTOM_CHOICES, BOTTOM_TYPES, SHOE_CHOICES, BEARDS, GLASSES, WATCHES, BAGS, ROMOL, ROMOL_COLORS,
-  defaultAvatar, normalizeAvatar,
+  defaultAvatar, normalizeAvatar, juftlik, OBRAZ, MOYLOV,
 } from '../player/avatar/options.js';
 import { randomAvatar } from '../player/avatar/random.js';
 import { findBone } from '../player/character.js';
@@ -200,7 +200,9 @@ export function createCreator({ renderer, models, onSave }) {
   function render() {
     // do'konda faqat kiyim; keyingi tahrirlashda kiyim bo'limi yo'q (kiyim faqat do'kondan, pul bilan)
     const clothTab = (t) => ['kiyim', 'aks'].includes(t);
-    for (const b of tabsEl.children) b.hidden = mode === 'shop' ? !clothTab(b.dataset.tab) : !isFirst && !!priceOf && clothTab(b.dataset.tab);
+    const empty = (t) => juftlik.on && (t === 'soch' || t === 'aks' || (t === 'yuz' && av.gender === 'f')); // bu modelda tanlovi yo'q bo'lim
+    if (empty(tab)) tab = mode === 'shop' ? 'kiyim' : 'tana';
+    for (const b of tabsEl.children) b.hidden = empty(b.dataset.tab) || (mode === 'shop' ? !clothTab(b.dataset.tab) : !isFirst && !!priceOf && clothTab(b.dataset.tab));
     if (mode === 'shop' && priceOf) {
       const cost = priceOf(original, av);
       $('[data-act="save"]').textContent = cost ? `Sotib olish · ${cost.toLocaleString('ru-RU')} so'm` : 'Kiyib olish';
@@ -217,7 +219,11 @@ export function createCreator({ renderer, models, onSave }) {
     const g = av.gender;
     const pick = (f, label, list) => chips(f, label, list.map((x) => x[1]), { values: list.map((x) => x[0]) });
     let html = '';
-    if (tab === 'tana') {
+    if (juftlik.on) {
+      if (tab === 'tana') html += swatches('skin', 'Teri', SKIN.slice(0, 8));
+      else if (tab === 'yuz') html += pick('moylov', "Mo'ylov", MOYLOV);
+      else html += pick('obraz', 'Obraz', OBRAZ[g]);
+    } else if (tab === 'tana') {
       html += slider('height', "Bo'y", 'past', 'baland');
       html += slider('shoulders', 'Yelka', 'tor', 'keng');
       html += slider('weight', "To'laligi", 'ozg\'in', "to'la");
