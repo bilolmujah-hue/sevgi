@@ -7,10 +7,10 @@ Holat: **kutmoqda** / **qilinmoqda** / **tayyor** / **to'silgan**. "Yetmagani" â
 
 | â„– | Rasm | Nimaga ishlatiladi | Holat | Yetmagani |
 |---|---|---|---|---|
-| 01 | man-front | yigit yuzi: shakl va rang (old), mo'ylov qatlami | tayyor | yuz shakli va terisi mos; mo'ylov pastki qirrasi namunadan qirraliroq, peshana ustidagi soch qalqonsimonroq |
-| 02 | man-left | yigit yon shakli va teri proyeksiyasi | tayyor | quloq oldidagi sochda mayda och joylar |
+| 01 | man-front | yigit yuzi: shakl va rang (old), mo'ylov qatlami | tayyor | yuz shakli va terisi mos; soch hajmi va peshona chizig'i 2026-12-25 da qayta moslandi (`A5/yigit-soch-solishtirish.jpg`); mo'ylov pastki qirrasi namunadan qirraliroq, peshona biroz kengroq |
+| 02 | man-left | yigit yon shakli va teri proyeksiyasi | tayyor | chakka terisida yengil to'q dog', chakka namunadan ochiqroq |
 | 03 | man-right | yigit o'ng yoni (solishtirish) | tayyor |  |
-| 04 | man-back | yigit ensa va soch orqasi | tayyor | ensa chetida bir necha to'q sariq nuqta |
+| 04 | man-back | yigit ensa va soch orqasi | tayyor | ensa pastki chizig'i namunadan tekisroq |
 | 05 | woman-front | qiz: chakka tolalari shakli | tayyor | chakka tolalari namunadan to'g'riroq va biroz to'qroq |
 | 06 | woman-left | qiz: chakka tolalari yon ko'rinishi | tayyor |  |
 | 07 | woman-right | qiz o'ng yoni | tayyor |  |
@@ -34,7 +34,7 @@ Holat: **kutmoqda** / **qilinmoqda** / **tayyor** / **to'silgan**. "Yetmagani" â
 | 25 | bench-lamp | skameyka va fonar | tayyor | `jihoz.js`, `A5/skameyka.jpg`, `A5/fonar.jpg`. Kam joyi: cho'yan naqshi namunadagidan soddaroq |
 | 26 | street-night | tungi ko'cha kadri, ho'l yo'lak | tayyor | `holYer.js`, `A5/tun-kafe.jpg`, `A5/tun-yolak.jpg`. Kam joyi: yerda faqat chiroq va vitrina yorug'i aks etadi, bino va odam aksi yo'q |
 | 27 | living-room | mehmonxona kadri | tayyor | `A5/uy-mehmonxona.jpg`. Kam joyi: xona namunadan kattaroq va bo'shroq, devorda yumshoq soya kamroq, uzoqdagi shahar sodda |
-| 28 | hug | quchoqlash pozasi, kunduzgi ko'cha kadri | tayyor | poza mos; ko'cha foni 2-bo'limda |
+| 28 | hug | quchoqlash pozasi, kunduzgi ko'cha kadri | tayyor | 2026-12-25: gavdalar tegadi, kaftlar belda (`A5/5-quchoq-y1.jpg`, `5-quchoq-orqa.jpg`). Yetmagani: sviter namunadan yorqinroq ko'k, yigitning tabassumi kuchsizroq |
 | 29 | man-shaved | yigit yuz teksturasi (mo'ylovsiz) | tayyor | yuz teksturasi shu rasmdan (`blender/juft/nuqta.py`) |
 | 30 | man-closed | yigit yumuq qovoq teksturasi | tayyor | yumuq qovoq shu rasmdan |
 | 31 | man-smile | yigit tabassumi shakli | tayyor | tabassum shakl kaliti bilan (lab yopiq); rasm faqat ko'z bilan solishtirildi, undan o'lchanmagan |
@@ -55,7 +55,7 @@ Holat: **kutmoqda** / **qilinmoqda** / **tayyor** / **to'silgan**. "Yetmagani" â
 | 46 | suzani | tekstura: devor so'zanasi | tayyor | to'g'rilangan tekstura + normal, shokilali tayoqcha |
 | 47 | carpet | tekstura: gilam | tayyor | to'g'rilangan tekstura + normal; 3.9Ã—2.6 m |
 | 48 | parquet | tekstura: parket | tayyor | choksiz plitka + normal/roughness; rangi namunadan biroz iliqroq |
-| 49 | bedroom | yotoqxona kadri | tayyor | `A5/uy-yotoqxona.jpg`. Kam joyi: yopinchiq burmalari kam, xona kengroq |
+| 49 | bedroom | yotoqxona kadri | tayyor | `A5/uy-yotoqxona.jpg`. Kam joyi: yopinchiq burmalari kam, xona kengroq. Uxlash (`A5/uy-uxlash.jpg`): yalang oyoq, yopinchiq ostida, yuzma-yuz; yopinchiq shakli hisoblangan, haqiqiy mato fizikasi emas |
 | 50 | kitchen | oshxona kadri | tayyor | `A5/uy-oshxona.jpg`. Kam joyi: idishlar kamroq, eshik ramkasi (shaker) uzoqdan bilinmaydi |
 | 51 | facade | turar-joy fasadi | tayyor | `A5/turar-joy.jpg`. Kam joyi: lodjiyalar devordan chiqib turadi (namunada ichkariga kirgan), bino 9 qavat, 1-qavati do'konlar |
 | 52 | balcony | balkon panjarasi va manzara | tayyor | `A5/uy-balkon.jpg`. Kam joyi: panjara naqshi soddaroq, uzoqdagi binolar oddiy qutilar |

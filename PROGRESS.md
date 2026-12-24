@@ -130,6 +130,7 @@ Qoida: tasdiq kutilmaydi; har qadam commit, har bo'lim push; oxirida PR (merge v
 - [x] 1.4 Qiz tanasi: sviter, plisse yubka (tebranadi), krossovka
 - [x] 1.5 Ifodalar: ko'z pirpiratish, yumish, yopiq labli tabassum
 - [x] 1.6 Quchoqlash (28), qo'l ushlash, o'pish, divan, uxlash
+- [x] 1.8 Tuzatish (2026-12-25): yigit sochi (parikka o'xshamaydi, 01–04), quchoqlash yaqinroq (28), uxlash oyoq kiyimsiz, yopinchiq ostida, yuzma-yuz (`tests/sim/juft.mjs <papka> uy uxlash`, ikki tomondan)
 - [x] 1.7 Shkafda 6 obraz; yangi juftlik oddiy o'yinda (bayroqsiz)
 
 **4. Brauzerda birga o'ynash**
@@ -138,7 +139,7 @@ Qoida: tasdiq kutilmaydi; har qadam commit, har bo'lim push; oxirida PR (merge v
 - [x] 4.3 O'yin: kirish sahifasi, kutish, qayta ulanish
 - [x] 4.4 Ikki brauzerda oxirigacha sinov
 
-Izoh (1 va 4): uxlash pozasi yangi modelda alohida kadr bilan tekshirilmagan (3.5 da). Haqiqiy Telegram bot bilan sinalmagan: bot xabari lokal dev serverda, SQL esa xotiradagi PostgreSQL (PGlite) da tekshirildi.
+Izoh (1 va 4): Haqiqiy Telegram bot bilan sinalmagan: bot xabari lokal dev serverda, SQL esa xotiradagi PostgreSQL (PGlite) da tekshirildi.
 
 **2. Ko'cha**
 - [x] 2.1 Choksiz teksturalar (yo'lak, g'isht, asfalt) + normal/roughness

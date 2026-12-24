@@ -192,6 +192,8 @@ export function createPeople(scene, { physics, quality, blocks, benches, lib, an
   figures.castShadow = false;
   figures.receiveShadow = true;
   figures.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  figures.count = total;
+  figures.setColorAt(0, new THREE.Color('#ffffff')); // odam bo'lmasa ham rang buferi bo'lsin: shader vColor ga tayanadi
   for (let i = 0; i < total; i++) figures.setColorAt(i, peds[i].cloth);
   scene.add(figures);
 

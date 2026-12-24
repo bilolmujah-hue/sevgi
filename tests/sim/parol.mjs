@@ -102,7 +102,9 @@ try {
   await B.waitForSelector('#kirish-parol', { timeout: 20000 });
   await waitFor(A, () => !window.__sevgi.coop.partnerOnline, 8000);
   ok('"Bu men emas": Malika chiqarildi, parol sahifasi qaytdi, Ali xonada qoldi');
-  console.log('konsol xatolari A', A.errors.filter((e) => !/403|401|409/.test(e)), 'B', B.errors.filter((e) => !/403|401|409|WebSocket/.test(e)));
+  const xato = [...A.errors.filter((e) => !/403|401|409/.test(e)), ...B.errors.filter((e) => !/403|401|409|WebSocket/.test(e))];
+  assert.equal(xato.length, 0, `konsol xatolari: ${xato.map((e) => String(e).slice(0, 700)).join('\n')}`);
+  ok('konsolda xato yo\'q');
 } finally {
   await browser.close();
 }
