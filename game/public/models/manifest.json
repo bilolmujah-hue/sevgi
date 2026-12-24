@@ -1,16 +1,449 @@
 {
-  "characters": {
-    "m": {
-      "full": "characters/yigit.glb",
-      "lod": "characters/yigit_lod.glb",
-      "height": 1.78,
-      "source": "readyplayer.me.glb"
+ "characters": {
+  "m": {
+   "full": "odam/m/base.glb",
+   "lod": "odam/m/lod.glb",
+   "dir": "odam/m/",
+   "height": 1.78,
+   "source": "MakeHuman (MPFB2)",
+   "modelHeight": 1.7246,
+   "grey": 0.5,
+   "skinMean": [
+    0.7558,
+    0.4061,
+    0.2559
+   ],
+   "points": {
+    "headTop": [
+     0,
+     1.7246,
+     0.0612
+    ],
+    "eyeL": [
+     0.0295,
+     1.6128,
+     0.1273
+    ],
+    "eyeR": [
+     -0.0295,
+     1.6128,
+     0.1273
+    ],
+    "nose": [
+     0,
+     1.5748,
+     0.1701
+    ],
+    "mouth": [
+     0,
+     1.5489,
+     0.1601
+    ],
+    "earL": [
+     0.0911,
+     1.6077,
+     0.0365
+    ],
+    "earR": [
+     -0.0911,
+     1.6077,
+     0.0365
+    ],
+    "wristL": [
+     0.497,
+     1.0613,
+     0.201
+    ],
+    "wristR": [
+     -0.497,
+     1.0613,
+     0.201
+    ],
+    "head": [
+     0.0019,
+     1.5173,
+     0.0189
+    ],
+    "cap": [
+     1.6706,
+     0.1,
+     0.0325
+    ]
+   },
+   "items": {
+    "soch_kirpi": {
+     "slot": "hair",
+     "tris": 1050,
+     "kb": 258
     },
-    "f": {
-      "full": "characters/qiz.glb",
-      "lod": "characters/qiz_lod.glb",
-      "height": 1.68,
-      "source": "Michelle.glb"
+    "soch_qisqa": {
+     "slot": "hair",
+     "tris": 3678,
+     "kb": 428
+    },
+    "soch_toqli": {
+     "slot": "hair",
+     "tris": 3344,
+     "kb": 190
+    },
+    "soch_yon": {
+     "slot": "hair",
+     "tris": 1922,
+     "kb": 123
+    },
+    "soch_jingalak": {
+     "slot": "hair",
+     "tris": 2192,
+     "kb": 623
+    },
+    "soch_taroq": {
+     "slot": "hair",
+     "tris": 3460,
+     "kb": 349
+    },
+    "soch_tik": {
+     "slot": "hair",
+     "tris": 1468,
+     "kb": 107
+    },
+    "futbolka": {
+     "slot": "top",
+     "tris": 2068,
+     "kb": 48,
+     "bit": 0
+    },
+    "koylak_yoqali": {
+     "slot": "top",
+     "tris": 4499,
+     "kb": 93,
+     "bit": 1
+    },
+    "sviter": {
+     "slot": "top",
+     "tris": 4164,
+     "kb": 258,
+     "bit": 2
+    },
+    "polo": {
+     "slot": "top",
+     "tris": 4106,
+     "kb": 72,
+     "bit": 3
+    },
+    "jinsi": {
+     "slot": "bottom",
+     "tris": 4500,
+     "kb": 312,
+     "bit": 4
+    },
+    "shim_klassik": {
+     "slot": "bottom",
+     "tris": 3236,
+     "kb": 119,
+     "bit": 5
+    },
+    "kurtka": {
+     "slot": "outer",
+     "tris": 4284,
+     "kb": 117,
+     "bit": 6
+    },
+    "palto": {
+     "slot": "outer",
+     "tris": 4500,
+     "kb": 142,
+     "bit": 7
+    },
+    "krossovka": {
+     "slot": "shoes",
+     "tris": 3064,
+     "kb": 78,
+     "bit": 8,
+     "sole": -0.0165
+    },
+    "tufli": {
+     "slot": "shoes",
+     "tris": 3320,
+     "kb": 86,
+     "bit": 9,
+     "sole": -0.0021
+    },
+    "koz_dumaloq": {
+     "slot": "glasses",
+     "tris": 2000,
+     "kb": 65
+    },
+    "koz_tort": {
+     "slot": "glasses",
+     "tris": 808,
+     "kb": 23
+    },
+    "koz_quyosh": {
+     "slot": "glasses",
+     "tris": 1412,
+     "kb": 39
+    },
+    "soqol_qirtish": {
+     "slot": "beard",
+     "tris": 1536,
+     "kb": 62
+    },
+    "soqol_moylov": {
+     "slot": "beard",
+     "tris": 1360,
+     "kb": 58
+    },
+    "soqol_echki": {
+     "slot": "beard",
+     "tris": 1620,
+     "kb": 63
+    },
+    "soqol_toliq": {
+     "slot": "beard",
+     "tris": 6144,
+     "kb": 189
+    },
+    "soqol_kalta": {
+     "slot": "beard",
+     "tris": 4840,
+     "kb": 145
+    },
+    "doppi": {
+     "slot": "headwear",
+     "tris": 624,
+     "kb": 23
+    },
+    "romol": {
+     "slot": "headwear",
+     "tris": 3112,
+     "kb": 41
     }
+   }
+  },
+  "f": {
+   "full": "odam/f/base.glb",
+   "lod": "odam/f/lod.glb",
+   "dir": "odam/f/",
+   "height": 1.68,
+   "source": "MakeHuman (MPFB2)",
+   "modelHeight": 1.5682,
+   "grey": 0.5,
+   "skinMean": [
+    0.6857,
+    0.4193,
+    0.2869
+   ],
+   "points": {
+    "headTop": [
+     0,
+     1.5682,
+     0.0435
+    ],
+    "eyeL": [
+     0.0284,
+     1.46,
+     0.1102
+    ],
+    "eyeR": [
+     -0.0284,
+     1.46,
+     0.1102
+    ],
+    "nose": [
+     0,
+     1.4301,
+     0.1523
+    ],
+    "mouth": [
+     0,
+     1.407,
+     0.1431
+    ],
+    "earL": [
+     0.0865,
+     1.4546,
+     0.0313
+    ],
+    "earR": [
+     -0.0865,
+     1.4546,
+     0.0313
+    ],
+    "wristL": [
+     0.4157,
+     0.9483,
+     0.1591
+    ],
+    "wristR": [
+     -0.4157,
+     0.9483,
+     0.1591
+    ],
+    "head": [
+     -0.0002,
+     1.3798,
+     0.0229
+    ],
+    "cap": [
+     1.5142,
+     0.1,
+     0.0273
+    ]
+   },
+   "items": {
+    "soch_yon": {
+     "slot": "hair",
+     "tris": 1922,
+     "kb": 123
+    },
+    "soch_uzun": {
+     "slot": "hair",
+     "tris": 4108,
+     "kb": 193
+    },
+    "soch_dum": {
+     "slot": "hair",
+     "tris": 4500,
+     "kb": 285
+    },
+    "soch_kare": {
+     "slot": "hair",
+     "tris": 4500,
+     "kb": 296
+    },
+    "soch_tugun": {
+     "slot": "hair",
+     "tris": 4432,
+     "kb": 220
+    },
+    "soch_orim": {
+     "slot": "hair",
+     "tris": 4500,
+     "kb": 168
+    },
+    "soch_tolqin": {
+     "slot": "hair",
+     "tris": 6499,
+     "kb": 273
+    },
+    "soch_buyra": {
+     "slot": "hair",
+     "tris": 4288,
+     "kb": 103
+    },
+    "palto": {
+     "slot": "outer",
+     "tris": 4500,
+     "kb": 143,
+     "bit": 0
+    },
+    "futbolka": {
+     "slot": "top",
+     "tris": 2068,
+     "kb": 47,
+     "bit": 1
+    },
+    "sviter": {
+     "slot": "top",
+     "tris": 2628,
+     "kb": 127,
+     "bit": 2
+    },
+    "bluzka": {
+     "slot": "top",
+     "tris": 2588,
+     "kb": 384,
+     "bit": 3
+    },
+    "jinsi": {
+     "slot": "bottom",
+     "tris": 4216,
+     "kb": 262,
+     "bit": 4
+    },
+    "shim_klassik": {
+     "slot": "bottom",
+     "tris": 3392,
+     "kb": 162,
+     "bit": 5
+    },
+    "yubka_uzun": {
+     "slot": "bottom",
+     "tris": 4499,
+     "kb": 270,
+     "bit": 6
+    },
+    "yubka_midi": {
+     "slot": "bottom",
+     "tris": 1848,
+     "kb": 85,
+     "bit": 7
+    },
+    "koylak_atlas": {
+     "slot": "dress",
+     "tris": 2660,
+     "kb": 159,
+     "bit": 8
+    },
+    "koylak_yengil": {
+     "slot": "dress",
+     "tris": 4499,
+     "kb": 158,
+     "bit": 9
+    },
+    "kurtka": {
+     "slot": "outer",
+     "tris": 4499,
+     "kb": 130,
+     "bit": 10
+    },
+    "krossovka": {
+     "slot": "shoes",
+     "tris": 3064,
+     "kb": 78,
+     "bit": 11,
+     "sole": -0.0101
+    },
+    "etik": {
+     "slot": "shoes",
+     "tris": 4120,
+     "kb": 65,
+     "bit": 12,
+     "sole": -0.0173
+    },
+    "balet": {
+     "slot": "shoes",
+     "tris": 2999,
+     "kb": 87,
+     "bit": 13,
+     "sole": -0.0065
+    },
+    "koz_dumaloq": {
+     "slot": "glasses",
+     "tris": 2000,
+     "kb": 65
+    },
+    "koz_tort": {
+     "slot": "glasses",
+     "tris": 808,
+     "kb": 23
+    },
+    "koz_quyosh": {
+     "slot": "glasses",
+     "tris": 1412,
+     "kb": 39
+    },
+    "doppi": {
+     "slot": "headwear",
+     "tris": 624,
+     "kb": 23
+    },
+    "romol": {
+     "slot": "headwear",
+     "tris": 3112,
+     "kb": 41
+    }
+   }
   }
+ }
 }

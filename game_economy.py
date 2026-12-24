@@ -65,7 +65,8 @@ PROPERTIES = {
     "apt-5-18": {"label": "Kvartira: 5-qavat, 18-xonadon", "price": 15_000_000, "type": "kvartira", "district": "Toshkent Siti"},
 }
 
-CLOTH_PRICES = {"top": 120_000, "bottom": 100_000, "bottomType": 0, "shoes": 90_000, "glasses": 60_000, "watch": 80_000, "bag": 70_000, "doppi": 40_000, "romol": 40_000, "outer": 250_000, "outerColor": 60_000}
+CLOTH_PRICES = {"top": 120_000, "bottom": 100_000, "bottomType": 0, "shoes": 90_000, "glasses": 60_000, "watch": 80_000, "bag": 70_000, "doppi": 40_000, "romol": 40_000, "outer": 250_000, "outerColor": 60_000,
+                "topStyle": 80_000, "bottomStyle": 70_000, "shoeStyle": 60_000}  # bichimi (futbolka → sviter ...); rangi alohida
 CLOTH_FIELDS = list(game_api.CLOTH_FIELDS)
 
 # Shahar nuqtalari (trotuarda, bordyur yonida). Klientdagi xarita bilan bir xil koordinatalar.

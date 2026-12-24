@@ -9,7 +9,7 @@ import { createParked } from '../vehicles/parked.js';
 // O'yin dunyosi: osmon + Toshkent Siti + ko'cha hayoti.
 // (Keyingi bosqichlarda boshqa tumanlar zona sifatida qo'shiladi.)
 
-export function createCityWorld(physics, quality, renderer, tod, { npcModels = null, animGltf = null, npcGenders = ['f'] } = {}) {
+export function createCityWorld(physics, quality, renderer, tod, { avatarLib = null, animGltf = null, npcGenders = ['f'] } = {}) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 1600);
   const sky = createSky(scene, renderer, quality, tod);
@@ -31,7 +31,7 @@ export function createCityWorld(physics, quality, renderer, tod, { npcModels = n
   });
   const parked = createParked({ physics, renderer: carRenderer, lanes: traffic.lanes, density: parkedDensity });
   let carSource = () => [];
-  const people = createPeople(scene, { physics, quality, blocks: city.blocks, benches: city.benches, models: npcModels, animGltf, getPlayer: () => focus, getCars: () => carSource(), camera, genders: npcGenders });
+  const people = createPeople(scene, { physics, quality, blocks: city.blocks, benches: city.benches, lib: avatarLib, animGltf, getPlayer: () => focus, getCars: () => carSource(), camera, genders: npcGenders });
 
   function update(dt, t, playerPos) {
     focus = playerPos;

@@ -1,273 +1,209 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-// Protsedural avatar qismlari: soch (12), soqol (5), ko'zoynak, soat, sumka, do'ppi, ro'mol, yubka.
-// "Bosh fazosi": markaz = boshning o'rtasi, +Y tepaga, +Z yuz tomon, birlik = bosh radiusi (r=1).
-// Keyin apply.js ularni haqiqiy o'lchamga keltirib suyakka biriktiradi.
+// Mayda protsedural qismlar (soat, sumka) va naqsh teksturalari (do'ppi, atlas, soqol shovqini).
+// Soch, soqol, ko'zoynak, kiyim — Blender'da tayyorlangan haqiqiy modellar (library.js).
 
 const merge = (list) => mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g)), false);
 
-/** Bosh ustidagi "qalpoq": peshona ochiq qoladi (old cheti balandroq) */
-function cap(radius = 1.06, cover = 0.56, tilt = -0.28) {
-  const g = new THREE.SphereGeometry(radius, 16, 8, 0, Math.PI * 2, 0, Math.PI * cover);
-  g.rotateX(tilt);
-  return g;
-}
-
-function sphere(r, x, y, z, sx = 1, sy = 1, sz = 1, seg = 8) {
-  const g = new THREE.SphereGeometry(r, seg, Math.max(6, seg - 3));
+function sphere(r, x, y, z, sx = 1, sy = 1, sz = 1, seg = 12) {
+  const g = new THREE.SphereGeometry(r, seg, Math.round(seg * 0.75));
   g.scale(sx, sy, sz);
   g.translate(x, y, z);
   return g;
 }
 
-/** Orqa va yonlarni o'raydigan ochiq silindr (old tomoni ochiq: yuz ko'rinadi) */
-function backShell(rTop, rBot, yTop, yBot, frontOpen = 120) {
-  const open = (frontOpen * Math.PI) / 180;
-  const g = new THREE.CylinderGeometry(rTop, rBot, yTop - yBot, 14, 2, true, open / 2, Math.PI * 2 - open);
-  g.translate(0, (yTop + yBot) / 2, 0);
-  return g;
-}
-
-// ------------------------------------------------------------------ soch
-
-export function hairGeometry(style) {
-  switch (style) {
-    case 0:
-      return null; // kal
-    case 1:
-      return cap(1.025, 0.5, -0.22); // kirpi
-    case 2:
-      return merge([cap(1.07, 0.55, -0.25), sphere(0.5, 0, 0.62, 0.62, 1.4, 0.35, 0.6)]); // qisqa
-    case 3:
-      return merge([cap(1.07, 0.55, -0.25), sphere(0.6, 0.38, 0.78, 0.35, 1.2, 0.42, 1.25)]); // yon taroq
-    case 4: {
-      // jingalak: qalpoq ustida ko'p kichik halqalar
-      const parts = [cap(1.08, 0.56, -0.25)];
-      for (let i = 0; i < 34; i++) {
-        const th = (i * 2.399963) % (Math.PI * 2);
-        const ph = 0.15 + ((i * 0.6180339) % 1) * 1.15;
-        const x = Math.sin(ph) * Math.cos(th) * 1.08;
-        const y = Math.cos(ph) * 1.08;
-        const z = Math.sin(ph) * Math.sin(th) * 1.08;
-        if (z > 0.55 && y < 0.55) continue; // yuz oldi bo'sh
-        parts.push(sphere(0.26, x, y, z, 1, 1, 1, 5));
-      }
-      return merge(parts);
-    }
-    case 5:
-      return merge([cap(1.09, 0.55, -0.25), backShell(1.12, 1.18, 0.3, -0.85)]); // kare
-    case 6:
-      return merge([cap(1.09, 0.55, -0.25), backShell(1.12, 1.05, 0.3, -2.1, 140)]); // uzun to'g'ri
-    case 7: {
-      // dum: orqada osilgan
-      const tail = new THREE.CapsuleGeometry(0.28, 1.3, 4, 10);
-      tail.rotateX(0.35);
-      tail.translate(0, -0.35, -1.2);
-      return merge([cap(1.07, 0.6, -0.2), tail, sphere(0.3, 0, 0.45, -1.02)]);
-    }
-    case 8:
-      return merge([cap(1.07, 0.6, -0.2), sphere(0.46, 0, 0.98, -0.62)]); // tugun
-    case 9:
-      return merge([cap(1.07, 0.6, -0.2), sphere(0.38, 0.72, 0.82, -0.2), sphere(0.38, -0.72, 0.82, -0.2)]); // ikki tugun
-    case 10: {
-      // o'rim: orqada pastga tushgan halqalar zanjiri
-      const parts = [cap(1.07, 0.6, -0.2)];
-      for (let i = 0; i < 8; i++) parts.push(sphere(0.27 - i * 0.012, 0, -0.1 - i * 0.27, -1.08 - Math.sin(i * 0.4) * 0.05, 1, 1.15, 1, 8));
-      return merge(parts);
-    }
-    case 11:
-      return merge([cap(1.04, 0.52, -0.22), sphere(0.36, 0, 1.0, 0.0, 0.8, 1.15, 2.6)]); // tik
-    default:
-      return cap();
-  }
-}
-
-// ------------------------------------------------------------------ soqol (yuz oldi yarmi)
-
-function faceShell(r, thetaFrom, thetaTo) {
-  // old yarim: phi 0..π (x = -cos φ sin θ, z = sin φ sin θ → z ≥ 0)
-  return new THREE.SphereGeometry(r, 12, 5, 0, Math.PI, Math.PI * thetaFrom, Math.PI * (thetaTo - thetaFrom));
-}
-
-export function beardGeometry(type) {
-  const mustache = () => {
-    const g = new THREE.CapsuleGeometry(0.07, 0.42, 3, 8);
-    g.rotateZ(Math.PI / 2);
-    g.translate(0, -0.3, 0.98);
-    return g;
-  };
-  switch (type) {
-    case 1:
-      return { geo: faceShell(1.012, 0.6, 0.92), opacity: 0.45 }; // qirtishlangan
-    case 2:
-      return { geo: mustache(), opacity: 1 };
-    case 3:
-      return { geo: merge([mustache(), sphere(0.24, 0, -0.78, 0.8, 1, 1.25, 0.8)]), opacity: 1 }; // echki soqol
-    case 4:
-      return { geo: merge([faceShell(1.05, 0.62, 0.95), sphere(0.42, 0, -0.85, 0.62, 1.2, 0.9, 0.8)]), opacity: 1 };
-    case 5:
-      return { geo: merge([faceShell(1.05, 0.62, 0.95), sphere(0.42, 0, -0.85, 0.62, 1.2, 0.9, 0.8), mustache()]), opacity: 1 };
-    default:
-      return null;
-  }
-}
-
-// ------------------------------------------------------------------ ko'zoynak
-
-export function glassesGeometry(type) {
-  if (!type) return null;
-  const frame = [];
-  const lenses = [];
-  for (const s of [-1, 1]) {
-    if (type === 2) {
-      // to'rtburchak ramka
-      for (const [w, h, x, y] of [[0.5, 0.05, 0, 0.17], [0.5, 0.05, 0, -0.17], [0.05, 0.38, 0.25, 0], [0.05, 0.38, -0.25, 0]]) {
-        const b = new THREE.BoxGeometry(w, h, 0.04);
-        b.translate(s * 0.34 + x, 0.08 + y, 1.04);
-        frame.push(b);
-      }
-    } else {
-      const t = new THREE.TorusGeometry(0.2, 0.03, 6, 16);
-      t.translate(s * 0.34, 0.08, 1.04);
-      frame.push(t);
-    }
-    const lens = new THREE.CircleGeometry(type === 2 ? 0.22 : 0.19, 16);
-    lens.translate(s * 0.34, 0.08, 1.035);
-    lenses.push(lens);
-    // dastasi (quloqqacha)
-    const arm = new THREE.BoxGeometry(0.03, 0.03, 0.95);
-    arm.translate(s * 0.58, 0.1, 0.55);
-    frame.push(arm);
-  }
-  const bridge = new THREE.BoxGeometry(0.2, 0.03, 0.03);
-  bridge.translate(0, 0.12, 1.05);
-  frame.push(bridge);
-  return { frame: merge(frame), lenses: type === 3 ? merge(lenses) : null };
-}
-
-// ------------------------------------------------------------------ bosh kiyimlari
-
-/** Do'ppi: to'rt qirrali, tepasi tekis */
-export function doppiGeometry() {
-  const side = new THREE.CylinderGeometry(0.86, 1.0, 0.5, 4, 1, true);
-  side.rotateY(Math.PI / 4);
-  const top = new THREE.CylinderGeometry(0.86, 0.86, 0.02, 4);
-  top.rotateY(Math.PI / 4);
-  top.translate(0, 0.25, 0);
-  const g = merge([side, top]);
-  g.rotateX(-0.12);
-  g.translate(0, 0.78, -0.08);
-  return g;
-}
-
-/** Ro'mol: boshni o'raydi, orqada osilib turadi, yuz ochiq */
-export function romolGeometry() {
-  const top = new THREE.SphereGeometry(1.14, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.62);
-  top.rotateX(-0.42);
-  const back = backShell(1.12, 1.25, 0.1, -1.55, 150);
-  const knot = sphere(0.3, 0, -1.1, -0.95, 1.2, 0.8, 0.8);
-  return merge([top, back, knot]);
-}
-
-// ------------------------------------------------------------------ boshqa
-
-/** Soat: bilak atrofida halqa + siferblat. "Qo'l fazosi": +Y bilak bo'ylab, birlik = metr */
+/** Soat: [tasma, siferblat]. "Qo'l fazosi": +Y bilak bo'ylab, metr */
 export function watchGeometry() {
-  const band = new THREE.TorusGeometry(0.036, 0.009, 6, 18);
+  const band = new THREE.TorusGeometry(0.0315, 0.0045, 8, 28);
   band.rotateX(Math.PI / 2);
-  const face = new THREE.CylinderGeometry(0.019, 0.019, 0.01, 14);
+  band.scale(1, 2.1, 0.86);
+  const body = new THREE.CylinderGeometry(0.0165, 0.0175, 0.008, 20);
+  body.rotateZ(Math.PI / 2);
+  body.translate(0.034, 0, 0);
+  const face = new THREE.CylinderGeometry(0.0145, 0.0145, 0.002, 20);
   face.rotateZ(Math.PI / 2);
-  face.translate(0.043, 0, 0);
-  return merge([band, face]);
+  face.translate(0.0388, 0, 0);
+  return [merge([band, body]), face];
+}
+
+/** Yumaloq qirrali quti (sumkalar uchun) */
+function softBox(w, h, d, r = 0.025) {
+  const s = new THREE.Shape();
+  const x = w / 2 - r;
+  const y = h / 2 - r;
+  s.absarc(x, y, r, 0, Math.PI / 2);
+  s.absarc(-x, y, r, Math.PI / 2, Math.PI);
+  s.absarc(-x, -y, r, Math.PI, Math.PI * 1.5);
+  s.absarc(x, -y, r, Math.PI * 1.5, Math.PI * 2);
+  const g = new THREE.ExtrudeGeometry(s, { depth: d - 0.02, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 2, curveSegments: 5 });
+  g.translate(0, 0, -(d - 0.02) / 2);
+  g.deleteAttribute('uv');
+  return g;
+}
+/** Tasma: nuqtalar bo'ylab yassi lenta */
+function strap(pts, w = 0.016) {
+  const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
+  const g = new THREE.TubeGeometry(c, 28, w, 5, false);
+  g.deleteAttribute('uv');
+  return g;
 }
 
 /** Sumkalar: "tana fazosi" (Spine2 atrofida), +Z oldinga, metr */
-export function bagGeometry(type) {
+export function bagGeometry(type, g = 'm') {
+  const k = g === 'm' ? 1 : 0.86; // ko'krak qafasi o'lchami
   if (type === 1) {
-    // yelka sumkasi: o'ng sonda sumka, ko'krak bo'ylab qiya tasma
-    const bag = new THREE.BoxGeometry(0.08, 0.24, 0.3);
-    bag.translate(-0.22, -0.42, 0.02);
-    const strap = new THREE.TorusGeometry(0.33, 0.012, 4, 30, Math.PI * 1.25);
-    strap.rotateY(Math.PI / 2);
-    strap.rotateX(0.9);
-    strap.translate(0, -0.12, 0);
-    return merge([bag, strap]);
+    // yelka sumkasi: o'ng sonda, tasma chap yelkadan qiya
+    const bag = softBox(0.24, 0.19, 0.075);
+    bag.rotateY(Math.PI / 2);
+    bag.translate(-0.215 * k, -0.36 * k, 0.03);
+    const s = strap([[-0.21 * k, -0.27 * k, 0.09], [-0.1 * k, -0.06 * k, 0.185 * k], [0.03 * k, 0.09 * k, 0.165 * k], [0.095 * k, 0.215 * k, 0.03], [0.06 * k, 0.12 * k, -0.115 * k], [-0.07 * k, -0.08 * k, -0.14 * k], [-0.21 * k, -0.27 * k, -0.03]], 0.009);
+    return merge([bag, s]);
   }
-  if (type === 2) {
-    // ryukzak: orqada
-    const pack = new THREE.BoxGeometry(0.3, 0.38, 0.15);
-    pack.translate(0, -0.08, -0.2);
-    const top = sphere(0.15, 0, 0.1, -0.2, 1, 0.4, 0.5);
-    return merge([pack, top]);
-  }
-  return null;
+  // ryukzak: orqada, ikki yelka tasmasi
+  const pack = softBox(0.27 * k, 0.36, 0.12, 0.05);
+  pack.translate(0, -0.03, -0.205 * k);
+  const pocket = softBox(0.2 * k, 0.15, 0.05, 0.03);
+  pocket.translate(0, -0.11, -0.275 * k);
+  const list = [pack, pocket];
+  for (const s of [-1, 1]) list.push(strap([[s * 0.08 * k, 0.12, -0.15 * k], [s * 0.1 * k, 0.215 * k, -0.02], [s * 0.115 * k, 0.1 * k, 0.13 * k], [s * 0.15 * k, -0.06, 0.1 * k], [s * 0.15 * k, -0.15, -0.06], [s * 0.1 * k, -0.17, -0.15 * k]], 0.012));
+  return merge(list);
 }
 
-/** Qo'l sumkasi: qo'l fazosida (o'ng kaft), pastga osilgan */
+/** Qo'l sumkasi: kaftdan pastga (-Y) osilgan */
 export function handbagGeometry() {
-  const bag = new THREE.BoxGeometry(0.26, 0.18, 0.09);
-  bag.translate(0, -0.2, 0);
-  const handle = new THREE.TorusGeometry(0.07, 0.01, 4, 14, Math.PI);
-  handle.translate(0, -0.11, 0);
+  const bag = softBox(0.24, 0.16, 0.08);
+  bag.translate(0, -0.18, 0);
+  const handle = new THREE.TorusGeometry(0.07, 0.006, 6, 20, Math.PI);
+  handle.translate(0, -0.1, 0);
+  handle.deleteAttribute('uv');
   return merge([bag, handle]);
-}
-
-/** Yubka: kesik konus. Yuqori cheti y=0 da, pastga `length` m. O'lchamlar suyaklardan olinadi */
-export function skirtGeometry(waist = 0.17, length = 0.4) {
-  const g = new THREE.CylinderGeometry(waist, waist * 1.6, length, 16, 1, true);
-  g.translate(0, -length / 2, 0);
-  return g;
 }
 
 // ------------------------------------------------------------------ naqsh teksturalari
 
 let doppiTex = null;
-/** Do'ppi: qora fonda oq "qalampir" naqshi (Chust do'ppisi uslubida) */
+/** Do'ppi (Chust uslubi): yuqori yarmi — yon tasma (4 qalampir + mayda ark), pastki chap chorak — tepasi */
 export function getDoppiTexture() {
   if (doppiTex) return doppiTex;
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 64;
+  c.width = c.height = 512;
   const g = c.getContext('2d');
-  g.fillStyle = '#121212';
-  g.fillRect(0, 0, 256, 64);
-  g.fillStyle = '#f2efe6';
-  for (let i = 0; i < 4; i++) {
-    const cx = 32 + i * 64;
-    // qalampir: egilgan tomchi
+  g.fillStyle = '#121214';
+  g.fillRect(0, 0, 512, 512);
+  g.strokeStyle = g.fillStyle = '#f0ece0';
+  const qalampir = (x, y, s, rot) => {
+    g.save();
+    g.translate(x, y);
+    g.rotate(rot);
+    g.scale(s, s);
+    g.lineWidth = 3;
     g.beginPath();
-    g.moveTo(cx - 10, 44);
-    g.bezierCurveTo(cx - 18, 20, cx + 4, 6, cx + 12, 16);
-    g.bezierCurveTo(cx + 2, 18, cx - 2, 30, cx + 6, 46);
-    g.closePath();
+    g.moveTo(-12, 26);
+    g.bezierCurveTo(-34, 4, -16, -30, 14, -26);
+    g.bezierCurveTo(4, -18, 2, -8, 10, 6);
+    g.bezierCurveTo(16, 20, 2, 34, -12, 26);
     g.fill();
-    g.fillRect(cx - 30, 56, 60, 3);
+    g.fillStyle = '#121214';
+    g.beginPath();
+    g.arc(-6, 8, 6, 0, 7);
+    g.fill();
+    g.fillStyle = '#f0ece0';
+    g.restore();
+  };
+  // yon tomoni (canvas tepasi = UV v 1): 4 tomon
+  for (let i = 0; i < 4; i++) {
+    qalampir(64 + i * 128, 120, 1.7, 0);
+    g.fillRect(i * 128 - 1, 20, 2, 190);
+  }
+  g.fillRect(0, 224, 512, 4);
+  for (let x = 8; x < 512; x += 16) {
+    g.beginPath();
+    g.arc(x, 246, 6, Math.PI, 0);
+    g.lineWidth = 2;
+    g.stroke();
+  }
+  // tepasi: markazi (128, 384)
+  for (let i = 0; i < 4; i++) {
+    const t = Math.PI / 4 + (i * Math.PI) / 2;
+    qalampir(128 + Math.cos(t) * 62, 384 + Math.sin(t) * 62, 1.25, t + Math.PI / 2);
+    g.beginPath();
+    g.moveTo(128, 384);
+    g.lineTo(128 + Math.cos(t + Math.PI / 4) * 118, 384 + Math.sin(t + Math.PI / 4) * 118);
+    g.lineWidth = 2;
+    g.stroke();
   }
   doppiTex = new THREE.CanvasTexture(c);
   doppiTex.colorSpace = THREE.SRGBColorSpace;
   doppiTex.wrapS = THREE.RepeatWrapping;
+  doppiTex.anisotropy = 4;
+  // GLB UV'larida v pastga qaraydi: canvas koordinatasi bilan bir xil
+  doppiTex.flipY = false;
   return doppiTex;
 }
 
-let atlasTex = null;
-/** Atlas (abr) naqshi: rang-barang to'lqinli chiziqlar */
-export function getAtlasTexture() {
-  if (atlasTex) return atlasTex;
+const atlasTex = new Map();
+/** Atlas (abr) naqshi: vertikal yo'llar, chetlari "suzgan" romb va tilsimlar. main — asosiy rang */
+export function getAtlasTexture(main = null, repeat = 1) {
+  const key = `${main}|${repeat}`;
+  if (atlasTex.has(key)) return atlasTex.get(key);
+  const N = 256;
   const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
+  c.width = c.height = N;
   const g = c.getContext('2d');
-  const cols = ['#c8203a', '#f2c230', '#1d6fb0', '#2e8a4a', '#f2f0ea', '#6a2a8a'];
-  for (let x = 0; x < 128; x += 2) {
-    for (let k = 0; k < cols.length; k++) {
-      g.fillStyle = cols[k];
-      const y0 = (k * 128) / cols.length + Math.sin((x / 128) * Math.PI * 4 + k) * 7;
-      g.fillRect(x, y0, 2, 128 / cols.length + 2);
-    }
+  const pal = [main || '#b3202e', '#f0c23a', '#1d5fa8', '#f4f0e2', '#1f7a4a', '#17171c'];
+  g.fillStyle = pal[0];
+  g.fillRect(0, 0, N, N);
+  // har ustun (ip) biroz siljigan: abrband bo'yashning xira cheti
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let x = 0; x < N; x++) {
+    const j = (rnd() - 0.5) * 9;
+    const u = Math.abs(((x / N) * 4) % 1 - 0.5) * 2; // 4 yo'l, 0 markaz..1 chet
+    const band = Math.floor((x / N) * 4);
+    const bar = (y, h, col) => {
+      g.fillStyle = col;
+      for (const o of [-N, 0, N]) g.fillRect(x, y + j + o, 1, h);
+    };
+    const p = band % 2;
+    if (u < 0.92) {
+      const d = (1 - u / 0.92) * 58;
+      bar(64 + p * 64 - d, d * 2, pal[3]);
+      if (d > 12) bar(64 + p * 64 - d + 9, d * 2 - 18, pal[1 + p]);
+      if (d > 30) bar(64 + p * 64 - d + 26, d * 2 - 52, pal[5]);
+      const e = (1 - u) * 26;
+      bar(192 + p * 64 - e, e * 2, pal[4 - p * 2]);
+    } else bar(0, N, pal[5]);
   }
-  atlasTex = new THREE.CanvasTexture(c);
-  atlasTex.colorSpace = THREE.SRGBColorSpace;
-  atlasTex.wrapS = atlasTex.wrapT = THREE.RepeatWrapping;
-  return atlasTex;
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat, repeat);
+  t.anisotropy = 4;
+  atlasTex.set(key, t);
+  return t;
+}
+
+let hairNoise = null;
+/** Soqol tolalari: vertikal cho'zilgan shovqin */
+export function getHairNoise() {
+  if (hairNoise) return hairNoise;
+  const N = 256;
+  let sd = 7;
+  const a = new Float32Array(N * N).map(() => (sd = (sd * 16807) % 2147483647) / 2147483647);
+  const d = new Uint8Array(N * N * 4);
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      let v = 0;
+      for (let k = 0; k < 4; k++) v += a[((j + k) % N) * N + i];
+      const c = Math.min(255, Math.max(0, ((v / 4 - 0.5) * 2 + 0.5) * 255));
+      d.set([c, c, c, 255], (j * N + i) * 4);
+    }
+  hairNoise = new THREE.DataTexture(d, N, N);
+  hairNoise.wrapS = hairNoise.wrapT = THREE.RepeatWrapping;
+  hairNoise.minFilter = THREE.LinearMipmapLinearFilter;
+  hairNoise.magFilter = THREE.LinearFilter;
+  hairNoise.generateMipmaps = true;
+  hairNoise.needsUpdate = true;
+  return hairNoise;
 }

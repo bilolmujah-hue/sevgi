@@ -1,14 +1,13 @@
 import * as THREE from 'three';
 import {
-  SKIN, HAIR_COLOR, CLOTH, SHOES, HAIR_STYLES, BEARDS, GLASSES, WATCHES, BAGS, ROMOL, ROMOL_COLORS,
+  SKIN, HAIR_COLOR, CLOTH, SHOES, HAIR_CHOICES, TOP_CHOICES, BOTTOM_CHOICES, BOTTOM_TYPES, SHOE_CHOICES, BEARDS, GLASSES, WATCHES, BAGS, ROMOL, ROMOL_COLORS,
   defaultAvatar, normalizeAvatar,
 } from '../player/avatar/options.js';
 import { randomAvatar } from '../player/avatar/random.js';
 import { findBone } from '../player/character.js';
 
 // Personaj yaratish ekrani: "Siz kimsiz?", aylanib turgan 3D personaj va sozlamalar.
-// Faqat haqiqatan ishlaydigan sozlamalar ko'rsatiladi (masalan, modelda kiyim alohida material
-// bo'lmasa, kiyim rangi tanlovi chiqmaydi).
+// Faqat shu jinsda haqiqatan farq qiladigan variantlar ko'rsatiladi (options.js, *_CHOICES).
 //
 // "Rasmdan yaratish" (Claude vision, GAME_SPEC 7.1) uchun .creator-photo-slot joyi qoldirilgan:
 // tugma faqat funksiya ishlaganda qo'shiladi.
@@ -41,7 +40,6 @@ export function createCreator({ renderer, models, onSave }) {
 
   // Bosh balandligi (kadrlash uchun), har model uchun
   const headYOf = (character) => {
-    // Faqat suyak: RPM modelida "Wolf3D_Head" mesh ham bor (u bosh emas, y=0 da turadi)
     const head = findBone(character.model, 'Head');
     if (!head) return 1.5;
     const p = character.root.position.clone();
@@ -194,7 +192,6 @@ export function createCreator({ renderer, models, onSave }) {
         return `<button type="button" class="chip${on ? ' on' : ''}" data-f="${field}" data-v="${v}" aria-pressed="${on}">${n}</button>`;
       }).join('')}
     </div></div>`;
-  const noRecolor = `<p class="ctl-note">Bu modelda teri va kiyim bitta qism: rangini alohida o'zgartirib bo'lmaydi. Remy/Sophie modellari kelganda bu yerda ranglar ochiladi.</p>`;
 
   let original = null;
   let isFirst = false;
@@ -217,28 +214,35 @@ export function createCreator({ renderer, models, onSave }) {
       b.classList.toggle('on', b.dataset.tab === tab);
     }
     const body = $('.creator-body');
-    const rc = rig.canRecolor;
+    const g = av.gender;
+    const pick = (f, label, list) => chips(f, label, list.map((x) => x[1]), { values: list.map((x) => x[0]) });
     let html = '';
     if (tab === 'tana') {
       html += slider('height', "Bo'y", 'past', 'baland');
       html += slider('shoulders', 'Yelka', 'tor', 'keng');
       html += slider('weight', "To'laligi", 'ozg\'in', "to'la");
-      html += rc ? swatches('skin', 'Teri', SKIN) : noRecolor;
+      html += swatches('skin', 'Teri', SKIN);
     } else if (tab === 'yuz') {
       html += slider('faceWidth', 'Yuz eni', 'tor', 'keng');
       html += slider('faceLength', "Yuz cho'ziqligi", 'dumaloq', "cho'ziq");
       if (av.gender === 'm') html += chips('beard', "Soqol / mo'ylov", BEARDS);
     } else if (tab === 'soch') {
-      html += chips('hairStyle', 'Soch turi', HAIR_STYLES);
+      html += pick('hairStyle', 'Soch turi', HAIR_CHOICES[g]);
       html += swatches('hairColor', 'Soch rangi', HAIR_COLOR);
       if (av.romol) html += `<p class="ctl-note">Ro'mol o'ralgan: soch ko'rinmaydi.</p>`;
     } else if (tab === 'kiyim') {
-      if (av.gender === 'f') html += chips('bottomType', 'Past', ['Shim', 'Yubka'], { values: ['shim', 'yubka'] });
-      if (av.bottomType === 'yubka' || rc) html += swatches('bottom', av.bottomType === 'yubka' ? 'Yubka rangi' : 'Shim rangi', CLOTH);
-      if (rc) {
-        html += swatches('top', 'Ust kiyim', CLOTH);
-        html += swatches('shoes', 'Oyoq kiyim', SHOES);
-      } else html += noRecolor;
+      const dress = av.bottomType === 'koylak';
+      if (g === 'f') html += pick('bottomType', 'Turi', BOTTOM_TYPES);
+      if (!dress) {
+        html += pick('topStyle', 'Ust kiyim', TOP_CHOICES[g]);
+        html += swatches('top', 'Ust kiyim rangi', CLOTH);
+      }
+      html += pick('bottomStyle', dress ? "Ko'ylak" : av.bottomType === 'yubka' ? 'Yubka' : 'Shim', BOTTOM_CHOICES[av.bottomType]);
+      html += swatches('bottom', dress ? "Ko'ylak rangi" : av.bottomType === 'yubka' ? 'Yubka rangi' : 'Shim rangi', CLOTH);
+      html += pick('shoeStyle', 'Oyoq kiyim', SHOE_CHOICES[g]);
+      html += swatches('shoes', 'Oyoq kiyim rangi', SHOES);
+      html += chips('outer', 'Ustki kiyim', ["Yo'q", 'Kurtka', 'Palto']);
+      if (av.outer) html += swatches('outerColor', 'Ustki kiyim rangi', CLOTH);
     } else if (tab === 'aks') {
       html += chips('glasses', "Ko'zoynak", GLASSES);
       html += chips('watch', 'Soat', WATCHES);

@@ -106,7 +106,8 @@ MAX_PHOTOS = 6
 
 # Kiyim shkafi: boshlang'ich kiyimlar (bepul) — joriy kiyimga qo'shiladi
 STARTER_WARDROBE = {
-    "top": [0, 1, 4, 5, 13], "bottom": [1, 2, 4], "bottomType": ["shim", "yubka"], "shoes": [0, 1, 2],
+    "top": [0, 1, 4, 5, 13], "bottom": [1, 2, 4], "bottomType": ["shim", "yubka", "koylak"], "shoes": [0, 1, 2],
+    "topStyle": [0, 1], "bottomStyle": [0], "shoeStyle": [0],
     "outer": [0, 1], "outerColor": [1, 4, 14], "glasses": [0], "watch": [0], "bag": [0], "doppi": [0], "romol": [0],
 }
 WARDROBE_FIELDS = list(game_api.CLOTH_FIELDS)

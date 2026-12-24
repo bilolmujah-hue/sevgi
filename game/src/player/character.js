@@ -23,63 +23,24 @@ export function findBone(root, name) {
 
 /**
  * gltf: personaj (three GLTF natijasi), animGltfs: animatsiya fayllari ro'yxati
- * height: personaj bo'yi (m)
+ * height: personaj bo'yi (m), modelHeight: modelning o'z bo'yi (manifest.json). Materiallar — avatar/apply.js da.
  */
-export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = null, model: givenModel = null, clips: givenClips = null, materialTint = null } = {}) {
+export function createCharacter(gltf, animGltfs, { height = 1.68, modelHeight = 1.68, yawOffset = null, model: givenModel = null, clips: givenClips = null } = {}) {
   // yawOffset: o'yin +Z ni "oldinga" deb hisoblaydi; berilmasa Idle'dagi haqiqiy yo'nalishdan o'lchanadi
   const model = givenModel || gltf.scene;
-  model.traverse((o) => {
-    if (o.isMesh) {
-      o.castShadow = true;
-      o.receiveShadow = true;
-      o.frustumCulled = false; // skinned mesh bounding box animatsiyada noto'g'ri bo'ladi
-      // MeshPhysicalMaterial (specular/ior, ikki tomonlama) → MeshStandardMaterial.
-      // Physical material postprocessing bilan kadrni oq qilib qo'ydi (sinab ko'rildi),
-      // mobil uchun ham qimmat.
-      const toStd = (m) =>
-        new THREE.MeshStandardMaterial({
-          name: m.name,
-          color: m.color,
-          map: m.map,
-          normalMap: m.normalMap,
-          roughnessMap: m.roughnessMap,
-          metalnessMap: m.metalnessMap,
-          roughness: Math.max(m.roughness ?? 1, 0.45),
-          metalness: Math.min(m.metalness ?? 0, 0.2),
-          envMapIntensity: 1.0,
-          side: THREE.FrontSide,
-        });
-      o.material = Array.isArray(o.material) ? o.material.map(toStd) : toStd(o.material);
-      // Piyodalar xilma-xilligi: har biriga o'z rang ko'paytmasi (yangi material nusxasi)
-      if (materialTint) {
-        const tint = (m) => Object.assign(m, { color: new THREE.Color(materialTint) });
-        if (Array.isArray(o.material)) o.material.forEach(tint);
-        else tint(o.material);
-      }
-    }
-  });
-
   const root = new THREE.Group(); // o'yin pozitsiyasi/burilishi shu yerga
   const holder = new THREE.Group(); // protsedural pozalar (o'tirish, yotish) uchun
   holder.add(model);
   root.add(holder);
 
-  // Bo'yni o'lchab, oyoqni yerga (y=0), sonni markazga keltiramiz
-  model.updateMatrixWorld(true);
-  const head = findBone(model, 'HeadTop_End') || findBone(model, 'Head');
-  const toe = findBone(model, 'LeftToeBase') || findBone(model, 'LeftFoot');
+  // Model oyog'i y=0 da, bo'yi ma'lum: masshtab aniq. Son markazga keltiriladi
   const hips = findBone(model, 'Hips');
-  const a = new THREE.Vector3();
-  const b = new THREE.Vector3();
-  head.getWorldPosition(a);
-  toe.getWorldPosition(b);
-  model.scale.multiplyScalar(height / (a.y - b.y + 0.06));
   model.updateMatrixWorld(true);
-  toe.getWorldPosition(b);
-  hips.getWorldPosition(a);
+  model.scale.multiplyScalar(height / modelHeight);
+  model.updateMatrixWorld(true);
+  const a = hips.getWorldPosition(new THREE.Vector3());
   model.position.x -= a.x;
   model.position.z -= a.z;
-  model.position.y -= b.y - 0.03;
   model.updateMatrixWorld(true);
 
   const restSnapshot = snapshotRest(model);

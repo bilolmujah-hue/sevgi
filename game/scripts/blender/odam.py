@@ -17,7 +17,7 @@ import sys
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Vector, kdtree
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import barycentric_transform
 
@@ -579,6 +579,166 @@ def beards():
 
 if G == "m":
     beards()
+
+
+# ------------------------------------------------------------------ do'ppi va ro'mol: bosh shakli o'lchab yasaladi
+def headwear():
+    b = bvh_of(body)
+    M = Vector((0, -info["mouth"][2], info["mouth"][1]))
+    eyez, top = info["eyeL"][1], info["height"]
+    cy = -info["earL"][2] + 0.004  # bosh o'qi (oldinga -Y)
+    TAU = 2 * np.pi
+    dirv = lambda f: Vector((np.sin(f), -np.cos(f), 0))  # f=0 old tomon
+
+    def rad(f, z, R=0.35):
+        """o'qdan f tomonga sirtgacha radius (tashqaridan ichkariga nur)"""
+        d = dirv(f)
+        h = b.ray_cast(Vector((0, cy, z)) + d * R, -d, R)
+        return R - h[3] if h[0] is not None else 0.0
+
+    bone_names = {x.name for x in rig.data.bones}
+    gname = {g.index: g.name for g in body.vertex_groups if g.name in bone_names}
+    kd = kdtree.KDTree(len(body.data.vertices))
+    for v in body.data.vertices:
+        kd.insert(v.co, v.index)
+    kd.balance()
+
+    def make(iid, co, faces, uv, headonly):
+        me = bpy.data.meshes.new(iid)
+        me.from_pydata([tuple(c) for c in co], [], faces)
+        o = bpy.data.objects.new(iid, me)
+        bpy.context.scene.collection.objects.link(o)
+        ul = me.uv_layers.new(name="UVMap")
+        for lp in me.loops:
+            ul.data[lp.index].uv = uv[lp.vertex_index]
+        me.shade_smooth()
+        for i, c in enumerate(co):
+            ws = {"mixamorig:Head": 1.0}
+            if not headonly and c.z < M.z - 0.01:
+                ws = {}
+                for _, j, d in kd.find_n(c, 6):
+                    for g in body.data.vertices[j].groups:
+                        if g.group in gname:
+                            ws[gname[g.group]] = ws.get(gname[g.group], 0) + g.weight / (d + 0.004)
+                t = sum(ws.values())
+                k = min(1, (M.z - 0.01 - c.z) / 0.05)
+                ws = {n: w / t * k for n, w in ws.items()}
+                ws["mixamorig:Head"] = ws.get("mixamorig:Head", 0) + 1 - k
+            for n, w in ws.items():
+                if w > 0.01:
+                    (o.vertex_groups.get(n) or o.vertex_groups.new(name=n)).add([i], w, "REPLACE")
+        o.modifiers.new("Armature", "ARMATURE").object = rig
+        material(o, None, name=iid)
+        items[iid] = (o, "", {"id": iid, "slot": "headwear"})
+
+    # ---- do'ppi: past, to'rt qirrali; oldi biroz baland
+    N = 48
+    base_y = top - 0.060
+    tilt = 0.10
+    co, uv, faces = [], [], []
+    sq = lambda f, k: 1 + k * (abs(np.cos(2 * (f - np.pi / 4))) ** 1.5 - 0.35)  # burchaklar diagonalda
+    rows = [(-0.004, 0.0085, 0.00, 0.0), (0.0, 0.0105, 0.00, 0.0), (0.018, 0.0105, 0.02, 0.35), (0.038, 0.006, 0.05, 0.75), (0.052, 0.0, 0.07, 1.0)]
+    R0 = [max(rad(TAU * i / N, base_y + dz + tilt * -0.09 * -np.cos(TAU * i / N)) for dz in (0, 0.012)) for i in range(N)]
+    R0 = [sum(R0[(i + d) % N] for d in (-2, -1, 0, 1, 2)) / 5 for i in range(N)]
+    zoff = lambda f, r: tilt * r * np.cos(f)
+    for dz, dr, k, v in rows:
+        for i in range(N + 1):
+            f = TAU * i / N
+            r = (R0[i % N] + dr) * sq(f, k)
+            co.append(Vector((0, cy, base_y + dz + zoff(f, r))) + dirv(f) * r)
+            uv.append((i / N, 0.5 + 0.5 * v))
+    nr = len(rows)
+    for r0 in range(nr - 1):
+        for i in range(N):
+            p_ = r0 * (N + 1) + i
+            faces.append((p_, p_ + 1, p_ + N + 2, p_ + N + 1))
+    # tepasi: alohida UV (pastki chap chorak), o'rtasi biroz ko'tarilgan
+    start = len(co)
+    for t in (1.0, 0.66, 0.33):
+        for i in range(N):
+            f = TAU * i / N
+            r = (R0[i] + rows[-1][1]) * sq(f, 0.07 * t) * t
+            c = Vector((0, cy, base_y + 0.052 + 0.012 * (1 - t * t) + 0.004 * abs(np.cos(2 * (f - np.pi / 4))) * t + zoff(f, r))) + dirv(f) * r
+            co.append(c)
+            uv.append((0.25 + 0.24 * t * np.sin(f), 0.25 - 0.24 * t * np.cos(f)))
+    co.append(Vector((0, cy, base_y + 0.0645)))
+    uv.append((0.25, 0.25))
+    for k in range(2):
+        for i in range(N):
+            a_, b_ = start + k * N + i, start + k * N + (i + 1) % N
+            faces.append((a_, b_, b_ + N, a_ + N))
+    for i in range(N):
+        faces.append((start + 2 * N + i, start + 2 * N + (i + 1) % N, len(co) - 1))
+    make("doppi", co, faces, uv, True)
+    info["cap"] = [round(base_y + 0.006, 4), tilt, round(-cy, 4)]  # soch shu tekislikdan yuqorida chizilmaydi: y > c0 + c1*(z-c2)
+
+    # ---- ro'mol (durra): peshona, soch va quloq ustidan o'tib, ensada tugiladi
+    st = lambda a, b_, x: (lambda t: t * t * (3 - 2 * t))(min(1, max(0, (x - a) / (b_ - a))))
+    C, nz = 64, 22
+    fore, side, nape = eyez + 0.044, eyez - 0.046, M.z + 0.004
+
+    def edge(f):
+        a_ = abs((f + np.pi) % TAU - np.pi)
+        return fore + (side - fore) * st(0.45, 1.75, a_) + (nape - side) * st(1.9, 3.0, a_)
+
+    E_ = [edge(TAU * i / C) for i in range(C)]
+    Z = [[top - 0.0005 - (top - 0.0005 - E_[i]) * (1 - np.cos(t * np.pi / 2)) for i in range(C)] for t in np.linspace(0.14, 1, nz)]
+    G0 = np.array([[rad(TAU * i / C, Z[k][i]) for i in range(C)] for k in range(nz)])
+    mx = np.maximum.reduce([np.roll(G0, d, 1) for d in (-2, -1, 0, 1, 2)])
+    for _ in range(6):
+        P = np.pad(mx, ((1, 1), (0, 0)), mode="edge")
+        mx = np.maximum(G0, (mx * 2 + P[:-2] + P[2:] + np.roll(mx, 1, 1) + np.roll(mx, -1, 1)) / 6)
+    co, uv, faces = [], [], []
+    for k in range(nz + 1):  # oxirgi qator — ichkariga qaytgan chet (qalinlik)
+        kk = min(k, nz - 1)
+        t = kk / (nz - 1)
+        for i in range(C + 1):
+            f = TAU * i / C
+            back = max(0, -np.cos(f)) ** 2
+            fold = 0.0022 * np.sin(kk * 1.35 + 1.5 * np.cos(f)) * (0.25 + 0.75 * back) * t  # ensaga yig'ilgan burmalar
+            r = mx[kk][i % C] + (0.0085 + 0.010 * back * (1 - t * 0.6) + fold if k < nz else -0.001)
+            co.append(Vector((0, cy, Z[kk][i % C] - (0.001 if k == nz else 0))) + dirv(f) * max(0.004, r))
+            uv.append((i / C * 4, t * 1.5))
+    for k in range(nz):
+        for i in range(C):
+            p_ = k * (C + 1) + i
+            faces.append((p_ + C + 1, p_ + C + 2, p_ + 1, p_))
+    apex = len(co)
+    co.append(Vector((0, cy, b.ray_cast(Vector((0, cy, top + 0.2)), Vector((0, 0, -1)))[0].z + 0.0075)))
+    uv.append((2, -0.1))
+    faces += [(i, i + 1, apex) for i in range(C)]
+    # tugun va ikki uchi
+    kz = nape + 0.012
+    ky = cy + rad(np.pi, kz) + 0.016
+    base_i = len(co)
+    for a_ in range(7):
+        for c_ in range(11):
+            th, ph = np.pi * a_ / 6, TAU * c_ / 10
+            co.append(Vector((0.024 * np.sin(th) * np.cos(ph), ky + 0.014 * np.sin(th) * np.sin(ph), kz + 0.017 * np.cos(th))))
+            uv.append((c_ / 10 * 0.5, a_ / 6 * 0.3))
+    for a_ in range(6):
+        for c_ in range(10):
+            p_ = base_i + a_ * 11 + c_
+            faces.append((p_, p_ + 11, p_ + 12, p_ + 1))
+    for sg in (-1, 1):
+        base_i = len(co)
+        for a_ in range(8):
+            t = a_ / 7
+            w = 0.010 + 0.030 * t * (1 - 0.35 * t)
+            z = kz - 0.004 - 0.125 * t
+            y = max(ky + 0.004, cy + rad(np.pi, z) + 0.012)
+            for c_ in range(5):
+                q = c_ / 4 - 0.5
+                co.append(Vector((sg * (0.008 + 0.026 * t) + q * 2 * w * 0.8, y + 0.006 * np.cos(q * 9), z - abs(q) * 0.02 * t)))
+                uv.append((q * 0.5 + sg, t * 0.9))
+        for a_ in range(7):
+            for c_ in range(4):
+                p_ = base_i + a_ * 5 + c_
+                faces.append((p_, p_ + 5, p_ + 6, p_ + 1))
+    make("romol", co, faces, uv, True)
+
+
+headwear()
 for mod in list(body.modifiers):
     if mod.type != "ARMATURE":
         body.modifiers.remove(mod)
@@ -602,6 +762,7 @@ def export(objs, name):
                               export_influence_nb=4, export_yup=True, export_skins=True, export_def_bones=False, export_image_format="AUTO")
 
 
+info["slots"] = {k: v[2]["slot"] for k, v in items.items()}
 info["tris"] = {o.name: tris(o) for o in (body, eyes, lash, brow, teeth)}
 for iid, (o, _, it) in items.items():
     info["tris"][iid] = [src_tris.get(iid, tris(o)), tris(o)]

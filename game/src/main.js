@@ -20,6 +20,7 @@ import { createFollowCamera } from './player/camera.js';
 import { createPlaceholderAvatar } from './player/placeholder.js';
 import { createCharacter } from './player/character.js';
 import { createAvatarRig } from './player/avatar/apply.js';
+import { createAvatarLibrary } from './player/avatar/library.js';
 import { randomAvatar } from './player/avatar/random.js';
 import { normalizeAvatar } from './player/avatar/options.js';
 import { createAssetLoader } from './core/assets.js';
@@ -56,21 +57,8 @@ async function boot() {
   const sessionP = startSession();
   const charP = (async () => {
     const manifest = await (await fetch('models/manifest.json')).json();
-    const genders = Object.keys(manifest.characters);
-    const [anim, ...gltfs] = await Promise.all([
-      assets.loadGLTF('models/anims/base.glb'),
-      ...genders.map((g) => assets.loadGLTF('models/' + manifest.characters[g].full)),
-      ...genders.map((g) => assets.loadGLTF('models/' + manifest.characters[g].lod)),
-    ]);
-    const full = {};
-    const lod = {};
-    const height = {};
-    genders.forEach((g, i) => {
-      full[g] = gltfs[i];
-      lod[g] = gltfs[genders.length + i];
-      height[g] = manifest.characters[g].height || (g === 'm' ? 1.78 : 1.68);
-    });
-    return { genders, anim, full, lod, height };
+    const [anim, lib] = await Promise.all([assets.loadGLTF('models/anims/base.glb'), createAvatarLibrary(assets.loadGLTF, manifest)]);
+    return { genders: lib.genders, anim, lib };
   })().catch((e) => {
     console.warn("Personaj yuklanmadi, vaqtinchalik ko'rinish ishlatiladi", e);
     return null;
@@ -82,7 +70,7 @@ async function boot() {
 
   const tod = createTimeOfDay();
   const world = createCityWorld(physics, quality, renderer, tod, {
-    npcModels: charFiles ? Object.fromEntries(charFiles.genders.map((g) => [g, { gltf: charFiles.lod[g], height: charFiles.height[g] }])) : null,
+    avatarLib: charFiles?.lib ?? null,
     animGltf: charFiles?.anim ?? null,
     npcGenders: charFiles ? charFiles.genders : ['f'],
   });
@@ -97,8 +85,9 @@ async function boot() {
   let myAvatar = null;
   if (charFiles) {
     for (const g of charFiles.genders) {
-      const character = createCharacter(charFiles.full[g], [charFiles.anim], { height: charFiles.height[g] });
-      const rig = createAvatarRig(character); // animatsiyadan oldin
+      const c = charFiles.lib.chars[g];
+      const character = createCharacter(c.full, [charFiles.anim], { model: cloneSkinned(c.full.scene), height: c.meta.height, modelHeight: c.meta.modelHeight });
+      const rig = createAvatarRig(character, { lib: charFiles.lib, gender: g });
       character.root.visible = false;
       world.scene.add(character.root);
       models[g] = { character, rig };
@@ -141,10 +130,10 @@ async function boot() {
   // Interyerlardagi NPC'lar (ofitsiant, qabulxona): piyodalar modeli + noyob ko'rinish
   const makeNpc = (seed, patch = {}) => {
     if (!charFiles) return null;
-    const g = patch.gender && charFiles.lod[patch.gender] ? patch.gender : charFiles.genders[0];
-    const gl = charFiles.lod[g];
-    const ch = createCharacter(gl, [charFiles.anim], { model: cloneSkinned(gl.scene), height: charFiles.height[g] - 0.02 });
-    createAvatarRig(ch, { castShadow: false }).apply({ ...randomAvatar(seed, [g]), ...patch, gender: g });
+    const g = charFiles.lib.chars[patch.gender] ? patch.gender : charFiles.genders[0];
+    const c = charFiles.lib.chars[g];
+    const ch = createCharacter(c.lod, [charFiles.anim], { model: cloneSkinned(c.lod.scene), height: c.meta.height - 0.02, modelHeight: c.meta.modelHeight });
+    createAvatarRig(ch, { lib: charFiles.lib, gender: g, lod: true, castShadow: false }).apply({ ...randomAvatar(seed, [g]), ...patch, gender: g });
     return ch;
   };
   let coopRef = null;
@@ -219,8 +208,9 @@ async function boot() {
         createPartner: (partnerAvatar, ism) => {
           const a = partnerAvatar ? normalizeAvatar(partnerAvatar) : randomAvatar(ism.length * 7919, charFiles.genders);
           const g = models[a.gender] ? a.gender : charFiles.genders[0];
-          const character = createCharacter(charFiles.full[g], [charFiles.anim], { model: cloneSkinned(charFiles.full[g].scene), clips: models[g].character.clips, height: charFiles.height[g] });
-          const rig = createAvatarRig(character);
+          const c = charFiles.lib.chars[g];
+          const character = createCharacter(c.full, [charFiles.anim], { model: cloneSkinned(c.full.scene), clips: models[g].character.clips, height: c.meta.height, modelHeight: c.meta.modelHeight });
+          const rig = createAvatarRig(character, { lib: charFiles.lib, gender: g });
           rig.apply({ ...a, gender: g });
           character.root.add(nameTag(ism));
           world.scene.add(character.root);

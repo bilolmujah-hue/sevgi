@@ -1,4 +1,4 @@
-import { CLOTH, SHOES, HAIR_COLOR, HAIR_STYLES, GLASSES, WATCHES, BAGS, ROMOL } from '../player/avatar/options.js';
+import { CLOTH, SHOES, HAIR_COLOR, HAIR_CHOICES, TOP_CHOICES, BOTTOM_CHOICES, BOTTOM_TYPES, SHOE_CHOICES, GLASSES, WATCHES, BAGS, ROMOL } from '../player/avatar/options.js';
 
 // Uy oynalari: shkaf (kiyim almashtirish), ko'zgu (soch), ovqat pishirish mini-o'yini,
 // bezash rejimi paneli. Hammasi o'zbekcha, faqat haqiqatan ishlaydigan tugmalar.
@@ -23,7 +23,7 @@ export function wardrobePanel({ mode, avatar, owned, gender, onPreview, onSave }
   const start = { ...avatar };
   const tabs = mode === 'hair'
     ? [['hair', "Soch turmagi"], ['hairColor', 'Soch rangi']]
-    : [['top', 'Ust kiyim'], ['bottom', gender === 'f' ? 'Shim / yubka' : 'Shim'], ['shoes', 'Oyoq kiyim'], ['outer', 'Ustki kiyim'], ['acc', 'Aksessuar']];
+    : [['top', 'Ust kiyim'], ['bottom', gender === 'f' ? "Shim / yubka / ko'ylak" : 'Shim'], ['shoes', 'Oyoq kiyim'], ['outer', 'Ustki kiyim'], ['acc', 'Aksessuar']];
   let tab = tabs[0][0];
   const box = el(`<h2>${mode === 'hair' ? "🪞 Ko'zgu: soch" : '👗 Shkaf: kiyim almashtirish'}</h2>
     <div class="wr-tabs"></div><div class="wr-body"></div><p class="menu-note wr-note"></p>
@@ -38,16 +38,17 @@ export function wardrobePanel({ mode, avatar, owned, gender, onPreview, onSave }
       return `<button type="button" class="chip${a[field] === v ? ' on' : ''}${has(field, v) ? '' : ' lock'}" data-f="${field}" data-v="${v}">${has(field, v) ? '' : '🔒 '}${n}</button>`;
     })
     .join('')}</div></div>`;
+  const pick = (field, list, label) => chips(field, list.map((x) => x[1]), label, list.map((x) => x[0]));
   function render() {
     box.querySelector('.wr-tabs').innerHTML = tabs.map(([k, l]) => `<button type="button" class="chip${k === tab ? ' on' : ''}" data-tab="${k}">${l}</button>`).join('');
     let h = '';
-    if (tab === 'hair') h = chips('hairStyle', HAIR_STYLES, 'Turmak');
+    if (tab === 'hair') h = pick('hairStyle', HAIR_CHOICES[gender], 'Turmak');
     else if (tab === 'hairColor') h = sw('hairColor', HAIR_COLOR, 'Rang');
-    else if (tab === 'top') h = sw('top', CLOTH, 'Rang');
+    else if (tab === 'top') h = a.bottomType === 'koylak' ? `<p class="menu-note">Ko'ylak kiyilgan: "Shim / yubka" bo'limidan almashtiring.</p>` : pick('topStyle', TOP_CHOICES[gender], 'Turi') + sw('top', CLOTH, 'Rang');
     else if (tab === 'bottom') {
-      if (gender === 'f') h += chips('bottomType', ['Shim', 'Yubka'], 'Turi', ['shim', 'yubka']);
-      h += sw('bottom', CLOTH, a.bottomType === 'yubka' ? 'Yubka rangi' : 'Shim rangi');
-    } else if (tab === 'shoes') h = sw('shoes', SHOES, 'Rang');
+      if (gender === 'f') h += pick('bottomType', BOTTOM_TYPES, 'Turi');
+      h += pick('bottomStyle', BOTTOM_CHOICES[a.bottomType], 'Bichimi') + sw('bottom', CLOTH, 'Rangi');
+    } else if (tab === 'shoes') h = pick('shoeStyle', SHOE_CHOICES[gender], 'Turi') + sw('shoes', SHOES, 'Rang');
     else if (tab === 'outer') {
       h = chips('outer', OUTER, 'Kurtka yoki palto');
       if (a.outer) h += sw('outerColor', CLOTH, 'Rangi');

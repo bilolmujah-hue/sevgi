@@ -1,0 +1,54 @@
+<!doctype html><meta charset="utf-8"><title>Avatar sinovi</title><body style="margin:0"><script type="module">
+// O'yin modullari bilan avatarni ko'rish (bitta sahifa, ko'p kadr): window.shot({av, view, yaw, lod, clip, t, morph}) → dataURL
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { createAvatarLibrary } from '/src/player/avatar/library.js';
+import { createAvatarRig } from '/src/player/avatar/apply.js';
+import { createCharacter } from '/src/player/character.js';
+import { defaultAvatar } from '/src/player/avatar/options.js';
+import * as random from '/src/player/avatar/random.js';
+window.random = random;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.15; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.append(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color('#8d97a5');
+s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; s.environmentIntensity = 0.55;
+const d = new THREE.DirectionalLight('#fff2e0', 2.4); d.position.set(1.5, 3.2, 3); d.castShadow = true; d.shadow.mapSize.set(2048, 2048); d.shadow.bias = -0.0004; d.shadow.normalBias = 0.01;
+Object.assign(d.shadow.camera, { left: -1.2, right: 1.2, top: 2, bottom: -1 }); s.add(d);
+const fl = new THREE.Mesh(new THREE.CircleGeometry(3, 40), new THREE.MeshStandardMaterial({ color: '#7d8590', roughness: 1 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; s.add(fl);
+const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
+const load = (u) => L.loadAsync('/' + u);
+const lib = await createAvatarLibrary(load, await (await fetch('/models/manifest.json')).json());
+const anim = await load('models/anims/base.glb');
+const made = {};
+function get(g, lod) {
+  const k = g + lod; if (made[k]) return made[k];
+  const c = lib.chars[g]; const src = lod ? c.lod : c.full;
+  const ch = createCharacter(src, [anim], { model: clone(src.scene), height: c.meta.height, modelHeight: c.meta.modelHeight });
+  const rig = createAvatarRig(ch, { lib, gender: g, lod }); s.add(ch.root); ch.root.visible = false;
+  return (made[k] = { ch, rig, meta: c.meta });
+}
+window.info = () => r.info.render;
+window.get = get; window.THREE = THREE;
+window.shot = async ({ av = {}, view = 'full', yaw = 0, lod = false, clip = 'Idle', t = 0.3, morph = {}, w = 420, h = 560, pose = null }) => {
+  const a = { ...defaultAvatar(av.gender || 'f'), ...av }; const m = get(a.gender, lod);
+  for (const x of Object.values(made)) x.ch.root.visible = x === m;
+  m.rig.apply(a); await m.rig.ready;
+  m.ch.mixer.stopAllAction(); const act = m.ch.actions[clip]; act.reset().play(); act.time = t; m.ch.mixer.update(0);
+  const sp = { position: new THREE.Vector3(), yaw: 0, grounded: true, airborne: 0, speed: 0 };
+  m.ch.root.rotation.y = 0; m.ch.root.position.set(0, 0, 0); m.ch.root.updateMatrixWorld(true);
+  const hp = new THREE.Vector3(); let hb, l, rr; m.ch.model.traverse((o) => { if (/Head$/.test(o.name)) hb = o; if (/LeftUpLeg$/.test(o.name)) l = o; if (/RightUpLeg$/.test(o.name)) rr = o; });
+  const a1 = l.getWorldPosition(new THREE.Vector3()), b1 = rr.getWorldPosition(new THREE.Vector3()); m.ch.root.rotation.y = -Math.atan2(b1.z - a1.z, a1.x - b1.x) * -1 ; m.ch.root.updateMatrixWorld(true);
+  if (pose) pose(m, THREE); hb.getWorldPosition(hp);
+  for (const o of m.rig.parts.face) for (const k of ['blink', 'smile', 'open']) if (o.morphTargetDictionary?.[k] != null) o.morphTargetInfluences[o.morphTargetDictionary[k]] = morph[k] || 0;
+  r.setSize(w, h); const face = view === 'face';
+  const c = new THREE.PerspectiveCamera(face ? 22 : 26, w / h, 0.05, 50);
+  const T = new THREE.Vector3(face ? hp.x : 0, face ? hp.y + 0.08 : 0.9, face ? hp.z + 0.03 : 0), D = face ? 1.15 : view === 'far' ? 9 : 4.5;
+  c.position.set(T.x + Math.sin(yaw) * D, T.y + (face ? 0 : 0.2), T.z + Math.cos(yaw) * D); c.lookAt(T); r.render(s, c);
+  return r.domElement.toDataURL('image/jpeg', 0.9);
+};
+window.ready = true;
+</script>
