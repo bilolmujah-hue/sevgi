@@ -120,7 +120,7 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
     stone: ['white_plaster_02', { tint: '#e9e1d3', texMeters: 2.6, contrast: 0.35 }],
     office: ['concrete_tile_facade', { tint: '#c9ced3', texMeters: 3.4, contrast: 0.7 }],
     panel: ['concrete_wall_003', { tint: '#ddd3c0', texMeters: 3.0, contrast: 0.5 }],
-    brick: ['red_brick', { tint: '#ffffff', texMeters: 1.7 }],
+    brick: ['a5/gisht', { tint: '#ffffff', texMeters: 0.96 }],
   };
   if (usePbrFacade) {
     upgradeShopfront(materials.shop);
@@ -130,8 +130,8 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
     }
   }
   // Yer va mayda qismlar (uvScale: trotuar 4 m, asfalt 7 m, bordyur 2 m, tom 6 m)
-  loadPbr('precast_stone_paving', quality).then((s) => applyPbr(materials.sidewalk, s, { repeat: 4 / 2.2, color: new THREE.Color(1.45, 1.42, 1.38) }));
-  loadPbr('asphalt_02', quality).then((s) => applyPbr(materials.asphalt, s, { repeat: 7 / 3.2, normalScale: 0.8 }));
+  loadPbr('a5/plitka', quality).then((s) => applyPbr(materials.sidewalk, s, { repeat: 4 / 1.6, color: '#a9a8a8' }));
+  loadPbr('a5/asfalt', quality).then((s) => applyPbr(materials.asphalt, s, { repeat: 7 / 2.4 }));
   loadPbr('concrete_wall_003', quality).then((s) => {
     applyPbr(materials.curb, s, { repeat: 2 / 2.5, color: '#c9c5bc' });
     applyPbr(materials.roof, s, { repeat: 6 / 3, color: '#a9a8a6' });

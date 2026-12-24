@@ -22,9 +22,9 @@ const KEYS = [
   { h: 6.5, zen: '#3a5585', hor: '#f3a676', sun: 1.2, sunC: '#ffb27a', hemi: 2.16, hemiS: '#9aaad0', hemiG: '#4a3a34', exp: 0.95, fog: '#c99a86', fogD: 0.0025, bloom: 0.5 },
   { h: 8.0, zen: '#3f7cc4', hor: '#cfe0ef', sun: 4.6, sunC: '#fff1dc', hemi: 2.4, hemiS: '#bcd4ff', hemiG: '#6a5a48', exp: 1.08, fog: '#b9cde0', fogD: 0.0013, bloom: 0.25 },
   { h: 16.0, zen: '#3a74bf', hor: '#c9dcec', sun: 4.6, sunC: '#fff0d8', hemi: 2.4, hemiS: '#bcd4ff', hemiG: '#6a5a48', exp: 1.08, fog: '#b9cde0', fogD: 0.0013, bloom: 0.25 },
-  { h: 17.3, zen: '#3d5f9e', hor: '#ffb070', sun: 3.6, sunC: '#ffc27e', hemi: 2.52, hemiS: '#a8b8e0', hemiG: '#6a4a38', exp: 0.88, fog: '#e0a880', fogD: 0.0019, bloom: 0.4 },
-  { h: 18.3, zen: '#2c3577', hor: '#ff7a45', sun: 1.3, sunC: '#ff8f4f', hemi: 2.4, hemiS: '#8a86c0', hemiG: '#5a3a38', exp: 1.0, fog: '#d0806a', fogD: 0.0025, bloom: 0.65 },
-  { h: 19.0, zen: '#1b1f55', hor: '#c0506e', sun: 0.2, sunC: '#ff6a4a', hemi: 2.16, hemiS: '#6a5aa0', hemiG: '#3a2a3a', exp: 1.1, fog: '#6a3a5a', fogD: 0.0034, bloom: 0.85 },
+  { h: 17.3, zen: '#4a74ad', hor: '#ffc88a', sun: 4.0, sunC: '#ffc47c', hemi: 2.52, hemiS: '#a8b8e0', hemiG: '#6a4a38', exp: 0.88, fog: '#e0a880', fogD: 0.0019, bloom: 0.4 },
+  { h: 18.3, zen: '#4a5c94', hor: '#ffae55', sun: 2.2, sunC: '#ffa552', hemi: 2.4, hemiS: '#a89cb8', hemiG: '#6a4a38', exp: 1.0, fog: '#dc9a68', fogD: 0.0025, bloom: 0.65 },
+  { h: 19.0, zen: '#232f62', hor: '#e58048', sun: 0.3, sunC: '#ff8a4a', hemi: 2.16, hemiS: '#77709f', hemiG: '#453030', exp: 1.1, fog: '#84584e', fogD: 0.0034, bloom: 0.85 },
   { h: 19.8, zen: '#0b1232', hor: '#3c2c62', sun: 0, sunC: '#ffffff', hemi: 1.92, hemiS: '#4a4f9a', hemiG: '#221a2c', exp: 1.2, fog: '#231c40', fogD: 0.0042, bloom: 1.0 },
   { h: 24.0, zen: '#04081a', hor: '#1b1f42', sun: 0, sunC: '#ffffff', hemi: 1.73, hemiS: '#3a4f8f', hemiG: '#1c1626', exp: 1.2, fog: '#151a35', fogD: 0.0046, bloom: 1.0 },
 ];
@@ -98,7 +98,7 @@ export function createTimeOfDay() {
     // Oy: quyoshga qarama-qarshi, lekin tunda ham yetarlicha baland
     state.moonDir.set(-state.sunDir.x * 0.7, Math.max(0.35, -el), 0.5).normalize();
 
-    state.night = THREE.MathUtils.clamp((0.06 - el) / 0.22, 0, 1);
+    state.night = THREE.MathUtils.clamp((0.05 - el) / 0.32, 0, 1);
     state.dusk = Math.max(0, 1 - Math.abs(hour - 18.6) / 1.4) + Math.max(0, 1 - Math.abs(hour - 6.1) / 1.0) * 0.6;
     state.hour = hour;
     state.label = hour < 5 || hour >= 21 ? 'Tun' : hour < 11 ? 'Ertalab' : hour < 17 ? 'Kunduzi' : 'Kechqurun';

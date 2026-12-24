@@ -15,7 +15,8 @@ export const SPECIES = {
     trunkRadius: 0.38,
     bark: 'chinor',
     leaves: 'chinor',
-    leafTint: '#a2cc6a',
+    leafTint: '#b9cfb0', // rang namunaning o'zidan (20-leaves)
+    leafGrid: 2, // atlas 2x2: to'rt xil shoxcha
     over: {
       type: 'deciduous',
       branch: {
@@ -31,7 +32,7 @@ export const SPECIES = {
         twist: { 0: 0.1, 1: 0.25, 2: 0, 3: 0 },
         ...LOW,
       },
-      leaves: { billboard: 'double', angle: 32, count: 6, start: 0.2, size: 6.0, sizeVariance: 0.5, alphaTest: 0.5 },
+      leaves: { billboard: 'double', angle: 32, count: 6, start: 0.2, size: 6.6, sizeVariance: 0.5, alphaTest: 0.5 },
     },
   },
   // Terak (Populus nigra 'Italica'): ingichka, baland, ustunsimon

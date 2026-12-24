@@ -289,6 +289,8 @@ function createSkirt(bones, skel) {
           const l = tmp.length() || 1e-6;
           c.p[j].copy(c.p[j - 1]).addScaledVector(tmp, (c.len[j - 1] * sc) / l);
         }
+        // yurganda etak cheti tizzagacha ko'tarilib ketmaydi: og'ir burma mato pastga tortadi (biroz cho'zilish ko'rinmaydi)
+        for (let j = 1; j < NP; j++) c.p[j].y = Math.min(c.p[j].y, c.r[j].y + (0.015 + sit * 0.4) * sc * (j / (NP - 1)));
       }
     }
   }
