@@ -17,10 +17,13 @@ export function createRenderer(canvas, quality) {
   renderer.shadowMap.enabled = quality.shadows;
   renderer.shadowMap.type = THREE.PCFShadowMap; // r187 da PCFSoft olib tashlangan
 
+  renderer.debug.checkShaderErrors = import.meta.env?.DEV ?? false; // getProgramInfoLog GPU'ni kutib qoladi
+
   let scale = 1; // avtomatik moslashuv pasaytiradi
   const listeners = [];
 
   const pixelRatio = () => {
+    if (quality.id === 'k4') return Math.min(3840 / innerWidth, 2160 / innerHeight); // eng katta tomoni 4K kadrga to'ladi
     // Mobilda byudjet: pixelRatio <= 1.5 (spec 4-bo'lim)
     const cap = isMobile ? Math.min(quality.maxPixelRatio, 1.5) : Math.min(2, quality.maxPixelRatio + 0.5);
     return Math.min(window.devicePixelRatio || 1, cap) * scale;

@@ -108,7 +108,7 @@ export function createSky(scene, renderer, quality, tod) {
   if (quality.shadows) {
     sun.castShadow = true;
     sun.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
-    const R = { ultra: 60, high: 45 }[quality.id] ?? 30; // soya qamrovi (m): o'yinchi atrofida
+    const R = { k4: 60, ultra: 60, high: 45 }[quality.id] ?? 30; // soya qamrovi (m): o'yinchi atrofida
     Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 260 });
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.03;
@@ -221,6 +221,8 @@ export function createSky(scene, renderer, quality, tod) {
   scene.add(fill, fill.target, rim, rim.target);
   const _cd = new THREE.Vector3();
 
+  let kadr = 0;
+  if (quality.shadows) sun.shadow.autoUpdate = false; // katta soya har 3-kadrda (yaqin soya — har kadrda)
   /** focus: o'yinchi pozitsiyasi (soya kamerasi unga ergashadi) */
   function update(camera, focus, time) {
     const s = tod.state;
@@ -245,14 +247,18 @@ export function createSky(scene, renderer, quality, tod) {
     sun.intensity = s.sunIntensity;
     sun.visible = s.sunIntensity > 0.01;
     if (nearSun) nearSun.visible = sun.visible;
+    const soyaVaqti = quality.shadows && kadr++ % 3 === 0;
+    if (soyaVaqti) sun.shadow.needsUpdate = true;
     moon.intensity = 0.35 * s.night;
     moon.visible = s.night > 0.01;
 
     dome.position.copy(camera.position);
     dome.visible = !(showEnv && hdrReady);
     if (focus) {
-      sun.target.position.copy(focus);
-      sun.position.copy(focus).addScaledVector(s.sunDir, 140);
+      if (soyaVaqti || !quality.shadows) {
+        sun.target.position.copy(focus);
+        sun.position.copy(focus).addScaledVector(s.sunDir, 140);
+      }
       if (nearSun) followNearSun(nearSun, focus, s.sunDir);
       moon.target.position.copy(focus);
       moon.position.copy(focus).addScaledVector(s.moonDir, 80);

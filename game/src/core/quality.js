@@ -63,6 +63,11 @@ export const QUALITY = {
     rank: 3,
   },
 };
+// 4K: chiqish doim 3840×2160 (ekran kichik bo'lsa ham kadr shu o'lchamda chiziladi). Kuchli videokarta uchun.
+QUALITY.k4 = { ...QUALITY.ultra, id: 'k4', label: '4K' };
+
+/** Protsessor ichidagi (o'rnatilgan) grafika: noutbukda brauzer ko'pincha shuni tanlaydi */
+export const integratsiya = (gpu) => /Radeon\(TM\)( Vega)?( \d+)? ?Graphics|Radeon Graphics|Intel|Iris|UHD/i.test(gpu) && !/Arc\(TM\) [AB]\d/i.test(gpu);
 
 /** Yuqori yoki undan kuchli rejimmi */
 export const atLeastHigh = (q) => (q.rank ?? 0) >= 2;
@@ -114,7 +119,7 @@ export function resolveQuality() {
     saved = localStorage.getItem(STORAGE_KEY);
   } catch {}
   const tier = QUALITY[param] ? param : QUALITY[saved] ? saved : detected.tier;
-  const q = { ...QUALITY[tier], gpu: detected.gpu, auto: !QUALITY[param] && !QUALITY[saved] };
+  const q = { ...QUALITY[tier], gpu: detected.gpu, auto: !QUALITY[param] && !QUALITY[saved], integr: !isMobile && integratsiya(detected.gpu) };
   // Sozlash/sinov uchun: ?cars=20&pedsNear=6&pedsFar=80
   const params = new URLSearchParams(location.search);
   for (const k of ['cars', 'pedsNear', 'pedsFar']) {

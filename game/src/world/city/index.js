@@ -1,3 +1,4 @@
+import { detal } from '../../core/detal.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Buckets, box, facadeBox, wallQuad } from './geometry.js';
@@ -137,8 +138,14 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
     }
   }
   // Yer va mayda qismlar (uvScale: trotuar 4 m, asfalt 7 m, bordyur 2 m, tom 6 m)
-  loadPbr('a5/plitka', quality).then((s) => applyPbr(materials.sidewalk, s, { repeat: 4 / 1.6, color: '#a9a8a8' }));
-  loadPbr('a5/asfalt', quality).then((s) => applyPbr(materials.asphalt, s, { repeat: 7 / 2.4 }));
+  loadPbr('a5/plitka', quality).then((s) => {
+    applyPbr(materials.sidewalk, s, { repeat: 4 / 1.6, color: '#a9a8a8' });
+    if (quality.rank >= 2) detal(materials.sidewalk, { tur: 'tosh', k: 9, kuch: 0.35, rang: 0.22 });
+  });
+  loadPbr('a5/asfalt', quality).then((s) => {
+    applyPbr(materials.asphalt, s, { repeat: 7 / 2.4 });
+    if (quality.rank >= 2) detal(materials.asphalt, { tur: 'tosh', k: 11, kuch: 0.45, rang: 0.28 });
+  });
   loadPbr('white_plaster_02', quality).then((s) => {
     applyPbr(materials.curb, s, { repeat: 2 / 2.5, color: '#a5a29b', yorug: 2.4 });
     applyPbr(materials.roof, s, { repeat: 6 / 3, color: '#8b8a88', yorug: 1.8 });

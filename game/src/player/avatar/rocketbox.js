@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { createCharacter } from '../character.js';
 import { createWardrobe, dress } from './kiyim.js';
+import { detal } from '../../core/detal.js';
 
 // Microsoft Rocketbox personajlari (MIT): fotosurat asosidagi teri, soch va kiyim.
 // Fayllar scripts/blender/rocketbox.py + scripts/rocketbox.mjs bilan tayyorlanadi (public/models/rb/).
@@ -117,7 +118,7 @@ function surface(map, normalMap, packed, normalScale) {
           reflectedLight.indirectDiffuse *= vec3( 1.0 ) + rimS * vec3( 0.25, 0.08, 0.02 ); }`);
   };
   m.customProgramCacheKey = () => 'rb-surface-3';
-  return m;
+  return detal(m, { tur: 'teri', k: 34, kuch: 0.2, rang: 0.07, niqob: 'gSkin' });
 }
 
 /** Ko'z: iris rangi teksturadan, ustida silliq shox parda. Yuqori qovoq soyasi — ko'zning UV'sida */

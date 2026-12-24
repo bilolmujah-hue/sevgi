@@ -55,7 +55,7 @@ export function createPostFx(renderer, scene, camera, quality) {
   composer.addPass(renderPass);
 
   const high = atLeastHigh(quality);
-  const ultra = quality.id === 'ultra';
+  const ultra = quality.rank >= 3;
 
   // ---------------- AO (Yuqori/Ultra)
   let ao = null;
@@ -69,6 +69,9 @@ export function createPostFx(renderer, scene, camera, quality) {
     c.gammaCorrection = false; // keyingi EffectPass sRGB ga o'tkazadi
     ao.setQualityMode('Performance');
     c.halfRes = true;
+    // shaffof narsalarni (barg, oyna) ikkinchi marta chizmaydi: o'rnatilgan grafikada ~5 ms
+    ao.autoDetectTransparency = false;
+    c.transparencyAware = false;
     c.aoSamples = ultra ? 10 : 8; // byudjet: AO ≤ ~2 ms (RTX 3050 da o'lchangan)
     c.denoiseSamples = 4;
     c.denoiseRadius = 8;

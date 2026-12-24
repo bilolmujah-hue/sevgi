@@ -11,6 +11,7 @@ import { createInput } from './core/input.js';
 import { createPhysics } from './core/physics.js';
 import { createPostFx } from './core/postfx.js';
 import { createAdaptiveQuality } from './core/adaptive.js';
+import { foto4k, yukla } from './core/foto4k.js';
 import { createLoadingScreen } from './ui/loading.js';
 import { createHud } from './ui/hud.js';
 import { createTimeOfDay } from './world/timeOfDay.js';
@@ -203,7 +204,19 @@ async function boot() {
     hudEl.hidden = false;
     paused = false;
   };
-  const settings = createSettings({ quality, onEditAvatar: () => openCreator(false), onOpenChange: (v) => (paused = v) });
+  const settings = createSettings({ quality, onEditAvatar: () => openCreator(false), onOpenChange: (v) => (paused = v), onFoto: async () => {
+    loop.stop(); // kadr oralig'ida o'lcham almashmasin
+    try {
+      const f = await foto4k({ gfx, camera: world.camera, postfx });
+      yukla(f.blob, `sevgi-shahri-4k-${Date.now()}.png`);
+      hud.toast(`📷 4K foto saqlandi (${f.w}×${f.h})`, 3000);
+      return f;
+    } catch (e) {
+      hud.toast(e.message, 3000);
+    } finally {
+      loop.start();
+    }
+  } });
 
   // ---------------------------------------------------------------- birga o'ynash
   const coopUi = createCoopUi(hud);
@@ -267,6 +280,7 @@ async function boot() {
   if (session.offline && session.reason !== 'telegram') hud.toast(`${session.error}. Saqlash faqat shu qurilmada.`, 5000);
   const adaptive = createAdaptiveQuality({
     quality,
+    mobile: isMobile,
     applyScale: (s) => gfx.setScale(s),
     onTierDrop: (tier) => hud.toast(`Grafika keyingi safar "${QUALITY[tier].label}" rejimda ochiladi`),
     shed: () => postfx.shed(),
@@ -360,7 +374,7 @@ async function boot() {
   onActiveChange((active) => (active ? loop.start() : loop.stop()));
 
   // Test va debug uchun (?debug bilan Playwright skriptlari ishlatadi)
-  window.__sevgi = { player, physics, input, tod, world, renderer, followCam, vehicles, interact, interiors, economy, life, homeLife, get avatar() { return avatar; }, models, creator, session, coop, get myAvatar() { return myAvatar; } };
+  window.__sevgi = { postfx, gfx, quality, player, physics, input, tod, world, renderer, followCam, vehicles, interact, interiors, economy, life, homeLife, get avatar() { return avatar; }, models, creator, session, coop, get myAvatar() { return myAvatar; } };
 
   renderer.compile(world.scene, world.camera);
   // o'yin uyda boshlanadi: avval mezbon joyida (taklif qilingan bo'lsa — xonaga kirgach mehmon joyi)
