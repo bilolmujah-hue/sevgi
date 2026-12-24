@@ -411,7 +411,7 @@ async function boot() {
   // shahar endi, fonda; tayyor bo'lgach shaderlari oldindan tuziladi (ko'chaga chiqqanda tutilmasin)
   Promise.race([uyTayyor, new Promise((r) => setTimeout(r, 12000))])
     .then(() => shaharTayyor())
-    .then(() => noHome || isit(renderer, world.scene, world.camera, postfx.composer))
+    .then(() => noHome || isit(renderer, world.scene, world.camera, postfx.composer, { teksturalar: !quality.integr }))
     .then(() => (window.__shaharIsidi = true))
     .catch((e) => console.warn('[fon]', e));
   if (needCreator) await openCreator(true);

@@ -1,13 +1,23 @@
 import * as THREE from 'three';
 
-const kadr = () => new Promise((r) => setTimeout(r, 30));
+const kadr = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+let qolgan = null; // eshikdan chiqishga qoldirilgan qism
+
+/** Ko'chaga chiqishdan oldin (parda yopilmasdan): qoldirilgan teksturalar bo'laklab chiqariladi, o'yin qotmaydi */
+export async function chiqishgaTayyorla() {
+  const f = qolgan;
+  qolgan = null;
+  await f?.();
+}
 
 /**
  * Ko'chani oldindan tayyorlash (o'yinchi uyda o'tirganda, fonda): shaderlar parallel tuziladi, teksturalar
  * bittadan videokartaga chiqariladi, oxirida bitta ko'rinmas kadr chiziladi. Aks holda ko'chaga birinchi
  * chiqishda hammasi bitta kadrga to'planib, o'yin bir necha soniya qotadi.
+ * teksturalar=false: faqat shaderlar. O'rnatilgan grafikada videoxotira — oddiy RAM: uyda turganda butun
+ * shaharni chiqarib qo'yish sahifaga ~1 GB qo'shadi (ikki sahifada noutbuk qotgan edi).
  */
-export async function isit(renderer, scene, camera, composer) {
+export async function isit(renderer, scene, camera, composer, { teksturalar = true } = {}) {
   const nishon = composer?.inputBuffer ?? null; // shader varianti (rang fazosi, tone mapping) nishonga bog'liq
   const nishonda = (fn) => {
     const old = renderer.getRenderTarget();
@@ -19,14 +29,21 @@ export async function isit(renderer, scene, camera, composer) {
     }
   };
   await Promise.race([nishonda(() => renderer.compileAsync(scene, camera)), new Promise((r) => setTimeout(r, 25000))]);
-  const teks = new Set();
-  scene.traverse((o) => {
-    for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isTexture && !v.isRenderTargetTexture && v.image) teks.add(v);
-  });
-  for (const t of teks) {
-    renderer.initTexture(t);
-    await kadr();
-  }
-  const cam = new THREE.PerspectiveCamera().copy(camera);
-  nishonda(() => renderer.render(scene, cam)); // soya shaderlari va geometriya buferlari ham tayyor bo'lsin
+  const chiqar = async () => {
+    const teks = new Set();
+    scene.traverse((o) => {
+      for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isTexture && !v.isRenderTargetTexture && v.image) teks.add(v);
+    });
+    let t0 = performance.now();
+    for (const t of teks) {
+      renderer.initTexture(t);
+      if (performance.now() - t0 < 12) continue; // bir kadrda ko'pi bilan ~12 ms
+      await kadr();
+      t0 = performance.now();
+    }
+    const cam = new THREE.PerspectiveCamera().copy(camera);
+    nishonda(() => renderer.render(scene, cam)); // soya shaderlari va geometriya buferlari ham tayyor bo'lsin
+  };
+  if (teksturalar) await chiqar();
+  else qolgan = chiqar;
 }

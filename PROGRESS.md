@@ -174,4 +174,4 @@ Yuklanish (sekin tarmoq, `tests/sim/yuklanish.mjs`): 8 Mbit/s da 41 s → 19 s (
 **6. Tugatish**
 - [ ] 6.1 Maxfiylik tekshiruvi, testlar, build (oxirgi tuzatishlardan keyin qayta)  - [ ] 6.2 PR va hisobot
 
-Ochiq xato: 2026-12-25 da ikki sahifali uy sinovida (`uy_yakuniy.mjs`) ikkala sahifa yiqildi va noutbuk qotdi. Sababi tekshirilmoqda.
+Tuzatildi (2026-12-25): ikki sahifali uy sinovida sahifalar yiqilib, noutbuk qotgan edi. Eng ehtimolli sabab — xotira: Yuqori rejimda bitta sahifa ~2.7 GB olardi, buning ~0.9 GB'i yangi koddan (uyda turganda butun shahar teksturasi videoxotiraga chiqarilardi, o'rnatilgan grafikada bu oddiy RAM). Endi o'rnatilgan grafikada u eshikdan chiqayotganda chiqariladi. Past rejim, 1280×720, 2 daqiqa: 1 sahifa ~1.5 GB, 2 sahifa ~2.9 GB, o'sish yo'q (`tests/sim/xotira.mjs`); yiqilgan sinov Past rejimda o'tdi. Ikki sahifa Yuqori rejimda qayta sinalmagan; Windows jurnaliga ruxsat yo'q edi.

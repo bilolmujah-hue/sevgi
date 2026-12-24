@@ -1,4 +1,5 @@
 import { shaharTayyor, shaharYuklandi } from '../core/navbat.js';
+import { chiqishgaTayyorla } from '../core/isitish.js';
 import * as THREE from 'three';
 import { createBuilder, materials } from './builder.js';
 import { buildApartmentBuilding, buildCafe, buildMall, buildOffice, FLOOR_H } from './defs.js';
@@ -161,6 +162,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
       await Promise.race([shaharTayyor(), new Promise((r) => setTimeout(r, 40000))]);
       hud.toast('🏙 Shahar tayyor', 1500);
     }
+    await chiqishgaTayyorla();
     await fade.out();
     const d = inside.door;
     inside = null;

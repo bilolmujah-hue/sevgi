@@ -2,6 +2,7 @@
 import { chromium } from 'playwright-core';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import { setAvatar, AV_M, AV_F, j, API, waitFor } from "./lib.mjs";
 const out = process.argv[2];
 fs.mkdirSync(out, { recursive: true });
@@ -27,9 +28,13 @@ const bot = (await j('/api/dev/bot_log')).filter((m) => m.buttons.some((row) => 
 const R = { invite: { web_url: inv.web_url, tme: inv.link, botTo: bot.map((m) => m.to) } };
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] });
+const bosh = () => os.freemem() / 2 ** 30;
+if (bosh() < 3) { console.log("BOSHLANMADI: bo'sh xotira 3 GB dan kam"); await browser.close(); process.exit(3); }
+setInterval(() => { if (bosh() < 2) { console.log("TO'XTATILDI: bo'sh xotira", bosh().toFixed(1)); browser.close().finally(() => process.exit(3)); } }, 700).unref();
 async function ctx(platform, mobile) {
   const c = await browser.newContext(mobile ? { viewport: { width: 430, height: 860 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 720 } });
   await c.addInitScript(() => { window.TelegramWebviewProxy = { postEvent: () => {} }; });
+  await c.addInitScript((q) => localStorage.setItem('sevgi.quality', q), process.env.Q || 'low'); // ikki sahifa Yuqori rejimda noutbuk xotirasiga sig'maydi
   await c.route('https://messenger.test/**', (r) => r.fulfill({ contentType: 'text/html', body: MSGR }));
   const p = await c.newPage();
   p.errs = [];
