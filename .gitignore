@@ -38,3 +38,5 @@ game/assets-src/models/
 # MakeHuman asset to'plamlari va Blender chiqishi (scripts/blender/, qayta yaratsa bo'ladi)
 game/assets-src/makehuman/
 game/assets-src/odam/
+game/assets-src/rocketbox/
+game/assets-src/rb/

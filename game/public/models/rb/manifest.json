@@ -1,0 +1,131 @@
+{
+ "source": "Microsoft Rocketbox (MIT)",
+ "characters": {
+  "m": {
+   "clips": {
+    "Idle": {
+     "speed": 0,
+     "duration": 11.667,
+     "hipsY": 0.8911
+    },
+    "Walk": {
+     "speed": 1.402,
+     "duration": 1.067,
+     "hipsY": 0.8734
+    },
+    "Run": {
+     "speed": 3.075,
+     "duration": 0.767,
+     "hipsY": 0.8968
+    },
+    "Sit": {
+     "speed": 0,
+     "duration": 12.7,
+     "hipsY": 0.5912
+    }
+   },
+   "name": "Male_Adult_08",
+   "modelHeight": 1.8248,
+   "floor": -0.0009,
+   "points": {
+    "mouth": [
+     0,
+     1.6192,
+     0.1333
+    ],
+    "cheekL": [
+     0.0609,
+     1.6412,
+     0.0888
+    ],
+    "cheekR": [
+     -0.0609,
+     1.6412,
+     0.0888
+    ],
+    "eyeL": [
+     0.0319,
+     1.686,
+     0.094
+    ],
+    "eyeR": [
+     -0.0319,
+     1.686,
+     0.094
+    ],
+    "hips": [
+     0,
+     0.8952,
+     0
+    ]
+   },
+   "tris": 7364,
+   "eyeTris": 252,
+   "dir": "rb/m/",
+   "height": 1.8
+  },
+  "f": {
+   "clips": {
+    "Idle": {
+     "speed": 0,
+     "duration": 15.533,
+     "hipsY": 0.9185
+    },
+    "Walk": {
+     "speed": 1.295,
+     "duration": 1.233,
+     "hipsY": 0.8995
+    },
+    "Run": {
+     "speed": 3.157,
+     "duration": 0.833,
+     "hipsY": 0.8857
+    },
+    "Sit": {
+     "speed": 0,
+     "duration": 19.2,
+     "hipsY": 0.6065
+    }
+   },
+   "name": "Female_Adult_05",
+   "modelHeight": 1.7358,
+   "floor": -0.0003,
+   "points": {
+    "mouth": [
+     0,
+     1.5518,
+     0.0526
+    ],
+    "cheekL": [
+     0.0538,
+     1.5738,
+     0.0178
+    ],
+    "cheekR": [
+     -0.0551,
+     1.5738,
+     0.019
+    ],
+    "eyeL": [
+     0.03,
+     1.6121,
+     0.0294
+    ],
+    "eyeR": [
+     -0.03,
+     1.6121,
+     0.0294
+    ],
+    "hips": [
+     0,
+     0.9233,
+     0
+    ]
+   },
+   "tris": 8288,
+   "eyeTris": 240,
+   "dir": "rb/f/",
+   "height": 1.7
+  }
+ }
+}

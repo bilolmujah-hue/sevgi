@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { createNearSun, followNearSun } from './nearShadow.js';
 
 // Osmon gumbazi (gradient, quyosh, oy, yulduzlar, bulutlar), quyosh va oy yorug'ligi,
 // atrof yorug'ligi, tuman va PBR aks uchun env-map. Hammasi timeOfDay holatidan boshqariladi.
@@ -111,6 +112,8 @@ export function createSky(scene, renderer, quality, tod) {
     sun.shadow.normalBias = 0.03;
   }
   scene.add(sun, sun.target);
+  const nearSun = quality.shadows ? createNearSun(quality) : null; // sun'dan keyin turishi shart
+  if (nearSun) scene.add(nearSun, nearSun.target);
 
   const moon = new THREE.DirectionalLight('#8fa6ff', 0);
   scene.add(moon, moon.target);
@@ -239,6 +242,7 @@ export function createSky(scene, renderer, quality, tod) {
     sun.color.copy(s.sunColor);
     sun.intensity = s.sunIntensity;
     sun.visible = s.sunIntensity > 0.01;
+    if (nearSun) nearSun.visible = sun.visible;
     moon.intensity = 0.35 * s.night;
     moon.visible = s.night > 0.01;
 
@@ -247,6 +251,7 @@ export function createSky(scene, renderer, quality, tod) {
     if (focus) {
       sun.target.position.copy(focus);
       sun.position.copy(focus).addScaledVector(s.sunDir, 140);
+      if (nearSun) followNearSun(nearSun, focus, s.sunDir);
       moon.target.position.copy(focus);
       moon.position.copy(focus).addScaledVector(s.moonDir, 80);
       // fill: kameradan personajga (biroz yuqoridan); rim: personaj orqasidan kameraga
@@ -258,7 +263,8 @@ export function createSky(scene, renderer, quality, tod) {
       rim.position.copy(fill.target.position).addScaledVector(_cd, -10);
       rim.position.y += 5;
     }
-    fill.intensity = 0.3 + 0.4 * s.night + 0.2 * s.dusk;
+    // kunduzi deyarli yo'q: yuzning soya tomoni soya bo'lib qoladi (tekis, kulrang ko'rinmaydi)
+    fill.intensity = 0.12 + 0.58 * s.night + 0.2 * s.dusk;
     rim.intensity = 0.2 + 0.9 * s.dusk + 0.5 * s.night;
     rim.color.copy(s.night > 0.5 ? NIGHT_RIM : s.sunColor);
 
@@ -270,10 +276,10 @@ export function createSky(scene, renderer, quality, tod) {
 
 const HDRI_FILES = ['canary_wharf', 'sunset_jhbcentral', 'shanghai_bund']; // kun, shom, tun
 // Vaqtga qarab IBL kuchi: kunduz 1, shomda pasayadi, tunda shahar chiroqlari darajasida
-const ENV_DAY = 0.85;
+const ENV_DAY = 0.7;
 const ENV_DUSK = 0.62;
 const ENV_NIGHT = 0.12;
-const HEMI_WITH_IBL = 0.25;
+const HEMI_WITH_IBL = 0.15;
 const WHITE = new THREE.Color(1, 1, 1);
 const NIGHT_RIM = new THREE.Color('#9fb4ff');
 

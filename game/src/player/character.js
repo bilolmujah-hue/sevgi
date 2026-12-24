@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { boneMap, makeIdleClip, groundClip } from './motion.js';
+import { boneMap, makeIdleClip, groundClip, FINGER } from './motion.js';
 import { createAlive } from './alive.js';
 
 // Mixamo personaji: model + boshqa fayldagi animatsiyalarni shu skeletga moslash (retarget)
@@ -27,7 +27,7 @@ export function findBone(root, name) {
  * gltf: personaj (three GLTF natijasi), animGltfs: animatsiya fayllari ro'yxati
  * height: personaj bo'yi (m), modelHeight: modelning o'z bo'yi (manifest.json). Materiallar — avatar/apply.js da.
  */
-export function createCharacter(gltf, animGltfs, { height = 1.68, modelHeight = 1.68, model: givenModel = null, clips: givenClips = null, lively = true } = {}) {
+export function createCharacter(gltf, animGltfs, { height = 1.68, modelHeight = 1.68, model: givenModel = null, clips: givenClips = null, lively = true, native = null } = {}) {
   // o'yin +Z ni "oldinga" deb hisoblaydi; kliplar ham +Z ga keltiriladi (motion.js)
   const model = givenModel || gltf.scene;
   const root = new THREE.Group(); // o'yin pozitsiyasi/burilishi shu yerga
@@ -53,6 +53,14 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, modelHeight = 
 
   // Kliplar: berilgan bo'lsa (bir xil skeletli nusxalar uchun) qayta ishlatiladi
   let clips = givenClips;
+  // native: model o'z harakatlari bilan keladi (Rocketbox) — tezlik va balandlik oldindan o'lchangan
+  if (native) {
+    clips = gltf.animations.map((c) => {
+      const n = new THREE.AnimationClip(c.name, c.duration, c.tracks.filter((t) => !FINGER.test(t.name)));
+      n.speed = (native.clips[c.name]?.speed || 0) * (height / modelHeight);
+      return n;
+    });
+  }
   if (!clips) {
     clips = [];
     clips.push(groundClip(makeIdleClip(model, BM), model, BM, footRest));
@@ -91,6 +99,7 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, modelHeight = 
   }
 
   let curYaw = 0;
+  let sitting = false; // applySit so'ragan: 'Sit' klipi bor modelda o'sha chalinadi
   let forced = null; // tashqaridan majburlangan animatsiya (masalan raqs)
 
   /** Har kadr: harakat holati bo'yicha animatsiya tanlash */
@@ -115,7 +124,7 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, modelHeight = 
       // Sakrash animatsiyasi hali yo'q (Mixamo'dan keladi): yugurishni sekinlatib ushlab turamiz
       play(actions.Jump ? 'Jump' : 'Run', actions.Jump ? 1 : 0.35);
     } else if (spd < 0.2) {
-      play('Idle');
+      play(sitting && actions.Sit ? 'Sit' : 'Idle');
     } else if (spd < (current === 'Run' ? 2.4 : 2.8)) {
       // qadam tezligi = tananing haqiqiy tezligi: oyoq sirpanmaydi
       play('Walk', THREE.MathUtils.clamp(spd / (speedOf('Walk') || 1.5), 0.45, 1.9));
@@ -151,8 +160,29 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, modelHeight = 
     bone.updateMatrixWorld(true);
   }
 
+  /** Tayyor o'tirish klipi: tos o'rindiq balandligiga keltiriladi, panjalar IK bilan yerda qoladi */
+  function applySitClip(w, seatHeight) {
+    holder.position.y = 0;
+    if (w < 0.01) return;
+    root.updateMatrixWorld(true);
+    const y = hips.getWorldPosition(_r).y - root.position.y;
+    const feet = ['Left', 'Right'].map((s) => alive.pos(s + 'Foot'));
+    const quats = ['Left', 'Right'].map((s) => BM.get(s + 'Foot').getWorldQuaternion(new THREE.Quaternion()));
+    holder.position.y = (seatHeight + 0.1 - y) * w;
+    root.updateMatrixWorld(true);
+    ['Left', 'Right'].forEach((s, i) => {
+      _q0.set(Math.sin(curYaw), 0.6, Math.cos(curYaw));
+      alive.reach(s, feet[i], _q0, w, ['UpLeg', 'Leg', 'Foot']);
+      const ft = BM.get(s + 'Foot');
+      ft.quaternion.slerp(quats[i].premultiply(ft.parent.getWorldQuaternion(_pq).invert()), w);
+      ft.updateMatrixWorld(true);
+    });
+  }
+
   /** O'tirish pozasi (0..1): son pastga, sonlar oldinga, tizza bukilgan. Mixamo "Sitting" kelguncha */
   function applySit(w, seatHeight = 0.48) {
+    sitting = w > 0.5;
+    if (actions.Sit) return applySitClip(w, seatHeight);
     holder.position.y = -(hipsY * holder.scale.y - seatHeight - 0.09) * w; // bo'y (holder masshtabi) hisobga olinadi
     if (w < 0.01) return;
     root.updateMatrixWorld(true);
@@ -197,7 +227,7 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, modelHeight = 
   const _qLie = new THREE.Quaternion();
   const _qRoll = new THREE.Quaternion();
   function applyLie(w, side = 0) {
-    alive.face.closed = w > 0.9 && side < 0.5 ? 1 : 0; // chalqancha yotganda ko'z yumiq
+    if (w > 0.9 && side < 0.5) alive.face.closed = 1; // chalqancha yotganda ko'z yumiq
     _lieAxis.set(1, 0, 0); // boshi orqaga ketadi
     _qLie.setFromAxisAngle(_lieAxis, (-Math.PI / 2) * w);
     if (side > 0.001 && w > 0.001) {

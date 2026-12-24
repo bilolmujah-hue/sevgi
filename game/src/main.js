@@ -20,6 +20,7 @@ import { createFollowCamera } from './player/camera.js';
 import { createPlaceholderAvatar } from './player/placeholder.js';
 import { createCharacter } from './player/character.js';
 import { createAvatarRig } from './player/avatar/apply.js';
+import { loadRocketbox, createRocketboxCharacter } from './player/avatar/rocketbox.js';
 import { createAvatarLibrary } from './player/avatar/library.js';
 import { randomAvatar } from './player/avatar/random.js';
 import { normalizeAvatar } from './player/avatar/options.js';
@@ -64,8 +65,11 @@ async function boot() {
     console.warn("Personaj yuklanmadi, vaqtinchalik ko'rinish ishlatiladi", e);
     return null;
   });
+  // A2 namunasi (?namuna): o'yinchi va sherik — Rocketbox modellari. Tasdiqlangach standart bo'ladi
+  const rbP = new URLSearchParams(location.search).has('namuna') ? loadRocketbox(assets.loadGLTF, renderer, quality) : null;
   const physics = await createPhysics();
   const charFiles = await charP;
+  const rb = await rbP;
   const session = await sessionP;
   loading.progress(0.6);
 
@@ -86,6 +90,12 @@ async function boot() {
   let myAvatar = null;
   if (charFiles) {
     for (const g of charFiles.genders) {
+      if (rb) {
+        models[g] = createRocketboxCharacter(rb, g);
+        models[g].character.root.visible = false;
+        world.scene.add(models[g].character.root);
+        continue;
+      }
       const c = charFiles.lib.chars[g];
       const character = createCharacter(c.full, [charFiles.anim], { model: cloneSkinned(c.full.scene), height: c.meta.height, modelHeight: c.meta.modelHeight });
       const rig = createAvatarRig(character, { lib: charFiles.lib, gender: g });
@@ -210,6 +220,13 @@ async function boot() {
         createPartner: (partnerAvatar, ism) => {
           const a = partnerAvatar ? normalizeAvatar(partnerAvatar) : randomAvatar(ism.length * 7919, charFiles.genders);
           const g = models[a.gender] ? a.gender : charFiles.genders[0];
+          if (rb) {
+            const made = createRocketboxCharacter(rb, g);
+            made.rig.apply(a);
+            made.character.root.add(nameTag(ism));
+            world.scene.add(made.character.root);
+            return { ...made, gender: g };
+          }
           const c = charFiles.lib.chars[g];
           const character = createCharacter(c.full, [charFiles.anim], { model: cloneSkinned(c.full.scene), clips: models[g].character.clips, height: c.meta.height, modelHeight: c.meta.modelHeight });
           const rig = createAvatarRig(character, { lib: charFiles.lib, gender: g });

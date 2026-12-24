@@ -109,6 +109,12 @@ export function createAlive(model, getYaw) {
   let smile = 0;
   let mouth = 0;
   const face = { smile: 0.12, open: 0, closed: 0, look: null };
+  const eyes = ['LeftEye', 'RightEye'].map(b).filter(Boolean).map((bone) => ({ bone, rest: bone.quaternion.clone() }));
+  let eyeY = 0;
+  let eyeP = 0;
+  let sacT = 1;
+  let sacY = 0;
+  let sacP = 0;
   let yawL = 0;
   let pitL = 0;
   function morph(name, v) {
@@ -154,6 +160,24 @@ export function createAlive(model, getYaw) {
       X.copy(rx).applyAxisAngle(UP, -yawL * 0.9);
       spin('Head', X.clone(), pitL * 0.8);
     }
+    // nigoh: ko'z boshdan oldin yetib boradi, orada mayda sakrashlar
+    if (eyes.length) {
+      if ((sacT -= dt) < 0) {
+        sacT = 0.6 + Math.random() * 2;
+        sacY = (Math.random() - 0.5) * 0.07;
+        sacP = (Math.random() - 0.5) * 0.04;
+      }
+      const e = 1 - Math.exp(-dt * 18);
+      eyeY += (THREE.MathUtils.clamp(wy - yawL * 0.9, -0.45, 0.45) + sacY - eyeY) * e;
+      eyeP += (THREE.MathUtils.clamp(wp - pitL * 0.8, -0.25, 0.25) + sacP - eyeP) * e;
+      X.copy(rx).applyAxisAngle(UP, -yawL * 0.9);
+      const ax = X.clone();
+      for (const { bone, rest } of eyes) {
+        bone.quaternion.copy(rest);
+        turn(bone, _q.setFromAxisAngle(UP, -eyeY));
+        turn(bone, _q.setFromAxisAngle(ax, eyeP));
+      }
+    }
     // ko'z yumish
     blinkT -= dt;
     if (blinkT < 0) {
@@ -168,6 +192,7 @@ export function createAlive(model, getYaw) {
     morph('blink', Math.max(closed, Math.sin(blink * Math.PI)));
     morph('smile', smile);
     morph('open', mouth);
+    morph('brow', smile * 0.25);
     face.closed = 0; // pozalar har kadr qayta so'raydi
     face.smile = 0.12;
     for (const s of ['Left', 'Right']) {

@@ -156,19 +156,19 @@ function makeGradeLut(size = 32) {
     let r = d[i];
     let g = d[i + 1];
     let b = d[i + 2];
-    const s = (x) => x + (x * x * (3 - 2 * x) - x) * 0.28; // S-egri
+    const s = (x) => x + (x * x * (3 - 2 * x) - x) * 0.45; // S-egri
     r = s(r);
     g = s(g);
     b = s(b);
     const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    r = l + (r - l) * 1.1;
-    g = l + (g - l) * 1.1;
-    b = l + (b - l) * 1.1;
+    r = l + (r - l) * 1.18;
+    g = l + (g - l) * 1.18;
+    b = l + (b - l) * 1.18;
     const sh = (1 - l) ** 2;
     const hi = l * l;
-    r += -0.012 * sh + 0.022 * hi;
+    r += -0.004 * sh + 0.022 * hi;
     g += 0.004 * sh + 0.008 * hi;
-    b += 0.018 * sh - 0.016 * hi;
+    b += 0.006 * sh - 0.016 * hi;
     d[i] = Math.min(1, Math.max(0, r));
     d[i + 1] = Math.min(1, Math.max(0, g));
     d[i + 2] = Math.min(1, Math.max(0, b));
