@@ -12,8 +12,9 @@ import { loadRocketbox, createRocketboxCharacter } from '../player/avatar/rocket
 const q = { ...resolveQuality() };
 const { renderer, resize } = createRenderer(document.getElementById('game'), q);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#2b2c2f');
-scene.fog = new THREE.Fog('#2b2c2f', 6.5, 11);
+const BG = new URLSearchParams(location.search).get('fon') || '#2b2c2f';
+scene.background = new THREE.Color(BG);
+scene.fog = new THREE.Fog(BG, 6.5, 11);
 const cam = new THREE.PerspectiveCamera(20, 1, 0.1, 50);
 const hdr = await new HDRLoader().setDataType(THREE.HalfFloatType).loadAsync('hdri/canary_wharf.hdr');
 hdr.mapping = THREE.EquirectangularReflectionMapping;
