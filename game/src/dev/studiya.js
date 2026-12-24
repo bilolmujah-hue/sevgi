@@ -13,13 +13,14 @@ const q = { ...resolveQuality() };
 const { renderer, resize } = createRenderer(document.getElementById('game'), q);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#2b2c2f');
+scene.fog = new THREE.Fog('#2b2c2f', 6.5, 11);
 const cam = new THREE.PerspectiveCamera(20, 1, 0.1, 50);
 const hdr = await new HDRLoader().setDataType(THREE.HalfFloatType).loadAsync('hdri/canary_wharf.hdr');
 hdr.mapping = THREE.EquirectangularReflectionMapping;
 scene.environment = new THREE.PMREMGenerator(renderer).fromEquirectangular(hdr).texture;
 scene.environmentIntensity = 0.42;
-const dir = new THREE.Vector3(-0.34, 0.42, 0.95).normalize(); // asosiy nur: oldindan, chaproqdan
-const key = new THREE.DirectionalLight('#fff3e8', 2.1);
+const dir = new THREE.Vector3(-0.34, 0.32, 0.95).normalize(); // asosiy nur: oldindan, chaproqdan
+const key = new THREE.DirectionalLight('#fff3e8', 2.7);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
 Object.assign(key.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 1, far: 30 });
@@ -27,12 +28,12 @@ key.shadow.bias = -0.0004;
 key.shadow.normalBias = 0.01;
 const near = createNearSun(q);
 scene.add(key, key.target, near, near.target);
-for (const [x, c, i] of [[-1, '#ffc391', 1.5], [1, '#ffc391', 1.5]]) {
+for (const [x, c, i] of [[-1, '#ffd9b8', 0.9], [1, '#ffd9b8', 0.9]]) {
   const l = new THREE.DirectionalLight(c, i);
   l.position.set(x * 2.2, 2.6, -2.4);
   scene.add(l);
 }
-const floor = new THREE.Mesh(new THREE.CircleGeometry(12, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#3a3b3e', roughness: 1 }));
+const floor = new THREE.Mesh(new THREE.CircleGeometry(12, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#3b3937', roughness: 1 }));
 floor.receiveShadow = true;
 scene.add(floor);
 const rb = await loadRocketbox(createAssetLoader(() => {}).loadGLTF, renderer, q);
@@ -58,6 +59,7 @@ function frame(t) {
   last = t;
   p.yaw = S.yaw;
   if (S.pose) p.speed = S.pose.speed || 0;
+  if (ch.alive.face) ch.alive.face.look = S.look ? cam.position : null;
   ch.update(dt, p);
   // blinkni to'xtatib, ifodani aniq qo'yish
   for (const m of ch.alive.meshes()) for (const [k, i] of Object.entries(m.morphTargetDictionary || {})) m.morphTargetInfluences[i] = S.face[k] ?? 0;

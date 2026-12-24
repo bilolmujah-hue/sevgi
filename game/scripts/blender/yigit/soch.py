@@ -32,8 +32,9 @@ def hair(V, F, seed=5):
     o = Out()
     top = sst(1.735, 1.762, c[:, 2])
     fr = top * (c[:, 1] < -.075)
-    roots = np.vstack([pick(1050, 1 - top * .9), pick(780, top), pick(330, fr)])
-    kind = np.r_[np.zeros(1050), np.ones(780), np.full(330, 2)]
+    low = (c[:, 1] > .0) & (c[:, 2] < 1.648) # ensa pasti: mayda, zich — cheti tekis tugaydi
+    roots = np.vstack([pick(1050, 1 - top * .9), pick(780, top), pick(330, fr), pick(620, low)])
+    kind = np.r_[np.zeros(1050), np.ones(780), np.full(330, 2), np.full(620, 3)]
     for p, kd in zip(roots, kind):
         x, y, z = p; q0, n0 = near(p); ff = sst(-.045, -.080, y); t = lerp(sst(1.735, 1.765, z), sst(1.722, 1.744, z), ff); s = np.sign(x) or 1
         back = sst(.0, .05, y); front = sst(-.07, -.10, y) * t
@@ -44,20 +45,23 @@ def hair(V, F, seed=5):
         d = nz(d_top * t + d_side * (1 - t)); d = nz(d + rg.normal(size=3) * lerp(.09, .13, t)); d = nz(d - n0 * d.dot(n0))
         L = lerp(lerp(.020, .030, back), .050, t) * rg.uniform(.75, 1.15)
         lowz = sst(1.64, 1.605, z) if y > .02 else sst(1.715, 1.675, z); L *= 1 - .5 * lowz
-        H = lerp(lerp(.0070, .013, back), .034, t) * rg.uniform(.35, 1.0) * (1 - .72 * lowz)
+        H = lerp(lerp(.0070, .013, back), .034, t) * rg.uniform(.35, 1.0) * (1 - .72 * lowz) * (1 - .12 * ff)
         if kd == 2: H *= 1.12; L *= 1.12
+        if kd == 3: H *= .75; L *= .85
+        bn = z < 1.705 and y < -.028
+        if bn: H, L = .0022 * rg.uniform(.5, 1), .009
         k = 6 if t > .5 else 4
-        ph, am = 95 * x + 60 * y + rg.normal() * .7, lerp(.0010, .0050, max(t, back * .6)) * rg.uniform(.5, 1.2); wv = rg.uniform(5, 7.5)
+        ph, am = 95 * x + 60 * y + rg.normal() * .7, lerp(.0010, .0050, max(t, back * .6)) * rg.uniform(.5, 1.2); wv = rg.uniform(5, 7.5); am *= 1 - .8 * ff * sst(1.760, 1.742, z)
         P, Q = [], []
         q = q0; di = d
         for i in range(k):
             a = i / (k - 1)
             h = H * a ** (.42 if front > .3 else .62) * (1 - .22 * a * a)
             w = nz(np.cross(di, n0)); r = q + n0 * (h - .0012 * (i == 0)) + w * am * np.sin(ph + a * wv) + n0 * am * .7 * a * np.cos(ph + a * wv)
-            if front > .3: r = r + np.array([0, -1, 0]) * .011 * front * np.sin(np.pi * min(1, a * 1.25)) * (H / .027)
+            if front > .3: r = r + np.array([0, -1, 0]) * .006 * front * np.sin(np.pi * min(1, a * 1.25)) * (H / .027)
             P.append(r); Q.append(n0)
             q, n0 = near(q + di * L / (k - 1)); n0 = nz(n0); di = nz(di - n0 * di.dot(n0))
-        P = np.array(P); wd = lerp(.0085, .0115, t) * rg.uniform(.8, 1.2); tl = rg.normal() * .38
+        P = np.array(P); wd = lerp(.0085, .0115, t) * rg.uniform(.8, 1.2) * (.45 if bn else 1) * (1 - .5 * lowz); tl = rg.normal() * .38
         W, Nn = [], []
         for i in range(k):
             g = nz(P[min(i + 1, k - 1)] - P[max(i - 1, 0)]); w = nz(np.cross(g, Q[i])); m = np.cross(w, g)
@@ -68,12 +72,12 @@ def hair(V, F, seed=5):
 def moustache(V, F, seed=2):
     rg = np.random.default_rng(seed); bv = BVHTree.FromPolygons([Vector(v) for v in V], [tuple(map(int, f)) for f in F]); o = Out()
     for i in range(330):
-        u = rg.uniform(-1, 1); a = abs(u); s = np.sign(u); x = u * .0325
+        u = rg.uniform(-1, 1); a = abs(u); s = np.sign(u); x = u * .0312
         zc = 1.6325 - .0062 * a ** 1.5; th = .0052 * (1 - .5 * a * a) * (.75 + .25 * sst(0, .12, a))
         z = zc + rg.uniform(-.55, 1) * th
         h = bv.ray_cast(Vector((x, -1, z)), Vector((0, 1, 0)))
         if h[0] is None: continue
-        n = np.array(h[1]); p = np.array(h[0]); d = nz(np.array([s * lerp(.25, 1.15, a ** .6), 0, -.75]) + rg.normal(size=3) * .13); d = nz(d - n * d.dot(n))
+        n = np.array(h[1]); p = np.array(h[0]); d = nz(np.array([s * lerp(.25, .85, a ** .6), 0, -.75]) + rg.normal(size=3) * .13); d = nz(d - n * d.dot(n))
         L = lerp(.0068, .0085, a) * rg.uniform(.8, 1.1); lf = rg.uniform(.10, .30); P = [p - n * .0004, p + d * L * .5 + n * L * lf, p + d * L + n * L * lf * 1.1]
         for j in (1, 2): # lab ustiga tushganda sirt ichiga kirmasin
             q = bv.find_nearest(Vector(P[j])); m = np.array(q[1]); e = (P[j] - np.array(q[0])).dot(m)
@@ -120,11 +124,11 @@ def soles(V, tana):
         t = np.linspace(0, d[-1], 41)[:-1]; C = np.stack([np.interp(t, d, np.r_[H[:, k], H[0, k]]) for k in (0, 1)], 1)
         for _ in range(3): C = (np.roll(C, 1, 0) + 2 * C + np.roll(C, -1, 0)) / 4
         c = C.mean(0); b0 = len(o.v); n = len(C)
-        prof = [(-.004, .000), (.0015, .001), (.0035, .006), (.0035, .020), (.0015, .0245), (-.006, .026)]
+        prof = [(-.004, .000), (.0030, .001), (.0055, .005), (.0055, .024), (.0035, .0285), (-.006, .030)]
         for r, (e, z) in enumerate(prof):
             for i in range(n):
                 tg = nz(C[(i + 1) % n] - C[i - 1]); nn = np.array([tg[1], -tg[0]]); toe = sst(c[1] - .05, c[1] - .14, C[i][1]) * .006
-                q = C[i] + nn * e; o.v.append(np.array([q[0], q[1], z + toe * (1 if z < .015 else .5)])); o.n.append(nz(np.array([nn[0], nn[1], [-1, -.4, 0, 0, .6, 1][r]]))); o.u.append((.47 + .06 * i / n, 1 - (.965 + .02 * z / .026)))
+                q = C[i] + nn * e; o.v.append(np.array([q[0], q[1], z + toe * (1 if z < .015 else .5)])); o.n.append(nz(np.array([nn[0], nn[1], [-1, -.4, 0, 0, .6, 1][r]]))); o.u.append((.47 + .06 * i / n, 1 - (.965 + .02 * z / .030)))
         for r in range(len(prof) - 1):
             for i in range(n): a, b = b0 + r * n + i, b0 + r * n + (i + 1) % n; o.f += [(a, b, b + n), (a, b + n, a + n)]
         o.v.append(np.array([c[0], c[1], .001])); o.n.append(np.array([0, 0, -1.])); o.u.append((.5, .03)); k = len(o.v) - 1

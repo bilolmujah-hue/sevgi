@@ -114,7 +114,8 @@ hh = hair * (1 + .35 * ns)[..., None]
 
 # ---- aralashtirish
 a1 = ss(.30, .72, c1) * v1; a2 = ss(.30, .75, c2) * v2
-front = ss(.066, .046, np.abs(P[..., 0])) * ss(-.055, -.075, yy) # ko'z, burun, og'iz: faqat old portret
+qb = ss(1.684, 1.692, zz) * ss(1.718, 1.710, zz) # qosh dumi ham old portretdan
+front = ss(.066 + .010 * qb, .046 + .014 * qb, np.abs(P[..., 0])) * ss(-.055 + .012 * qb, -.075 + .014 * qb, yy) # ko'z, burun, og'iz: faqat old portret
 a1 = blur(a1, 6) * (a1 > 0) ; a2 = blur(a2, 6) * (a2 > 0)
 # quloq: old portretdan olinmaydi
 ear = (np.abs(P[..., 0]) > .076) & (yy > -.045); a1 = np.where(ear, a1 * .05, a1)
@@ -127,7 +128,7 @@ a2 = np.where(nape, a2 * (1 - ss(.0, .3, blur(dk, 5))), a2)
 und = ss(-.25, -.65, Nn[..., 2]) * (zz < 1.606) # iyak va jag' osti: soyali proyeksiya o'rniga tekis teri
 back = ss(.004, .026, yy) * ss(1.632, 1.622, zz)
 a1 = a1 * (1 - und); a2 = a2 * (1 - und) * (1 - back)
-ftr = lambda a: a * ss(.45, .95, blur(((a > .04) | ~ok).astype(np.float32), 9 * S / 1024)) # chegarasi yumshoq so'nadi
+ftr = lambda a: a * ss(.45, .95, blur(((a > .04) | ~ok).astype(np.float32), 20 * S / 1024)) # chegarasi yumshoq so'nadi
 a1, a2 = ftr(a1), ftr(a2)
 fill = np.where(((yy > .0) & (zz < 1.64) & ok)[..., None], base, fill); fill = blur(fill, 1)
 w1 = a1 * (1 + 12 * front) ; w2 = a2 * (1 - front) ** 2 * 1.2
@@ -144,16 +145,31 @@ x, y = mix(1.2); x2, y2 = mix(4)
 B1, B2 = lowF(s1, (w1 > .02) * ok3 + 1e-4), lowF(s2, (w2 > .02) * ok3 + 1e-4)
 Bf = lowF(fill, ok3 + 1e-4)
 col = (B1 * x[..., None] + B2 * y[..., None] + Bf * (1 - x - y)[..., None]) + ((s1 - B1) * x2[..., None] + (s2 - B2) * y2[..., None] + (fill - Bf) * (1 - x2 - y2)[..., None])
+pore = np.where((yy > .0) & (zz < 1.64), 1, pore)
 isdark = ss(.09, .04, lum(col))
 col = col * (1 + (pore - 1) * .75 * (1 - isdark))[..., None]
+# UV'dagi ikkinchi tekislash: jag' osti, bo'yin — proyeksiya va to'ldirilgan teri bir xil past chastotali tusda
+on1 = lambda m_: np.where(front > .02, bil(m_, p1[..., 0] * UP, p1[..., 1] * UP)[..., 0], 0)
+lipU = on1(blur(lips.astype(np.float32), 2)); moU = on1(blur(mo.astype(np.float32), 5)) * (1 - ss(.1, .5, lipU))
+lk = (ok & (lum(col) > .055) & (sc < .1)).astype(np.float32) * (1 - ss(.1, .4, lipU)); LF, ld = mblur(col, lk, 8 * S / 1024)
+ax_ = np.abs(P[..., 0]); mouth = ss(.052, .036, ax_) * ss(1.598, 1.606, zz) * (yy < -.08)
+jaw = np.maximum(ss(1.606, 1.590, zz), ss(1.652, 1.622, zz) * (1 - mouth)); jaw = jaw * (1 - .9 * ((ax_ > .072) & (yy > -.045) & (yy < .02) & (zz > 1.634)))
+nos = .55 * ss(.034, .026, ax_) * ss(1.652, 1.660, zz) * ss(1.704, 1.696, zz) * (yy < -.09)
+wq = np.maximum(np.maximum(jaw, nos), moU * .9) * ss(.02, .2, ld)
+eq = np.clip(base / np.maximum(LF, .01), .7, 2.4) ** .9; det = np.where((moU > .3)[..., None], LF + (col - LF) * (1 - .65 * moU[..., None]), col)
+col = col + (det * eq - col) * (wq * (lk > 0))[..., None]
+# mo'ylov o'rni: chiziq va to'q qoldiqlar butunlay silliq teri bilan almashadi (mo'ylovsiz holat uchun)
+ms = ss(.12, .45, moU) * (ld > .02) * (1 - ss(.02, .2, lipU)); pn = rng.normal(size=(S, S)).astype(np.float32); pn = blur(pn, 1.1); pn /= pn.std()
+col = col + (LF * eq * (1 + .035 * pn)[..., None] - col) * ms[..., None]
 # soch zonasi: portretda ko'ringan chiziq saqlanadi, qolgani to'ldiriladi
 seen = np.clip(w1 + w2, 0, 1) * ss(1.765, 1.75, zz)
 col = col * (1 - sc[..., None]) + hh * sc[..., None]
 col = np.where((lum(col) < .06)[..., None], col * .6 + hh * .4, col)
 # og'iz ichi va ko'z orollari Rocketbox'dan (UV: v > 0.6)
+col = col * (1 + (np.array([.96, 1.02, 1.07]) - 1) * (1 - sc[..., None])) # o'yin rang berishi terini qizartiradi
 inside = np.zeros((S, S), bool); inside[int(S * .6):, :int(S * .25)] = True; inside[int(S * .84):, :int(S * .37)] = True
-eyeb = RB.copy(); eyeb[int(S * .84):, int(S * .19):int(S * .36)] *= [.80, .74, .66]
-qx, qy = (np.mgrid[0:S, 0:S][::-1] + .5) / S; iris = ss(.0205, .0165, np.hypot(qx - .2625, qy - .932))[..., None]; eyeb = eyeb * (1 - iris) + eyeb * iris * np.array([.50, .36, .26]) # ko'z: to'qroq jigarrang
+eyeb = RB.copy(); eyeb[int(S * .84):, int(S * .19):int(S * .36)] *= [.70, .66, .60]
+qx, qy = (np.mgrid[0:S, 0:S][::-1] + .5) / S; iris = ss(.0205, .0165, np.hypot(qx - .2625, qy - .932))[..., None]; eyeb = eyeb * (1 - iris) + eyeb * iris * np.array([.36, .225, .14]) # ko'z: to'qroq jigarrang
 col = np.where(inside[..., None], eyeb, col)
 # lab ichki cheti va teshiklar: UV'dan tashqarisi cho'ziladi
 okk = ok | inside
@@ -180,6 +196,6 @@ save(f'{D}/yuz.raw', srgb(col))
 sp = half(tga(glob.glob(f'{T}/*head_specular.tga')[0]))[..., 0]; p95 = np.percentile(sp[rk > .5], 95); s = np.clip(sp / max(p95, .09), 0, 1)
 sm = (1 - sc) * ss(.03, .08, lum(col)) * ~inside * ok; lipm = np.where(front > .02, bil(lips.astype(np.float32), p1[..., 0] * UP, p1[..., 1] * UP)[..., 0], 0)
 rough = .62 - .16 * s - .1 * lipm; spec = .4 + .45 * s + .1 * lipm
-pk = np.stack([sm, np.where(inside, .35, .75 + (rough - .75) * sm), np.where(inside, .8, .15 + (spec - .15) * sm)], 2)
+pk = np.stack([sm, np.where(inside, .6, .75 + (rough - .75) * sm), np.where(inside, .35, .15 + (spec - .15) * sm)], 2)
 save(f'{D}/yuz_s.raw', pk)
 if 'dbg' in sys.argv: save(f'{D}/dbg.raw', np.stack([x2, y2, sc], 2))

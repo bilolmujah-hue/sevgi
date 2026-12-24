@@ -127,8 +127,8 @@ function surface(map, normalMap, packed, normalScale) {
 }
 
 /** Ko'z: iris rangi teksturadan, ustida silliq shox parda. Yuqori qovoq soyasi — ko'zning UV'sida */
-function eyeMaterial(map) {
-  const m = new THREE.MeshPhysicalMaterial({ map, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.03 });
+function eyeMaterial(map, coat = 1, spot = 1) {
+  const m = new THREE.MeshPhysicalMaterial({ map, roughness: 0.42, clearcoat: coat, clearcoatRoughness: 0.03, specularIntensity: coat < 1 ? 0.25 : 1 });
   m.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
       vec2 e = ( vMapUv - vec2( 0.2625, 0.932 ) ) / 0.05; // iris markazi
@@ -138,14 +138,32 @@ function eyeMaterial(map) {
     // shox pardadagi yorug'lik nuqtasi: osmonning yorqin joyi (kamera ustidan, biroz chapda)
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
       float glint = pow( saturate( dot( reflect( - geometryViewDir, normalize( nonPerturbedNormal ) ), normalize( vec3( - 0.42, 0.55, 0.72 ) ) ) ), 260.0 );
-      reflectedLight.directSpecular += glint * 2.2 * ( reflectedLight.indirectDiffuse * 2.0 + reflectedLight.directDiffuse + 0.03 );`);
+      reflectedLight.directSpecular += glint * ${(2.2 * spot).toFixed(2)} * ( reflectedLight.indirectDiffuse * 2.0 + reflectedLight.directDiffuse + 0.03 );`);
   };
-  m.customProgramCacheKey = () => 'rb-eye-2';
+  m.customProgramCacheKey = () => 'rb-eye-2-' + spot;
   return m;
 }
 
+/** Soch kartasida tola yo'nalishi (dP/dv) verteksda: shader yaltirashni tola bo'ylab silliq cho'zadi */
+function strandTangents(g) {
+  if (g.attributes.aStrand) return;
+  const { position: p, uv, index } = { ...g.attributes, index: g.index };
+  const out = new Float32Array(p.count * 3);
+  const P = [0, 1, 2].map(() => new THREE.Vector3());
+  for (let i = 0; i < index.count; i += 3) {
+    const v = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    v.forEach((k, j) => P[j].fromBufferAttribute(p, k));
+    const u1 = uv.getX(v[1]) - uv.getX(v[0]), v1 = uv.getY(v[1]) - uv.getY(v[0]), u2 = uv.getX(v[2]) - uv.getX(v[0]), v2 = uv.getY(v[2]) - uv.getY(v[0]);
+    const s = Math.sign(u1 * v2 - u2 * v1);
+    P[1].sub(P[0]).multiplyScalar(-u2 * s);
+    P[2].sub(P[0]).multiplyScalar(u1 * s).add(P[1]).normalize();
+    for (const k of v) for (let a = 0; a < 3; a++) out[k * 3 + a] += P[2].getComponent(a);
+  }
+  g.setAttribute('aStrand', new THREE.BufferAttribute(out, 3));
+}
+
 const CUT = 0.55;
-function hairMaterials(map) {
+function hairMaterials(map, strands = false) {
   const base = { map, roughness: 0.55, side: THREE.DoubleSide, envMapIntensity: 1 };
   const core = new THREE.MeshStandardMaterial({ ...base, alphaTest: CUT });
   const edge = new THREE.MeshStandardMaterial({ ...base, transparent: true, depthWrite: false, alphaTest: 0.02 });
@@ -155,8 +173,22 @@ function hairMaterials(map) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'))
         // soch osmonni ko'zgudek qaytarmaydi: aks kuchi teridagidan 4 marta kam
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.25; material.specularColorBlended *= 0.25; material.specularF90 *= 0.25;');
+      // A3: tola bo'ylab cho'zilgan yaltirash (Kajiya–Kay): alohida tutamlar ko'rinadi, umumiy tus qora qoladi
+      if (strands) sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute vec3 aStrand;\nvarying vec3 vStrand;\nvoid main() {')
+        .replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\nvStrand = normalMatrix * ( skinMatrix * vec4( aStrand, 0.0 ) ).xyz;');
+      if (strands) sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vStrand;\nvoid main() {').replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
+        { vec3 T = normalize( vStrand + 1e-6 );
+          float lm = dot( diffuseColor.rgb, vec3( 0.33 ) ) / 0.009;
+          vec3 irr = reflectedLight.directDiffuse / max( diffuseColor.rgb, vec3( 0.002 ) );
+          #if NUM_DIR_LIGHTS > 0
+            vec3 H = normalize( directionalLights[ 0 ].direction + geometryViewDir );
+            float th = dot( T, H ) + ( lm - 1.0 ) * 0.06;
+            float k = pow( max( 0.0, 1.0 - th * th ), 36.0 );
+            reflectedLight.directSpecular = reflectedLight.directSpecular * 0.3 + irr * k * 0.03 * clamp( lm, 0.1, 2.5 ) * vec3( 1.0, 0.86, 0.74 );
+          #endif
+          reflectedLight.indirectSpecular *= 0.35; }`);
     };
-    m.customProgramCacheKey = () => 'rb-hair-2';
+    m.customProgramCacheKey = () => (strands ? 'rb-hair-a3' : 'rb-hair-2');
   }
   return [core, edge];
 }
@@ -213,12 +245,12 @@ export function createRocketboxCharacter(rb, g, { castShadow = true } = {}) {
   const { meta, gltf, tex } = rb.chars[g];
   const model = cloneSkinned(gltf.scene);
   const character = createCharacter(gltf, [], { model, height: meta.height, modelHeight: meta.modelHeight, native: meta });
-  const mats = { Tana: surface(tex.tana, tex.tana_n, tex.tana_s, 1), Yuz: surface(tex.yuz, tex.yuz_n, tex.yuz_s, 1), Koz: eyeMaterial(tex.yuz) };
+  const mats = { Tana: surface(tex.tana, tex.tana_n, tex.tana_s, 1), Yuz: surface(tex.yuz, tex.yuz_n, tex.yuz_s, 1), Koz: eyeMaterial(tex.yuz, meta.a3 ? 0.25 : 1, meta.a3 ? 0.5 : 1) };
   if (meta.a3) {
     clothDetail(mats.Tana, tex);
     moustacheLayer(mats.Yuz, tex.moylov, meta.moylov);
   }
-  const [core, edge] = hairMaterials(tex.soch);
+  const [core, edge] = hairMaterials(tex.soch, !!meta.a3);
   const mo = [];
   const meshes = [];
   model.traverse((o) => o.isSkinnedMesh && meshes.push(o));
@@ -228,6 +260,7 @@ export function createRocketboxCharacter(rb, g, { castShadow = true } = {}) {
     o.receiveShadow = true;
     o.castShadow = castShadow && n !== 'Koz';
     if (n === 'Soch' || n === 'Moylov') {
+      if (meta.a3) strandTangents(o.geometry);
       o.material = core;
       const e = new THREE.SkinnedMesh(o.geometry, edge);
       if (o.morphTargetInfluences) {

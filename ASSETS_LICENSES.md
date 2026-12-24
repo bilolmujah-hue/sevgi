@@ -99,7 +99,7 @@ kulrangga keltirilib o'yinda bo'yaladi, ba'zi qismlari olib tashlangan.
 
 | Asl nomi | Fayl | Manba | Muallif | Litsenziya |
 |---|---|---|---|---|
-| Male_Adult_08, Female_Adult_05 va harakatlar (idle_neutral_01, walk_neutral, run_neutral, sit_chair_breathe_01) | `game/public/models/rb/` | https://github.com/microsoft/Microsoft-Rocketbox | Microsoft | MIT |
+| Male_Adult_02 (A3 yigit: bosh shakli, yuz va kiyim teksturasi o'zgartirilgan), Female_Adult_05 va harakatlar (idle_neutral_01, walk_neutral, run_neutral, sit_chair_breathe_01) | `game/public/models/rb/` | https://github.com/microsoft/Microsoft-Rocketbox | Microsoft | MIT |
 
 O'zgartirishlar: suyak nomlari o'yinga moslangan, yuz morflari 4 taga jamlangan, teksturalar WebP ga siqilgan
 (`game/scripts/blender/rocketbox.sh`, `game/scripts/rocketbox.mjs`). Litsenziya matni:
@@ -127,3 +127,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## A3 yigit (2026-12-24)
+
+- Yuz teksturasi: foydalanuvchi bergan portret (`game/docs/3d/namuna/yigit-yuz.jpg`, Astra) proyeksiyasi + Rocketbox terisi (MIT). Portretning o'z litsenziyasi foydalanuvchidan.
+- Soch, mo'ylov, yoqa, botinka tagi, trikotaj va jinsi to'qimasi: o'zimiz yaratgan (`game/scripts/blender/yigit/`), tashqi asset yo'q.

@@ -21,15 +21,24 @@ ix = {n: i for i, n in enumerate(d['names'])}; V0 = K[0].copy(); op = K[ix['open
 fmask = np.zeros(len(V0), bool); fmask[np.unique(np.array(F)[np.array(M) == 1])] = True
 up = fmask & (np.abs(op).max(1) < 1e-4) & (V0[:, 1] < -.119)
 g_ = np.clip(1 - (V0[:, 0] / .029) ** 2, 0, 1) * np.exp(-(np.maximum(0, V0[:, 2] - 1.6215) / .005) ** 2) * (V0[:, 2] > 1.615) * up
-rest = -.15 * op * fmask[:, None] + .14 * bl; rest[:, 2] -= .0018 * g_
+lipr = -.21 * op * fmask[:, None]; lipr[:, 2] -= .0024 * g_; rest = lipr + .22 * bl
 for n, i in ix.items():
-    if n != 'blink': K[i] = K[i] + rest
+    K[i] = K[i] + (lipr if n == 'blink' else rest)
 # oyoq: portretdagidek tizzadan pastga torayadi (tikilgan jinsi)
 ty = np.zeros(len(V0), bool); ty[np.unique(np.array(F)[np.array(M) == 0])] = True
+UA, FA = np.array(U), np.array(F); vy = np.zeros(len(V0)); vx = np.zeros(len(V0)); vy[FA.ravel()] = UA.reshape(-1, 2)[:, 1]; vx[FA.ravel()] = UA.reshape(-1, 2)[:, 0]
+legv = ty & (vy > .54) & ((vx < .32) | (vx > .68)); tor = ty & (vx > .32) & (vx < .68) & (vy > .155)
+sst = lambda a, b_, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b_ - a), 0, 1))
+# bel ingichkaroq, sviter gavdaga yaqinroq
+kw = .085 * sst(.95, 1.03, V0[:, 2]) * sst(1.36, 1.18, V0[:, 2]) * tor
+for i in range(len(K)): K[i][:, 0] -= V0[:, 0] * kw; K[i][:, 1] -= (V0[:, 1] + .02) * kw * 1.1
+# botinka: uchi balandroq va to'laroq
+sh = ty & ~legv & (V0[:, 2] < .12) & (V0[:, 2] > .012)
+for i in range(len(K)): K[i][sh, 2] += (V0[sh, 2] - .012) * .16 * sst(-.03, -.11, V0[sh, 1])
 for s in (1, -1):
-    q = ty & (V0[:, 0] * s > 0) & (V0[:, 2] < .80) & (V0[:, 2] > .085); zq = V0[q, 2]; b = np.linspace(.08, .80, 13); c = np.array([V0[q][np.abs(zq - z) < .05][:, :2].mean(0) for z in b])
-    ce = np.stack([np.interp(zq, b, c[:, j]) for j in (0, 1)], 1); sst = lambda a, b_, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b_ - a), 0, 1))
-    k = .13 * sst(.80, .45, zq) * sst(.085, .13, zq) + .04 * sst(.80, .6, zq)
+    q = legv & (V0[:, 0] * s > 0) & (V0[:, 2] < .80); zq = V0[q, 2]; b = np.linspace(.08, .80, 13); c = np.array([V0[q][np.abs(zq - z) < .05][:, :2].mean(0) for z in b])
+    ce = np.stack([np.interp(zq, b, c[:, j]) for j in (0, 1)], 1)
+    k = .13 * sst(.80, .45, zq) + .08 * sst(.30, .08, zq) + .04 * sst(.80, .6, zq)
     for i in range(len(K)): K[i][q, :2] -= (V0[q, :2] - ce) * k[:, None]
 # geo.npz uchun silliq normallar (qo'shimcha qismlarsiz)
 Fa, Ma = np.array(F), np.array(M); V = K[0]

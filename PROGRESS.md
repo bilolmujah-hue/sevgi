@@ -105,3 +105,13 @@ Halol cheklovlar: 1920×1080 Yuqori rejimda uyda ~28 FPS (720p — 54, telefon O
 - Build o'tdi, backend 42/42. Oddiy rejim (bayroqsiz) quchish va qo'l ushlash qayta tekshirildi.
 - **Ochiq:** telefonda sinalmagan; tabassum sust; fon daraxtlari, avtobus va mashinalar eski (B bosqich).
 - **Keyingi qadam:** "ma'qul"dan keyin qolgan modellar, garderob va piyodalar (REALISTIK_ODAMLAR_PROMPT.md).
+
+### A3: yigit portretdan (2026-12-24) — TAYYOR, foydalanuvchi "ma'qul" deyishini kutmoqda
+- [x] Asos Rocketbox Male_Adult_02 (`?namuna`). Bosh portretning old va yon ko'rinishiga moslandi (ko'pi bilan 37 mm); suyak va UV o'zgarmagan. Blendshape'lar ishlaydi, lekin tinch holat o'zgardi: lablar yumildi, qovoq biroz tushirildi.
+- [x] Yuz 2K: old va yon proyeksiya, yorug'lik tekislangan, ko'rinmagan joyi Rocketbox terisi. Soch 2780 karta, mo'ylov kartalari + alohida tekstura (`rig.setMoylov(false)` o'chiradi; garderobga hali ulanmagan).
+- [x] Trikotaj sviter, qora jinsi, qora botinka; bel va pocha ham biroz ingichkalashtirildi.
+- [x] 4 marta tuzatildi: `game/docs/3d/A3/yigit-yuz-1..4.jpg`; `yigit-ifoda`, `yigit-boy`, `yigit-moylovsiz`, `yigit-oyinda`.
+- Qayta yig'ish: `XOM=1 sh scripts/blender/rocketbox.sh m Male_Adult_02`, keyin `sh scripts/blender/yigit/hammasi.sh` (`S=1024` — tez sinov). Kadr: vite + `node tests/sim/portret.mjs <papka>` (`studiya.html`, faqat dev).
+- Backend 42/42 (Windows'da chiqish faylga yozilsa `PYTHONUTF8=1` kerak), build o'tdi, o'yin sahnasida konsol xatosi yo'q. Ko'cha "Yuqori" 1080p: 24–29 FPS (A2 da 31–34 edi). Model 39.6k uchburchak.
+- **Ochiq:** soch namunadagidek jingalak va mayda tolali emas; tabassum sust; jag' ostida xira chiziq; botinka namunadagidek baland emas; telefonda sinalmagan.
+- **Keyingi qadam:** "ma'qul"dan keyin qiz shu usulda, so'ng A3_PROMPT.md 5-bo'limdagi ko'cha va juftlik.
