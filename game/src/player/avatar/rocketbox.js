@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { createCharacter } from '../character.js';
+import { createWardrobe, dress } from './kiyim.js';
 
 // Microsoft Rocketbox personajlari (MIT): fotosurat asosidagi teri, soch va kiyim.
 // Fayllar scripts/blender/rocketbox.py + scripts/rocketbox.mjs bilan tayyorlanadi (public/models/rb/).
@@ -31,15 +32,10 @@ export async function loadRocketbox(loadGLTF, renderer, quality) {
         x.anisotropy = aniso;
         t[n] = x;
       });
-      for (const [n, u] of Object.entries({ trikotaj: 'trikotaj', jins: 'jins' })) {
-        t[n] = await tl.loadAsync(`models/rb/${size}/${u}.webp`);
-        t[n].wrapS = t[n].wrapT = THREE.RepeatWrapping;
-        t[n].anisotropy = aniso;
-      }
       chars[g] = { meta, gltf, tex: t };
     }),
   );
-  return { chars, genders: Object.keys(chars) };
+  return { chars, genders: Object.keys(chars), wardrobe: createWardrobe(loadGLTF, quality, aniso) };
 }
 
 // ---------------------------------------------------------------- materiallar
@@ -58,30 +54,6 @@ const SKIN_PARS = 'float gSkin = 0.0;\nvec3 gSoftN = vec3( 0.0 );\n' + PHYS.repl
 	}
 	${DIRECT}`);
 
-/** A3: tana_n.B — mato turi (0 oddiy, .5 jinsi, 1 trikotaj): yaqindan halqa va ip ko'rinadi */
-function clothDetail(m, tex) {
-  const prev = m.onBeforeCompile;
-  m.onBeforeCompile = (sh) => {
-    prev(sh);
-    sh.uniforms.uKnit = { value: tex.trikotaj };
-    sh.uniforms.uDenim = { value: tex.jins };
-    sh.fragmentShader = sh.fragmentShader
-      .replace('void main() {', 'uniform sampler2D uKnit, uDenim;\nvec4 gCloth = vec4( 0.0 );\nvoid main() {')
-      .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
-        { float ty = texture2D( normalMap, vNormalMapUv ).b;
-          float kn = smoothstep( 0.55, 0.95, ty ), dn = smoothstep( 0.2, 0.45, ty ) * ( 1.0 - smoothstep( 0.55, 0.7, ty ) );
-          vec3 a = texture2D( uKnit, vMapUv * vec2( 40.0, 46.0 ) ).rgb, b = texture2D( uDenim, vMapUv * 105.0 ).rgb;
-          gCloth = vec4( ( a.xy * 2.0 - 1.0 ) * kn * 0.75 + ( b.xy * 2.0 - 1.0 ) * dn * 0.5, kn, dn );
-          diffuseColor.rgb *= 1.0 + ( a.b - 0.5 ) * 0.9 * kn + ( b.b - 0.5 ) * 0.9 * dn; }`)
-      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace(/vec3 mapN = [^;]+;/, `vec3 mapN; mapN.xy = texture2D( normalMap, vNormalMapUv ).xy * 2.0 - 1.0;
-        mapN.z = sqrt( max( 0.05, 1.0 - dot( mapN.xy, mapN.xy ) ) ); mapN.xy += gCloth.xy;`))
-      // jun tuki: chekkada yumshoq yorug'lik
-      .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
-        reflectedLight.indirectDiffuse *= 1.0 + gCloth.z * 1.1 * pow( 1.0 - saturate( dot( normal, geometryViewDir ) ), 2.5 );`);
-  };
-  m.customProgramCacheKey = () => 'rb-cloth-1';
-  return m;
-}
 /** Yuz qatlamlari: mo'ylov (uMo = 0 — mo'ylovsiz) va yumuq qovoq (uYum = pirpiratish kuchi). Har biri UV bo'lagi */
 function faceLayers(m, tex, meta) {
   const prev = m.onBeforeCompile;
@@ -268,7 +240,6 @@ export function createRocketboxCharacter(rb, g, { castShadow = true } = {}) {
   const model = cloneSkinned(gltf.scene);
   const character = createCharacter(gltf, [], { model, height: meta.height, modelHeight: meta.modelHeight, native: meta });
   const mats = { Tana: surface(tex.tana, tex.tana_n, tex.tana_s, 1), Yuz: surface(tex.yuz, tex.yuz_n, tex.yuz_s, 1), Koz: eyeMaterial(tex.yuz, 0.25, 0.5), Kiprik: new THREE.MeshStandardMaterial({ color: g === 'f' ? '#1a0d08' : '#0d0a09', roughness: 0.8, side: THREE.DoubleSide }) };
-  clothDetail(mats.Tana, tex);
   faceLayers(mats.Yuz, tex, meta);
   const hair = hairMaterials(tex.soch, true);
   const shell = shellMaterials(tex);
@@ -313,13 +284,35 @@ export function createRocketboxCharacter(rb, g, { castShadow = true } = {}) {
   character.alive.mouthLocal = new THREE.Vector3(...meta.points.mouth).applyMatrix4(inv);
   character.alive.cheekLocal = new THREE.Vector3(...meta.points.cheekL).applyMatrix4(inv);
   contactShadows(character);
+  const skin = surface(tex.yuz, tex.yuz_n, tex.yuz_s, 1); // yalang'och bilak va boldir
+  let worn = null;
+  let want = 0;
   const rig = {
     gender: g,
+    /** Obraz almashtirish (1..3): yangisi yuklangach eskisi yechiladi */
+    async setObraz(n) {
+      n = [1, 2, 3].includes(n) ? n : 1;
+      if (want === n) return rig.dressed;
+      want = n;
+      rig.dressed = (async () => {
+        const parts = await rb.wardrobe.load(g, n);
+        if (want !== n) return;
+        const next = dress(model, parts, skin, { castShadow });
+        worn?.dispose();
+        worn = next;
+      })().catch((e) => {
+        console.warn('Kiyim yuklanmadi', e);
+        want = 0;
+      });
+      return rig.dressed;
+    },
+    get kiyim() { return worn; },
     parts: { body: meshes[0], face: meshes },
     ready: Promise.resolve(),
     apply(a) {
       const t = 1 + THREE.MathUtils.clamp((3 - (a?.skin ?? 3)) / 4, -1, 1) * 0.1; // teri tusi: ko'pi bilan ±10%
-      mats.Yuz.userData.tone.value = mats.Tana.userData.tone.value = t;
+      mats.Yuz.userData.tone.value = mats.Tana.userData.tone.value = skin.userData.tone.value = t;
+      rig.setObraz(a?.obraz ?? 1);
       if (a && 'moylov' in a) rig.setMoylov(a.moylov);
       return a;
     },

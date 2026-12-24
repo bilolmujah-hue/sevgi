@@ -41,6 +41,7 @@ const rb = await loadRocketbox(createAssetLoader(() => {}).loadGLTF, renderer, q
 const g = new URLSearchParams(location.search).get('g') || 'm';
 const { character: ch, rig } = createRocketboxCharacter(rb, g);
 scene.add(ch.root);
+await rig.setObraz(Number(new URLSearchParams(location.search).get('obraz')) || 1);
 const fx = createPostFx(renderer, scene, cam, q);
 resize(cam);
 fx.setSize(innerWidth, innerHeight);

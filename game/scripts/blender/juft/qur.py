@@ -10,7 +10,7 @@ from mathutils.bvhtree import BVHTree
 g, OUT = sys.argv[-2:]; c = nuqta.G[g]; os.makedirs(OUT, exist_ok=True)
 me = next(o for o in bpy.data.objects if o.type == 'MESH'); arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
 fp, sp = bosh.run(me, g); d = bosh.subdiv(me)
-keep = [i for i, m in enumerate(d['mats']) if m != 2 and not (g == 'f' and m == 1 and min(u[0] for u in d['uv'][i]) > .45 and max(u[1] for u in d['uv'][i]) < .40)] # eski soch kartalari, modelning o'z tuguni
+keep = [i for i, m in enumerate(d['mats']) if m != 2 and not (g == 'f' and m == 1 and min(u[0] for u in d['uv'][i]) > .45 and max(u[1] for u in d['uv'][i]) < .40 and min(d['keys'][0][v][2] for v in d['faces'][i]) > 1.55)] # eski soch kartalari, modelning o'z tuguni
 F = [d['faces'][i] for i in keep]; M = [d['mats'][i] for i in keep]; U = [d['uv'][i] for i in keep]
 used = sorted({v for f in F for v in f}); re = {v: i for i, v in enumerate(used)}; F = [tuple(re[v] for v in f) for f in F]
 K = [k[used] for k in d['keys']]; W = [d['w'][v] for v in used]; names = list(d['names'])
@@ -59,7 +59,10 @@ sh, bv = soch.shell(V, FF, g); add(sh, 'Qobiq', head)
 if g == 'm': add(soch.cards_m(sh, c), 'Soch', head); add(soch.moustache(V, FF, c), 'Moylov', head, ('blink', 'smile', 'open', 'brow'))
 else: bn = soch.bun(c); add(bn, 'Qobiq', head); add(soch.cards_f(sh, c, bn), 'Soch', head)
 add(soch.lashes(V, FF, Fa[Ma == 3], c, g), 'Kiprik', head, ('blink', 'smile', 'open', 'brow'))
-kiyim.parts(g, V, N, Fg, Mg, Ug, add, body, gid, extra)
+WM = np.zeros((nb, len(d['vg'])))
+for i in range(nb):
+    for q, x in W[i].items(): WM[i, q] = x
+hq = WM[:, [i for n, i in gi.items() if 'Hand' in n]].sum(1); kp = [i for i, f in enumerate(F) if M[i] != 0 or (hq[list(f)].mean() > .5 and i < len(Fg) and not (.37 < Ug[i][:, 0].mean() < .63) and (Ug[i][:, 1].max() < .172 if g == 'm' else Ug[i][:, 1].min() > .76))]; F = [F[i] for i in kp]; M = [M[i] for i in kp]; U = [U[i] for i in kp] # kiyim alohida fayllarda (libos.py)
 nm = bpy.data.meshes.new('Odam'); nm.from_pydata(K[0].tolist(), [], F)
 for n in MATS: nm.materials.append(bpy.data.materials.get(n) or bpy.data.materials.new(n))
 nm.polygons.foreach_set('material_index', M); nm.polygons.foreach_set('use_smooth', [True] * len(F))
@@ -71,7 +74,7 @@ for i, w in enumerate(W):
 ob.shape_key_add(name='Basis')
 for n, k in zip(names[1:], K[1:]): s = ob.shape_key_add(name=n); s.value = 0; s.data.foreach_set('co', k.ravel())
 bpy.data.objects.remove(me); nm.update(); nm.normals_split_custom_set_from_vertices(np.vstack(nx).tolist())
-np.savez(f'{OUT}/geo.npz', V=V, N=N, F=Fg, M=Mg, U=Ug, fp=fp, sp=sp, blink=K[names.index('blink')][:nb], sv=np.array(sh.v), sn=np.array(sh.n), sf=np.array(sh.f), su=np.array(sh.u), **(dict(bv=np.array(bn.v), bn=np.array(bn.n), bf=np.array(bn.f), bu=np.array(bn.u)) if g == 'f' else {}))
+np.savez(f'{OUT}/geo.npz', W=WM, bones=np.array(d['vg']), V=V, N=N, F=Fg, M=Mg, U=Ug, fp=fp, sp=sp, blink=K[names.index('blink')][:nb], sv=np.array(sh.v), sn=np.array(sh.n), sf=np.array(sh.f), su=np.array(sh.u), **(dict(bv=np.array(bn.v), bn=np.array(bn.n), bf=np.array(bn.f), bu=np.array(bn.u)) if g == 'f' else {}))
 print('JUFT', g, len(K[0]), 'verteks', len(F), 'uchburchak', parts, 'morflar', names)
 bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/odam.blend')
 for mt in nm.materials: mt.use_nodes = False
