@@ -481,6 +481,12 @@ export function createCoop(deps) {
       if (look) {
         other.pos('Head', _head).y += 0.06;
         me.pos('Head', _head2).y += 0.06;
+        if (action?.name === 'selfie') { // ikkalasi ham telefon kamerasiga qaraydi: yetakchining o'ngida, 1.25 m oldinda
+          const L = lead ? character.root : pc.root;
+          const y = L.rotation.y;
+          _head.set(Math.sin(y) * 1.25 - Math.cos(y) * 0.28, 1.65, Math.cos(y) * 1.25 + Math.sin(y) * 0.28).add(L.position);
+          _head2.copy(_head);
+        }
       }
       const e = pState.e || '';
       if (e !== pGesture) {

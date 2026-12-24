@@ -39,6 +39,7 @@ export function createFollowCamera(camera, physics, excludeCollider) {
   const head = new THREE.Vector3();
   const los = new THREE.Vector3();
   let shoulder = SHOULDER;
+  let yotish = null; // yotganda: {yaw} — kamera oyoq/old tomondan qaraydi
 
   /** Kameraning yer tekisligidagi "oldinga" burchagi (o'yinchi harakati uchun) */
   const forwardYaw = () => yaw + Math.PI;
@@ -77,6 +78,26 @@ export function createFollowCamera(camera, physics, excludeCollider) {
       pitch += (0.16 - pitch) * Math.min(1, dt * 0.8);
     }
 
+    if (yotish) {
+      // tana markazi: ildiz oyoq tomonda, bosh orqada. Nur yuqoridan otiladi — divan suyanchig'i to'smasin
+      target.copy(player.position);
+      target.x -= Math.sin(yotish.yaw) * 0.95;
+      target.z -= Math.cos(yotish.yaw) * 0.95;
+      target.y += 0.3;
+      dir.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+      desired.copy(target).addScaledVector(dir, portrait ? 2.9 : 2.3);
+      desired.y = Math.max(desired.y, target.y + 0.45);
+      head.copy(target);
+      head.y += 0.75;
+      los.subVectors(desired, head);
+      const L = los.length();
+      los.divideScalar(L);
+      const h = physics.raycast(head, los, L + 0.25, excludeCollider);
+      if (h !== null) desired.copy(head).addScaledVector(los, Math.max(0.2, h - 0.25));
+      camera.position.copy(desired);
+      camera.lookAt(target);
+      return;
+    }
     target.copy(player.position);
     target.y += TARGET_HEIGHT;
     right.set(-Math.cos(yaw), 0, Math.sin(yaw));
@@ -130,8 +151,18 @@ export function createFollowCamera(camera, physics, excludeCollider) {
     idle = 0;
   }
 
+  /** Yotish/turish: seat — {yaw, sideLie} yoki null */
+  function setLying(seat) {
+    if (!!seat === !!yotish) return;
+    yotish = seat ? { yaw: seat.yaw } : null;
+    if (!seat) return;
+    yaw = seat.yaw - (seat.sideLie ? Math.PI / 2 : 0); // karavotda oyoq tomondan, divanda old tomondan
+    pitch = 0.42;
+  }
+
   return {
     update,
+    setLying,
     forwardYaw,
     setBehind,
     setIndoor: (v) => (indoor = v),

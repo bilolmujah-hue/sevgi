@@ -64,6 +64,14 @@ export function createFurniture({ group, physics, origin, ay, mats, quality, tvS
       const o = meshlar(BUYUM[k.buyum](), bm);
       if (k.wall) o.position.y = k.y;
       root.add(o);
+      if (k.yostiq) {
+        const y = meshlar(BUYUM[k.yostiq](), bm);
+        y.name = 'yostiq';
+        const bosh = meshlar(BUYUM.boshYostiq(), bm);
+        bosh.name = 'boshYostiq';
+        bosh.visible = false;
+        root.add(y, bosh);
+      }
     } else if (k.gilam) {
       const [w, d] = k.size;
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.014, d), gilamMat(quality));

@@ -11,12 +11,12 @@ function sofaSeats(len, h = 0.45) {
     { key: 'l', lx: -sx, lz: 0.08, h },
     { key: 'r', lx: sx, lz: 0.08, h },
     // yotish: ildiz oyoq tomonda (o'ng), boshi chapga; yaw = mebel burilishi + 90°
-    { key: 'lie', lx: len / 2 - 0.62, lz: 0.06, h, lie: true, side: true, blocks: ['l'], standLx: 0, standLz: 0.75 },
+    { key: 'lie', lx: len / 2 - 0.62, lz: 0.14, h, lie: true, side: true, blocks: ['l'], standLx: 0, standLz: 0.75 },
   ];
 }
 
 export const KINDS = {
-  sofa_big: { label: 'Divan (katta)', buyum: 'divan', foot: [3.1, 1.0], qoshimcha: [1.06, 0.83, 0.98, 0.9], seats: sofaSeats(2.73, 0.46), sofa: true },
+  sofa_big: { label: 'Divan (katta)', buyum: 'divan', yostiq: 'divanYostiq', foot: [3.1, 1.0], qoshimcha: [1.06, 0.83, 0.98, 0.9], seats: sofaSeats(2.73, 0.46), sofa: true },
   sofa: { label: 'Divan (ixcham)', model: 'sofa_02', foot: [1.8, 0.8], seats: sofaSeats(1.81, 0.44), sofa: true },
   armchair: { label: 'Kreslo', model: 'ArmChair_01', foot: [0.8, 0.75], seats: [{ key: 's', lx: 0, lz: 0.1, h: 0.44 }] },
   coffee_round: { label: "Jurnal stoli (o'yma)", buyum: 'jurnalStoli', foot: [1.25, 0.78], top: 0.42 },

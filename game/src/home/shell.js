@@ -134,7 +134,7 @@ export function buildShell(scene, b, m, ay, quality) {
   b.box(m.wall, 6, ay, -8.2, 0.12, H, 0.4, { solid: true, uv: 2.5 });
   b.box(m.wall, 6, ay, -9.5, 0.12, 0.4, 2.2, { solid: true, uv: 2.5 });
   b.box(m.wall, 6, ay + 2.45, -9.5, 0.12, H - 2.45, 2.2, { solid: true, uv: 2.5 });
-  lining(b, m.wall, 6.07, ay, -8, -5);
+  lining(b, m.wall, 6.07, ay, -8.35, -5);
   // oshxona
   b.room(11, 18, -11, -5, { ...R, floor: m.parquet, wall: m.wall, skip: ['n', 'w'], floorUV: 1.6, holes: [{ side: 'e', at: 3, w: 2.2, h: 1.45, y: 1.0 }] });
 
@@ -202,7 +202,7 @@ export function buildShell(scene, b, m, ay, quality) {
   };
   for (let i = 0; i < 8; i++) {
     const cx = 11.5 + i * 0.6;
-    if (Math.abs(cx - 14.3) < 0.31) continue; // duxovka
+    if (Math.abs(cx - 14.5) < 0.1) continue; // duxovka
     if (i % 3 === 2) for (const [y, h] of [[0.1, 0.36], [0.46, 0.2], [0.66, 0.19]]) eshik(cx, y, 0.6, h, kz + 0.298, h - 0.05);
     else eshik(cx, 0.1, 0.6, 0.75, kz + 0.298, 0.7);
   }
@@ -250,7 +250,7 @@ export function buildShell(scene, b, m, ay, quality) {
   Y.truba('jez', [[0.9, -0.24], [1.12, -0.24], [1.22, -0.2], [1.24, -0.12], [1.2, -0.05], [1.14, -0.04]].map(([y, z]) => BUYUM.V(12.3, ay + y, kz + z)), 0.011, '#c79a55', 18, 9);
   Y.quti('jez', [12.38, ay + 0.95, kz - 0.24], [0.07, 0.012, 0.012], '#c79a55');
   // plita (4 konforka)
-  const stove = { x: 14.3, z: kz, y: ay + 0.915 };
+  const stove = { x: 14.5, z: kz, y: ay + 0.915 };
   b.box(m.black, stove.x, ay + 0.905, kz, 0.62, 0.012, 0.56);
   b.box(m.darkSteel, stove.x, ay + 0.1, kz + 0.3, 0.6, 0.75, 0.02);
   b.box(m.black, stove.x, ay + 0.2, kz + 0.312, 0.46, 0.4, 0.008); // duxovka oynasi
@@ -326,6 +326,21 @@ export function buildShell(scene, b, m, ay, quality) {
   // ---------------- yotoqxona: karavot, tumbochkalar, shkaf, ko'zgu
   const bed = { x: 8.6, z: -9.86 };
   qoy(BUYUM.karavot(), bed.x, ay, bed.z);
+  const karavotYostiq = [-1, 0, 1].map((q) => {
+    const o = meshlar(BUYUM.karavotYostiq(q), bm);
+    o.position.set(bed.x, ay, bed.z);
+    o.userData.q = q;
+    group.add(o);
+    return o;
+  });
+  for (const q of [-1, 1]) for (const ez of [false, true]) {
+    const o = meshlar(BUYUM.uxlashYostiq(q, ez), bm);
+    o.position.set(bed.x, ay, bed.z);
+    Object.assign(o.userData, { q, ez });
+    o.visible = !ez;
+    group.add(o);
+    karavotYostiq.push(o);
+  }
   qoy(BUYUM.sozana(2.1, 1.4), bed.x, ay + 1.98, -10.94);
   b.solid(bed.x, ay, bed.z, 1.72, 0.56, 2.15);
   for (const lx of [-0.38, 0.38]) fixedSeats.push({ key: 'bed' + (lx > 0 ? 'r' : 'l'), x: bed.x + lx, z: bed.z + 0.82, y: ay + 0.55, yaw: 0, h: 0, lie: true, side: lx > 0 ? 1 : -1, bed: true });
@@ -353,14 +368,20 @@ export function buildShell(scene, b, m, ay, quality) {
   b.solid(9.95, ay, -10.6, 0.5, 0.62, 0.5);
   // shkaf: sharqiy devor (x=11) bo'ylab, oldi -X ga
   const ward = { x: 10.62, z: -6.75, w: 1.7, h: 2.25, d: 0.62 };
-  b.box(m.kitchenWood, ward.x, ay, ward.z, ward.d, ward.h, ward.w, { solid: true, uv: 1 });
+  b.solid(ward.x, ay, ward.z, ward.d, ward.h, ward.w);
+  { // ochiq korpus: yon, tepa, ost va orqa taxtalar (ichida kiyimlar ko'rinadi)
+    const q = (x, y, z, d, h, w) => b.box(m.kitchenWood, x, ay + y, z, d, h, w, { uv: 1 });
+    for (const e of [-1, 1]) q(ward.x, 0, ward.z + e * (ward.w / 2 - 0.0125), ward.d, ward.h, 0.025);
+    q(ward.x, 0, ward.z, ward.d, 0.09, ward.w); q(ward.x, ward.h - 0.03, ward.z, ward.d, 0.03, ward.w); q(ward.x + 0.02, 1.95, ward.z, ward.d - 0.06, 0.02, ward.w - 0.05);
+    q(ward.x + ward.d / 2 - 0.01, 0, ward.z, 0.02, ward.h, ward.w);
+  }
   const wInside = new THREE.Group();
   const wardBack = new THREE.Mesh(new THREE.BoxGeometry(0.02, ward.h - 0.1, ward.w - 0.08), new THREE.MeshStandardMaterial({ color: '#4a3424', roughness: 0.8 }));
-  wardBack.position.set(ward.x - ward.d / 2 + 0.03, ay + ward.h / 2, ward.z);
+  wardBack.position.set(ward.x + ward.d / 2 - 0.03, ay + ward.h / 2, ward.z);
   wInside.add(wardBack);
   const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, ward.w - 0.12, 8), m.steel);
   rod.rotation.x = Math.PI / 2;
-  rod.position.set(ward.x - ward.d / 2 - 0.02, ay + 1.85, ward.z);
+  rod.position.set(ward.x + 0.02, ay + 1.85, ward.z);
   wInside.add(rod);
   const hangers = new THREE.Group(); // ichidagi kiyimlar (shkafdagi narsalar rangida, menyu ochilganda yangilanadi)
   wInside.add(hangers);
@@ -372,7 +393,7 @@ export function buildShell(scene, b, m, ay, quality) {
     const d = new THREE.Mesh(new THREE.BoxGeometry(0.03, ward.h - 0.04, ward.w / 2 - 0.01), m.kitchenWood);
     d.position.set(0, (ward.h - 0.04) / 2, -sgn * (ward.w / 4));
     d.castShadow = true;
-    const hnd = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.4, 0.025), m.steel);
+    const hnd = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.3, 0.014), bm.jezT);
     hnd.position.set(-0.03, 1.1, -sgn * (ward.w / 2 - 0.08));
     pivot.add(d, hnd);
     pivot.userData.sgn = sgn;
@@ -414,6 +435,7 @@ export function buildShell(scene, b, m, ay, quality) {
     group,
     models,
     fixedSeats,
+    karavotYostiq,
     anchors: {
       chiroqlar, stove, burners, burnerMat, fridge, fridgeDoor, fridgeLight: innerMat, kettle, potP, dining,
       ward, wardDoors, hangers, mirrorBed, mirrorBath, shower, bed,

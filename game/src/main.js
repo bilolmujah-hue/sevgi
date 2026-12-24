@@ -330,6 +330,7 @@ async function boot() {
       else avatar.applyGesture?.(dt);
       gestureUi.update(avatar.alive?.gestureName);
       coopUi.update();
+      followCam.setLying(seat?.lie ? seat : null);
       if (!vehicles.updateCamera(dt) && !homeLife.updateCamera(dt, world.camera)) followCam.update(dt, player.state, inp);
       if (avatar.root) avatar.root.visible = !vehicles.hideSelf;
       interiors.update(dt);

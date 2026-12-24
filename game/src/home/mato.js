@@ -86,7 +86,7 @@ export function buyumMatlari(quality) {
   M = {
     mato: std({ color: '#c9ae92', normalMap: matoN, normalScale: new THREE.Vector2(0.55, 0.55), roughness: 0.96 }),
     choyshab: std({ color: '#f1e9dd', normalMap: matoN, normalScale: new THREE.Vector2(0.12, 0.12), roughness: 0.92 }),
-    baxmal: new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, color: '#8e2a20', roughness: 0.85, sheen: 1, sheenRoughness: 0.4, sheenColor: new THREE.Color('#d8604a') }),
+    baxmal: new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, color: '#66170f', roughness: 0.9, sheen: 0.5, sheenRoughness: 0.45, sheenColor: new THREE.Color('#a8402e') }),
     ikat: std({ map: ikat(512, 640, [222, 203, 172], [38, 58, 98]), normalMap: matoN, normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.92 }),
     sozana: std({ color: '#f3e6cf', roughness: 0.94 }),
     sozanaY: std({ color: '#f3e6cf', roughness: 0.94 }),
@@ -96,6 +96,7 @@ export function buyumMatlari(quality) {
     oymaY: std({ map: oy, alphaTest: 0.5, roughness: 0.5 }),
     oymaJ: std({ map: oy, alphaTest: 0.5, roughness: 0.32, metalness: 0.85, emissive: new THREE.Color('#5a2f0c'), emissiveIntensity: 0.6 }),
     jez: std({ roughness: 0.28, metalness: 0.9 }),
+    jezT: new THREE.MeshStandardMaterial({ color: '#c79a55', roughness: 0.28, metalness: 0.9 }),
     temir: std({ roughness: 0.5, metalness: 0.45 }),
     chinni: std({ map: chin, roughness: 0.12 }),
     loy: std({ roughness: 0.85 }),
@@ -110,11 +111,11 @@ export function buyumMatlari(quality) {
   M.barg.customProgramCacheKey = () => 'uy-barg';
   M.barg.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal * (normal.z < 0.0 ? -1.0 : 1.0));'); };
   const yukla = (nom, mats, opt = {}) => loadPbr(nom, quality).then((s) => mats.forEach((m, i) => { applyPbr(m, s, { repeat: 1, color: '#ffffff', ...(Array.isArray(opt) ? opt[i] : opt) }); })).catch((e) => console.warn('[uy] naqsh', nom, e));
-  yukla('a5/sozana', [M.sozana, M.sozanaY]).then(() => {
+  yukla('a5/sozana', [M.sozana, M.sozanaY], { color: '#d2c6b2' }).then(() => {
     // yostiq: so'zananing hoshiyasiz o'rtasi
     for (const k of ['map', 'normalMap', 'aoMap']) { const t = M.sozanaY[k]; if (!t) continue; t.repeat.set(0.62, 0.6); t.offset.set(0.19, 0.3); }
   });
-  yukla('a5/gilam', [M.gilamcha]);
+  yukla('a5/gilam', [M.gilamcha], { color: '#d2c6b2' });
   // yog'och tolasi: rang — vertex rangi, tekstura faqat naqsh beradi
   loadPbr('kitchen_wood', quality).then((s) => applyPbr(M.yogoch, s, { repeat: 1.2, color: '#ffffff', yorug: 2.6 })).catch(() => {});
   return M;
@@ -139,6 +140,6 @@ export function meshlar(map, mats, { alohida = [], soya = true } = {}) {
 /** 47: gilam materiali (gorizontal) — mebel gilami uchun */
 export function gilamMat(quality) {
   const m = new THREE.MeshStandardMaterial({ color: '#a83a30', roughness: 0.96 });
-  loadPbr('a5/gilam', quality).then((s) => applyPbr(m, s, { repeat: 1, color: '#ffffff', normalScale: 1.2 })).catch(() => {});
+  loadPbr('a5/gilam', quality).then((s) => applyPbr(m, s, { repeat: 1, color: '#c9bda9', normalScale: 1.2 })).catch(() => {});
   return m;
 }

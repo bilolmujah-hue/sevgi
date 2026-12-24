@@ -28,6 +28,11 @@ try {
       const v = (a) => a && { x: a[0], y: a[1] + 12, z: a[2] };
       s.homeLife.debugView(v(k.c), v(k.l));
     }, k);
+    if (k.amal) { // yaqindagi amalni bajarish (yorlig'ida shu so'z bor)
+      await wait(500);
+      const ok = await A.evaluate((n) => { const o = window.__sevgi.interact.options.find((q) => q.label.includes(n)); o?.run(); return !!o; }, k.amal);
+      if (!ok) console.log(k.n, 'AMAL YOQ', k.amal);
+    }
     await wait(k.kut || 1500);
     await A.screenshot({ path: `${out}/${k.n}.jpg`, type: 'jpeg', quality: 93 });
     const st = await A.evaluate(() => window.__sevgiStats);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { teleminora, gumbaz } from '../world/city/binolar.js';
 
 // Derazadan ko'rinadigan shahar (uy 5-qavatda, poldan 12 m baland): osmon gradienti va quyosh
@@ -166,19 +167,38 @@ export function createCityView(scene, { center, floorY, quality }) {
     n++;
   }
   // daraxt tojlari
-  const TN = boy ? 2600 : 900;
-  const tojGeo = new THREE.IcosahedronGeometry(1, 1);
+  const TN = boy ? 3800 : 1200;
+  let tojGeo = new THREE.IcosahedronGeometry(1, 2);
+  tojGeo.deleteAttribute('uv');
+  tojGeo.deleteAttribute('normal');
+  tojGeo = mergeVertices(tojGeo, 1e-4);
   const tp = tojGeo.attributes.position;
-  for (let i = 0; i < tp.count; i++) { const k = 0.82 + 0.3 * Math.abs(Math.sin(tp.getX(i) * 7 + tp.getY(i) * 11 + tp.getZ(i) * 5)); tp.setXYZ(i, tp.getX(i) * k, tp.getY(i) * k, tp.getZ(i) * k); }
+  for (let i = 0; i < tp.count; i++) { const [X, Y, Z] = [tp.getX(i), tp.getY(i), tp.getZ(i)]; const k = 0.78 + 0.22 * Math.abs(Math.sin(X * 4.1 + Y * 2.3) * Math.cos(Z * 4.7 - Y * 1.9)) + 0.1 * Math.sin(X * 13 + Z * 11) * Math.sin(Y * 12); tp.setXYZ(i, tp.getX(i) * k, tp.getY(i) * k, tp.getZ(i) * k); }
   tojGeo.computeVertexNormals();
   const tMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 });
+  // barg to'dalari: dunyo koordinatasidagi shovqin — rang, normal va chet qirrasi (silliq shar ko'rinmasin)
+  tMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', '#include <project_vertex>\n vW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vW;
+        float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+        float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+        float bq = 1.0 - smoothstep(60.0, 260.0, length(vViewPosition));
+        float b1 = n3(vW * 1.3), b2 = mix(0.5, n3(vW * 4.2), bq);
+        if (bq > 0.0 && dot(normal, normalize(vViewPosition)) < 0.42 * b2 * bq) discard;
+        normal = normalize(normal + (vec3(n3(vW * 3.1), n3(vW * 3.1 + 9.0), n3(vW * 3.1 + 21.0)) - 0.5) * 1.5 * bq);
+        diffuseColor.rgb *= (0.35 + 0.95 * b1) * (0.55 + 0.9 * b2);`);
+  };
   const toj = new THREE.InstancedMesh(tojGeo, tMat, TN);
   for (let i = 0; i < TN; i++) {
     const a = rnd() * Math.PI * 2;
-    const r = 34 + Math.pow(rnd(), 0.8) * 520;
-    const k = 2.6 + rnd() * 2.6;
+    const r = 30 + Math.pow(rnd(), 0.85) * 520;
+    const k = 1.7 + rnd() * 1.7;
     const tik = rnd() < 0.2; // terak
-    o.position.set(cx + Math.cos(a) * r, k * (tik ? 1.9 : 1.25), cz + Math.sin(a) * r);
+    o.position.set(cx + Math.cos(a) * r, k * (tik ? 1.9 : 1.7), cz + Math.sin(a) * r);
     o.rotation.y = rnd() * 6;
     o.scale.set(k * (tik ? 0.6 : 1.15), k * (tik ? 1.9 : 1), k * (tik ? 0.6 : 1.15));
     o.updateMatrix();

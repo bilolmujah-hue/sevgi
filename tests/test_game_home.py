@@ -72,6 +72,22 @@ class HomeTests(unittest.TestCase):
         self.assertEqual(st["money"], 50000 + game_economy.WELCOME_BONUS)  # kvartira bepul
         self.assertIn("mood", st["needs"])
 
+    def test_old_home_gets_suzani_without_losing_items(self):
+        old = [
+            {"id": 1, "paid": False, "kind": "sofa_big", "x": 13.0, "z": -3.9, "r": 0},
+            {"id": 2, "paid": False, "kind": "painting_registon", "x": 13.0, "z": -4.93, "r": 0},
+            {"id": 3, "paid": True, "kind": "lamp", "x": 9.8, "z": -4.2, "r": 0},
+        ]
+        f = game_home._furniture({"furniture_json": json.dumps({"items": old, "gifts": [], "next": 4})})
+        self.assertEqual([(i["id"], i["kind"]) for i in f["items"]], [(1, "sofa_big"), (2, "painting_registon"), (3, "lamp"), (4, "suzani")])
+        self.assertEqual(f["next"], 5)
+        # o'yinchi so'zanani sotsa, qayta paydo bo'lmaydi; rasmni o'zi ko'chirgan bo'lsa, tegilmaydi
+        f["items"] = [i for i in f["items"] if i["kind"] != "suzani"]
+        self.assertEqual(len(game_home._furniture({"furniture_json": json.dumps(f)})["items"]), 3)
+        old[1]["x"] = 11.0
+        g = game_home._furniture({"furniture_json": json.dumps({"items": old, "gifts": [], "next": 4})})
+        self.assertEqual(g["items"], old)
+
     def test_room_uses_inviter_home(self):
         room = self.active_room()
         a = self.home(42, room)["home"]

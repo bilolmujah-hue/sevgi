@@ -324,6 +324,7 @@ class BuyFurniture(BaseModel):
     kind: str
     x: float = 13.0
     z: float = -1.0
+    r: int = 0
     room_id: Optional[str] = None
 
 
@@ -339,7 +340,7 @@ async def buy_furniture(data: BuyFurniture, authorization: Optional[str] = Heade
     if len(f["items"]) >= MAX_ITEMS:
         raise HTTPException(status_code=409, detail="Uyda joy qolmadi")
     x, z = (data.x, data.z) if _inside(data.x, data.z) else (13.0, -1.0)
-    item = {"id": f["next"], "kind": data.kind, "x": round(x, 2), "z": round(z, 2), "r": 0, "paid": True}
+    item = {"id": f["next"], "kind": data.kind, "x": round(x, 2), "z": round(z, 2), "r": data.r % 8, "paid": True}
     f["next"] += 1
     f["items"].append(item)
     try:

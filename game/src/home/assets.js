@@ -22,7 +22,10 @@ export function loadModel(name) {
           o.receiveShadow = true;
           const m = o.material;
           m.envMapIntensity = 0.9;
-          if (m.transparent && /glass/i.test(m.name)) m.depthWrite = false;
+          // soat oynasi: transmission butun sahnani ikkinchi marta chizdiradi — oddiy shaffoflik yetadi
+          if (m.transmission > 0) Object.assign(m, { transmission: 0, transparent: true, opacity: 0.12, depthWrite: false });
+          // ramka oynasi: teksturasida alfa yo'q, qop-qora bo'lib rasmni yopardi
+          if (m.transparent && /glass/i.test(m.name)) Object.assign(m, { map: null, metalnessMap: null, roughnessMap: null, metalness: 0, roughness: 0.08, opacity: 0.1, depthWrite: false });
         });
         return root;
       }),
@@ -55,6 +58,28 @@ function marmarTex() {
     g.moveTo(x, y);
     for (let k = 0; k < 14; k++) g.lineTo((x += 14 + r() * 34), (y += (r() - 0.35) * 46));
     g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+
+/** Balkon poli: 0.4 m li pishiq loy plitka, choklari bilan (52) */
+function koshinTex([R, G, B] = [178, 136, 106], chok = '#6e5a4a') {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = chok;
+  g.fillRect(0, 0, 512, 512);
+  let s = 11;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+    const k = 0.94 + r() * 0.1;
+    g.fillStyle = `rgb(${(R * k) | 0},${(G * k) | 0},${(B * k) | 0})`;
+    g.fillRect(i * 256 + 3, j * 256 + 3, 250, 250);
+    for (let n = 0; n < 1500; n++) { g.fillStyle = r() < 0.5 ? 'rgba(80,50,34,.09)' : 'rgba(255,230,205,.08)'; g.fillRect(i * 256 + 3 + r() * 246, j * 256 + 3 + r() * 246, 1 + r() * 5, 1 + r() * 3); }
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -115,9 +140,12 @@ export function homeMaterials(quality) {
       .then((s) => applyPbr(mat, s, opts))
       .catch((e) => console.warn('[uy] tekstura', name, e));
   // 48: archa parket, 1.13 × 1.37 m bo'lak (UV: 1.6 m = 1)
-  set('a5/parket', mats.parquet, { repeat: [1.6 / 1.13, 1.6 / 1.37], color: '#cdb89a' });
-  set('floor_tiles_06', mats.tile, { repeat: 1, color: '#ffffff' });
+  set('a5/parket', mats.parquet, { repeat: [1.6 / 1.13, 1.6 / 1.37], color: '#b9aa94' });
+  mats.tile.map = koshinTex([232, 228, 218], '#b9b2a4');
+  mats.tile.color.set('#ffffff');
   mats.marble.map = marmarTex();
+  mats.plitkaBalkon.map = koshinTex();
+  mats.plitkaBalkon.color.set('#ffffff');
   set('plastered_wall_04', mats.wall, { repeat: 0.8, color: '#fbeedb', yorug: 2.9, normalScale: 0.25, aoIntensity: 0.3 });
   set('plastered_wall_04', mats.wallAccent, { repeat: 0.8, color: '#a9c1b3', normalScale: 0.6 });
   set('velour_velvet', mats.velvet, { repeat: 2, color: '#6f93a8' });

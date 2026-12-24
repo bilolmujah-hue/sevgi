@@ -394,6 +394,25 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     it.z = THREE.MathUtils.clamp(it.z, z0 + hz, z1 - hz);
     return it;
   }
+  /** Yangi olingan buyum joyi: devorga osiladigani — bo'sh devorga, qolgani xona o'rtasiga */
+  const DEVOR = {
+    living: [[11.2, 4], [17, 4], [10.4, 0], [13.4, 4], [14.4, 0]],
+    bed: [[-9.2, 6], [-8.4, 6]],
+    hall: [[6.6, 4], [8.4, 4]],
+  };
+  function yangiJoy(kind) {
+    const [x0, x1, z0, z1] = api.rooms[decor.room];
+    if (!KINDS[kind].wall) return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: 0 };
+    const osilgan = api.furniture.list.filter((i) => KINDS[i.kind]?.wall);
+    let eng = null;
+    for (const [q, r] of DEVOR[decor.room]) {
+      const n = r === 6 ? { x: x1 - 0.07, z: q, r } : { x: q, z: r === 4 ? z1 - 0.07 : z0 + 0.07, r };
+      const d = Math.min(9, ...osilgan.map((i) => Math.hypot(i.x - n.x, i.z - n.z)));
+      if (!eng || d > eng.d + 0.01) eng = { d, n };
+      if (d > 2) break;
+    }
+    return eng.n;
+  }
   let selBox = null;
   function select(id) {
     decor.sel = id;
@@ -538,8 +557,8 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
       if (!kind) return;
       try {
         if (decor.dirty) await saveLayout();
-        const [x0, x1, z0, z1] = api.rooms[decor.room];
-        const d = await call('/api/game/home/buy', { method: 'POST', body: { home_id: home.id, kind, x: (x0 + x1) / 2, z: (z0 + z1) / 2, room_id: roomId() || null } });
+        const joy = yangiJoy(kind);
+        const d = await call('/api/game/home/buy', { method: 'POST', body: { home_id: home.id, kind, ...joy, room_id: roomId() || null } });
         economy.apply?.({ money: d.money, needs: d.needs });
         Object.assign(home, { items: d.items, level: d.level, comfort: d.comfort });
         await api.furniture.setItems(d.items);
@@ -559,7 +578,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   const seatCode = () => interiors.actionCode();
   let cuddleW = 0;
   let cuddleDir = 1;
-  let pillowsShown = true;
+  let yostiqKalit = '';
   let pCuddleW = 0;
   let movieT = 0;
 
@@ -735,12 +754,23 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     const on = coop?.action?.name === 'cuddle';
     cuddleW += ((on ? 1 : 0) - cuddleW) * Math.min(1, dt * 4);
     character.applyCuddle?.(cuddleW, cuddleDir, coop?.partner?.character);
-    // juftlik divan o'rtasiga suriladi: o'rtadagi yostiq tanaga kirmasin, quchoq tugaguncha olib qo'yiladi
-    const free = cuddleW < 0.2;
-    if (free !== pillowsShown) {
-      pillowsShown = free;
-      for (const e of api.furniture.entries()) e.obj?.traverse((o) => { if (o.name === 'yostiq') o.visible = free; });
+  }
+  /** Yotgan yoki quchoqlashgan odam tanasiga kiradigan bezak yostiqlar olib qo'yiladi */
+  function yostiqlar() {
+    const band = [mySeat(), partnerSeat()?.seat].filter(Boolean);
+    const quchoq = cuddleW > 0.2 || pCuddleW > 0.2;
+    const kalit = `${quchoq}|${band.filter((s) => s.lie).map((s) => s.key).join()}|${api.furniture.entries().length}`;
+    if (kalit === yostiqKalit) return;
+    yostiqKalit = kalit;
+    for (const e of api.furniture.entries()) {
+      const yotgan = band.some((s) => s.lie && String(s.key).startsWith(`f${e.data.id}:`));
+      e.obj?.traverse((o) => {
+        if (o.name === 'yostiq') o.visible = !quchoq && !yotgan;
+        else if (o.name === 'boshYostiq') o.visible = yotgan;
+      });
     }
+    const yon = band.filter((s) => s.bed).map((s) => s.side);
+    for (const o of api.karavotYostiq) o.visible = o.userData.q ? yon.includes(o.userData.q) === !!o.userData.ez : !yon.length;
   }
   /** Sherik pozasi (coop chaqiradi): kod oxirida |cuddle */
   function partnerPose(character, code, dt) {
@@ -761,6 +791,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
       }
     }
     if (coop?.action?.name === 'movie') movieT += dt;
+    yostiqlar();
     // sherik qaytib kirsa — mezbon uy holatini to'liq yuboradi
     const po = !!coop?.partnerOnline;
     if (po && !partnerWasOnline && coop.room?.role === 'inviter') coop.sendHome({ k: 'full', p: { ...api.state, cooking: api.state.cooking } });

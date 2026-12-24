@@ -102,15 +102,27 @@ export function divan() {
   q(0.22, 0.56, 0.98, -1.44, 0.335, 0, 0.07);
   for (const [x, z] of [[-1.42, 0.38], [-1.42, -0.36], [-0.38, 0.38], [0.65, 0.38], [0.66, 1.16], [1.44, 1.16], [1.44, -0.36]]) Y.quti('yogoch', [x, 0.03, z], [0.11, 0.06, 0.09], '#3a2216');
   // yostiqlar (45: ikat, qizil baxmal, so'zana, ikat, qizil)
-  yostiqQoy(Y, 'ikat', 0.46, 0.44, 0.17, [-1.12, 0.68, -0.07], { ry: 0.12, rz: 0.06 });
-  yostiqQoy(Y, 'baxmal', 0.42, 0.4, 0.17, [-0.7, 0.66, -0.03], { rz: -0.04, hosh: '#6e1d16' });
-  yostiqQoy(Y, 'sozanaY', 0.62, 0.38, 0.16, [0.08, 0.65, -0.04], { hosh: '#8d1f1c' });
-  yostiqQoy(Y, 'ikat', 0.44, 0.42, 0.17, [0.84, 0.67, -0.06], { ry: -0.06, rz: 0.05 });
   yostiqQoy(Y, 'baxmal', 0.42, 0.4, 0.17, [1.27, 0.66, -0.05], { ry: -0.14, hosh: '#6e1d16' });
   // tirsakka tashlangan ikat yopinchiq
   const yol = new THREE.CatmullRomCurve3([V(-1.575, 0.17, 0), V(-1.568, 0.34, 0), V(-1.562, 0.52, 0), V(-1.53, 0.605, 0), V(-1.44, 0.628, 0), V(-1.35, 0.605, 0), V(-1.318, 0.53, 0), V(-1.3, 0.49, 0), V(-1.18, 0.482, 0)]);
   Y.qosh('ikat', sirt(10, 34, (u, v) => { const p = yol.getPointAt(v); const z = 0.42 - u * 0.5 + Math.sin(v * 5) * 0.012; return [p.x - (v < 0.5 ? 1 : -1) * Math.sin(u * 19) * 0.005 * Math.min(1, Math.abs(v - 0.42) * 5), p.y, z]; }, (u, v) => [u * 0.9, v * 1.5]));
   popuk(Y, 'mato', V(-1.576, 0.175, 0.42), V(-1.576, 0.175, -0.08), 0.1, '#fff0d8');
+  return Y.tayyor();
+}
+
+/** Divan yostiqlari alohida: kimdir yotganda yoki quchoqlashganda olib qo'yiladi */
+export function divanYostiq() {
+  const Y = new Yigma();
+  yostiqQoy(Y, 'ikat', 0.46, 0.44, 0.17, [-1.12, 0.68, -0.07], { ry: 0.12, rz: 0.06 });
+  yostiqQoy(Y, 'baxmal', 0.42, 0.4, 0.17, [-0.7, 0.66, -0.03], { rz: -0.04, hosh: '#6e1d16' });
+  yostiqQoy(Y, 'sozanaY', 0.62, 0.38, 0.16, [0.08, 0.65, -0.04], { hosh: '#8d1f1c' });
+  yostiqQoy(Y, 'ikat', 0.44, 0.42, 0.17, [0.84, 0.67, -0.06], { ry: -0.06, rz: 0.05 });
+  return Y.tayyor();
+}
+/** Yotganda bosh ostiga qo'yiladigan yostiq (yotiq holatda) */
+export function boshYostiq() {
+  const Y = new Yigma();
+  yostiqQoy(Y, 'ikat', 0.46, 0.44, 0.17, [-1.02, 0.53, 0.14], { ox: -Math.PI / 2, rz: 0.08 });
   return Y.tayyor();
 }
 
@@ -292,10 +304,6 @@ export function karavot() {
   Y.qosh('mato', yumshoq(1.86, 0.98, 0.13, 0.055).translate(0, 0.6, -1.1));
   for (const x of [-0.8, 0.8]) for (const z of [-0.95, 0.95]) Y.quti('yogoch', [x, 0.025, z], [0.09, 0.05, 0.09], '#3a2216');
   Y.qosh('choyshab', yumshoq(1.66, 0.22, 2.04, 0.08, 0.012).translate(0, 0.44, 0.03));
-  for (const e of [-1, 1]) Y.qosh('choyshab', yumshoq(0.7, 0.16, 0.44, 0.075, 0.03).rotateX(0.42).translate(e * 0.4, 0.66, -0.82));
-  yostiqQoy(Y, 'ikat', 0.46, 0.42, 0.16, [-0.43, 0.74, -0.56], { ox: -0.42, ry: 0.1 });
-  yostiqQoy(Y, 'ikat', 0.46, 0.42, 0.16, [0.43, 0.74, -0.56], { ox: -0.42, ry: -0.1 });
-  yostiqQoy(Y, 'sozanaY', 0.5, 0.3, 0.14, [0, 0.69, -0.41], { ox: -0.42, hosh: '#8d1f1c' });
   // yopinchiq: ustida tekis, yonlaridan va oyoq tomondan osiladi
   const [bw, zl] = [0.86, 1.1];
   const top = 0.572;
@@ -311,6 +319,21 @@ export function karavot() {
   const py = top - osil + 0.02;
   popuk(Y, 'mato', V(-bw - 0.02, py, zl + 0.05), V(bw + 0.02, py, zl + 0.05), 0.09, '#f4e6cf', 70);
   for (const e of [-1, 1]) popuk(Y, 'mato', V(e * (bw + 0.05), py, -0.26), V(e * (bw + 0.05), py, zl), 0.09, '#f4e6cf', 56);
+  return Y.tayyor();
+}
+
+/** Uxlash yostig'i (q — tomoni); ez — bosh og'irligidan ezilgan holati */
+export function uxlashYostiq(q, ez) {
+  const Y = new Yigma();
+  if (ez) Y.qosh('choyshab', yumshoq(0.72, 0.1, 0.46, 0.048, 0.012).rotateX(0.1).translate(q * 0.4, 0.578, -0.84));
+  else Y.qosh('choyshab', yumshoq(0.7, 0.16, 0.44, 0.075, 0.03).rotateX(0.42).translate(q * 0.4, 0.66, -0.82));
+  return Y.tayyor();
+}
+/** Karavotdagi bezak yostiqlar: q = -1 chap, 0 o'rta, 1 o'ng (shu tomonda yotilganda olinadi) */
+export function karavotYostiq(q) {
+  const Y = new Yigma();
+  if (q) yostiqQoy(Y, 'ikat', 0.46, 0.42, 0.16, [q * 0.43, 0.74, -0.56], { ox: -0.42, ry: -q * 0.1 });
+  else yostiqQoy(Y, 'sozanaY', 0.5, 0.3, 0.14, [0, 0.69, -0.41], { ox: -0.42, hosh: '#8d1f1c' });
   return Y.tayyor();
 }
 

@@ -221,6 +221,8 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
       const floorY = s.lie ? s.y - (s.bed ? 0.55 : 0.38) : s.y;
       const p = s.standAt
         ? { x: s.standAt.x, z: s.standAt.z, y: floorY, yaw: s.standAt.yaw }
+        : s.bed
+          ? { x: s.x + s.side * 0.98, z: s.z + 0.1, y: floorY, yaw: s.yaw + Math.PI + s.side * 0.35 } // karavot yonida, unga qarab: kamera xona tomonda
         : s.lie
           ? { x: s.x + Math.cos(s.yaw) * s.side * 1.3, z: s.z - Math.sin(s.yaw) * s.side * 1.3, y: floorY, yaw: s.yaw }
           : { x: s.x + Math.sin(s.yaw) * 0.65, z: s.z + Math.cos(s.yaw) * 0.65, y: s.y, yaw: s.yaw };

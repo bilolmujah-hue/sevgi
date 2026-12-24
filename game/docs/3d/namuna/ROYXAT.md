@@ -19,9 +19,9 @@ Holat: **kutmoqda** / **qilinmoqda** / **tayyor** / **to'silgan**. "Yetmagani" �
 | 10 | man-body-right | yigit tana va kiyim (o'ng) | tayyor |  |
 | 11 | woman-body-left | qiz tana, sviter, plisse yubka, krossovka | tayyor | yurganda etak namunadan torroq ko'tariladi |
 | 12 | woman-body-right | qiz tana (o'ng) | tayyor |  |
-| 13 | navy-knit | tekstura: ko'k trikotaj | kutmoqda | |
-| 14 | rose-knit | tekstura: pushti trikotaj | kutmoqda | |
-| 15 | black-denim | tekstura: qora jinsi | kutmoqda | |
+| 13 | navy-knit | tekstura: ko'k trikotaj | tayyor | trikotaj naqshi 6 obraz teksturasida |
+| 14 | rose-knit | tekstura: pushti trikotaj | tayyor | trikotaj naqshi 6 obraz teksturasida |
+| 15 | black-denim | tekstura: qora jinsi | tayyor | shim teksturasida |
 | 16 | bark | tekstura: chinor po'stlog'i | tayyor | choksiz plitka + normal; dog'lar namunadan |
 | 17 | paving | tekstura: yo'lak (chetida chok bor) | tayyor | choksiz plitka (chok olib tashlandi) |
 | 18 | brick | tekstura: g'isht | tayyor | choksiz plitka |
@@ -33,32 +33,32 @@ Holat: **kutmoqda** / **qilinmoqda** / **tayyor** / **to'silgan**. "Yetmagani" �
 | 24 | cafe | kafe fasadi | tayyor | haqiqiy geometriya (`binolar.js`), `A5/kafe.jpg`. Kam joyi: ichkari sodda (4.6 m, mijoz yo'q), oynada ko'cha aksi yo'q |
 | 25 | bench-lamp | skameyka va fonar | tayyor | `jihoz.js`, `A5/skameyka.jpg`, `A5/fonar.jpg`. Kam joyi: cho'yan naqshi namunadagidan soddaroq |
 | 26 | street-night | tungi ko'cha kadri, ho'l yo'lak | tayyor | `holYer.js`, `A5/tun-kafe.jpg`, `A5/tun-yolak.jpg`. Kam joyi: yerda faqat chiroq va vitrina yorug'i aks etadi, bino va odam aksi yo'q |
-| 27 | living-room | mehmonxona kadri | kutmoqda | |
+| 27 | living-room | mehmonxona kadri | tayyor | `A5/uy-mehmonxona.jpg`. Kam joyi: xona namunadan kattaroq va bo'shroq, devorda yumshoq soya kamroq, uzoqdagi shahar sodda |
 | 28 | hug | quchoqlash pozasi, kunduzgi ko'cha kadri | tayyor | poza mos; ko'cha foni 2-bo'limda |
-| 29 | man-shaved | yigit yuz teksturasi (mo'ylovsiz) | kutmoqda | |
-| 30 | man-closed | yigit yumuq qovoq teksturasi | kutmoqda | |
-| 31 | man-smile | yigit tabassumi shakli | kutmoqda | |
-| 32 | woman-front | qiz yuz teksturasi (tolasiz) | kutmoqda | |
-| 33 | woman-left | qiz yon teksturasi va shakli | kutmoqda | |
-| 34 | woman-closed | qiz yumuq qovoq teksturasi | kutmoqda | |
-| 35 | woman-smile | qiz tabassumi shakli | kutmoqda | |
-| 36 | man-crown | yigit sochi tepasi | kutmoqda | |
-| 37 | woman-crown | qiz sochi tepasi, tugun | kutmoqda | |
-| 38 | dark-hair | tekstura: qora soch tutamlari (alpha) | kutmoqda | |
-| 39 | copper-hair | tekstura: mis soch tutamlari (alpha) | kutmoqda | |
+| 29 | man-shaved | yigit yuz teksturasi (mo'ylovsiz) | tayyor | yuz teksturasi shu rasmdan (`blender/juft/nuqta.py`) |
+| 30 | man-closed | yigit yumuq qovoq teksturasi | tayyor | yumuq qovoq shu rasmdan |
+| 31 | man-smile | yigit tabassumi shakli | tayyor | tabassum shakl kaliti bilan (lab yopiq); rasm faqat ko'z bilan solishtirildi, undan o'lchanmagan |
+| 32 | woman-front | qiz yuz teksturasi (tolasiz) | tayyor | yuz teksturasi shu rasmdan |
+| 33 | woman-left | qiz yon teksturasi va shakli | tayyor | yon tekstura shu rasmdan |
+| 34 | woman-closed | qiz yumuq qovoq teksturasi | tayyor | yumuq qovoq shu rasmdan |
+| 35 | woman-smile | qiz tabassumi shakli | tayyor | tabassum shakl kaliti bilan (lab yopiq); rasm faqat ko'z bilan solishtirildi, undan o'lchanmagan |
+| 36 | man-crown | yigit sochi tepasi | tayyor | soch tepasi shu rasmdan |
+| 37 | woman-crown | qiz sochi tepasi, tugun | tayyor | soch tepasi va tugun shu rasmdan |
+| 38 | dark-hair | tekstura: qora soch tutamlari (alpha) | tayyor | soch tutamlari atlasi |
+| 39 | copper-hair | tekstura: mis soch tutamlari (alpha) | tayyor | soch tutamlari atlasi |
 | 40 | sedan-side | oq sedan shakli (yon) | tayyor | 3D kuzov; nexia va cobalt shu kuzovda. Kamchilik: ikkala nom bir xil ko'rinadi |
 | 41 | sedan-front | oq sedan (old) | tayyor | 3D kuzov; nexia va cobalt shu kuzovda. Kamchilik: ikkala nom bir xil ko'rinadi |
 | 42 | sedan-rear | oq sedan (orqa) | tayyor | 3D kuzov; nexia va cobalt shu kuzovda. Kamchilik: ikkala nom bir xil ko'rinadi |
 | 43 | bus-side | avtobus (yon) | tayyor | 3D kuzov, salon, tutqichlar. Kamchilik: chap tomonda ham eshik bor (chap yon rasmi yo'q) |
 | 44 | bus-front | avtobus (old) | tayyor | tablo "28 CHORSU". Kamchilik: orqa tomoni namunada yo'q, o'zimiz chizdik |
-| 45 | sofa | burchak divan, yostiqlar, yopinchiq | kutmoqda | |
-| 46 | suzani | tekstura: devor so'zanasi | kutmoqda | |
-| 47 | carpet | tekstura: gilam | kutmoqda | |
-| 48 | parquet | tekstura: parket | kutmoqda | |
-| 49 | bedroom | yotoqxona kadri | kutmoqda | |
-| 50 | kitchen | oshxona kadri | kutmoqda | |
+| 45 | sofa | burchak divan, yostiqlar, yopinchiq | tayyor | `buyum.js` divan(): haqiqiy geometriya. Kam joyi: mato burmalari namunadan silliqroq |
+| 46 | suzani | tekstura: devor so'zanasi | tayyor | to'g'rilangan tekstura + normal, shokilali tayoqcha |
+| 47 | carpet | tekstura: gilam | tayyor | to'g'rilangan tekstura + normal; 3.9×2.6 m |
+| 48 | parquet | tekstura: parket | tayyor | choksiz plitka + normal/roughness; rangi namunadan biroz iliqroq |
+| 49 | bedroom | yotoqxona kadri | tayyor | `A5/uy-yotoqxona.jpg`. Kam joyi: yopinchiq burmalari kam, xona kengroq |
+| 50 | kitchen | oshxona kadri | tayyor | `A5/uy-oshxona.jpg`. Kam joyi: idishlar kamroq, eshik ramkasi (shaker) uzoqdan bilinmaydi |
 | 51 | facade | turar-joy fasadi | tayyor | `A5/turar-joy.jpg`. Kam joyi: lodjiyalar devordan chiqib turadi (namunada ichkariga kirgan), bino 9 qavat, 1-qavati do'konlar |
-| 52 | balcony | balkon panjarasi va manzara | kutmoqda | |
+| 52 | balcony | balkon panjarasi va manzara | tayyor | `A5/uy-balkon.jpg`. Kam joyi: panjara naqshi soddaroq, uzoqdagi binolar oddiy qutilar |
 | 53 | photo_…21-32-22 | ko'k sport sedan (yon) — yangi 3D model, ko'cha harakatiga | tayyor | 3D kuzov, belgisiz. Kamchilik: old panjara shakli namunaga yaqin, shu sinfdagi haqiqiy mashinani eslatadi |
 | 54 | photo_…21-32-44 | ko'k sport sedan (old) — yangi 3D model, ko'cha harakatiga | tayyor | 3D kuzov, belgisiz. Kamchilik: old panjara shakli namunaga yaqin, shu sinfdagi haqiqiy mashinani eslatadi |
 | 55 | photo_…21-33-13 | ko'k sport sedan (orqa) — yangi 3D model, ko'cha harakatiga | tayyor | 3D kuzov, belgisiz. Kamchilik: old panjara shakli namunaga yaqin, shu sinfdagi haqiqiy mashinani eslatadi |

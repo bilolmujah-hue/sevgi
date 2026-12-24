@@ -237,7 +237,7 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, modelHeight = 
 
   /**
    * Yotish (0..1): chalqancha, boshi orqa tomonga (karavot bosh tomoniga). Ildiz — oyoq tomonda.
-   * side (0..1): yonboshlab (o'ng yonboshga) cho'zilish — divanda; tizzalar biroz bukiladi.
+   * side (0..1): yonboshlab, yuzi xona tomonga cho'zilish — divanda; tizzalar biroz bukiladi.
    */
   const _lieAxis = new THREE.Vector3();
   const _bodyAxis = new THREE.Vector3();
@@ -249,7 +249,7 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, modelHeight = 
     _qLie.setFromAxisAngle(_lieAxis, (-Math.PI / 2) * w);
     if (side > 0.001 && w > 0.001) {
       _bodyAxis.set(0, 1, 0).applyQuaternion(_qLie).normalize(); // oyoqdan boshga (yotgandan keyin)
-      _qRoll.setFromAxisAngle(_bodyAxis, (Math.PI / 2) * side * w);
+      _qRoll.setFromAxisAngle(_bodyAxis, (-Math.PI / 2) * side * w); // yuzi xonaga (televizorga) qaraydi
       holder.quaternion.copy(_qRoll).multiply(_qLie);
     } else holder.quaternion.copy(_qLie);
     if (w > 0.001) holder.position.y = (0.12 + 0.1 * side) * w;

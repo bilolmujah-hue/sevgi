@@ -88,6 +88,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     lights[k] = { light: l, base: L.i, shade, guruh };
   }
   const tvGlow = { intensity: 0, position: new THREE.Vector3(), color: new THREE.Color('#5a7ad0'), distance: 5 };
+  const BALKON = new THREE.Vector3(18.42, ay + 2.35, 1.3);
   const cands = [];
   const _c = new THREE.Color();
   function updatePool(p, cam) {
@@ -101,6 +102,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     };
     for (const L of Object.values(lights)) add(L.light.position, L.light.intensity, L.light.distance, '#ffd8a8');
     for (const e of furniture.byKind('lamp')) if (e.obj.userData.lightPos) add(e.obj.userData.lightPos, lampI, 6, '#ffcf94');
+    if (roomAt(p.x, p.z) === 'balcony' || cam?.x > 17.9) add(BALKON, 3.2, 6, '#ffb868'); // devor fonari
     add(tvGlow.position, tvGlow.intensity, tvGlow.distance, tvGlow.color);
     cands.sort((a, b) => b.score - a.score);
     for (let i = 0; i < POOL; i++) {
@@ -394,8 +396,9 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     if (st) {
       const yaw = yawOf(st.data.r);
       for (let i = 0; i < 4; i++) {
-        const lx = [-0.75, -0.5, 0.5, 0.75][i];
-        spots.push({ x: st.data.x + Math.cos(yaw) * lx, z: st.data.z - Math.sin(yaw) * lx, y: ay + KINDS.tv_stand.top, yaw });
+        const lx = [-0.79, 0.79, -0.5, 0.5][i];
+        const lz = i < 2 ? 0.04 : 0.15; // televizor oldida ko'rinib tursin
+        spots.push({ x: st.data.x + Math.cos(yaw) * lx + Math.sin(yaw) * lz, z: st.data.z - Math.sin(yaw) * lx + Math.cos(yaw) * lz, y: ay + KINDS.tv_stand.top, yaw });
       }
     }
     spots.push({ x: 7.4, z: -10.5, y: ay + 0.62, yaw: 0 }, { x: 9.8, z: -10.5, y: ay + 0.62, yaw: 0 });
@@ -408,6 +411,12 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
       if (!tex) {
         tex = new THREE.TextureLoader().load(ph.image);
         tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 8;
+        tex.flipY = false; // glTF uv
+        // rasm 4:3, ramka tik (1:1.41): cho'zilmasin, o'rtasi olinadi
+        const k = 270 / 1.41 / 360;
+        tex.repeat.x = k;
+        tex.offset.x = (1 - k) / 2;
         photoTex.set(ph.id, tex);
       }
       fr.traverse((o) => {
@@ -418,7 +427,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
           o.material.needsUpdate = true;
         }
       });
-      fr.scale.setScalar(1.6);
+      fr.scale.setScalar(1.05);
       fr.position.set(sp.x, sp.y, sp.z);
       fr.rotation.y = sp.yaw - Math.PI / 2; // model old tomoni +X
       photoGroup.add(fr);
@@ -426,18 +435,21 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
   }
 
   // ---------------- shkaf ichidagi kiyimlar (shkafdagi ranglar)
+  let koylak = null;
   function setHangers(colors) {
     const hg = A.hangers;
+    koylak ??= (() => {
+      const s = new THREE.Shape([[-0.05, 0.4], [-0.2, 0.34], [-0.25, -0.12], [-0.18, -0.13], [-0.155, 0.16], [-0.165, -0.42], [0.165, -0.42], [0.155, 0.16], [0.18, -0.13], [0.25, -0.12], [0.2, 0.34], [0.05, 0.4], [0, 0.37]].map(([a, b]) => new THREE.Vector2(a, b)));
+      return new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 }).translate(0, 0, -0.017);
+    })();
     hg.clear();
     const n = Math.min(colors.length, 9);
     for (let i = 0; i < n; i++) {
       const z = A.ward.z - A.ward.w / 2 + 0.15 + (i * (A.ward.w - 0.3)) / Math.max(1, n - 1);
-      const cloth = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.75, 0.05), new THREE.MeshStandardMaterial({ color: colors[i], roughness: 0.9 }));
-      cloth.position.set(A.ward.x - A.ward.d / 2 + 0.31, ay + 1.43, z);
-      cloth.rotation.y = Math.PI / 2;
+      const cloth = new THREE.Mesh(koylak, new THREE.MeshStandardMaterial({ color: colors[i], roughness: 0.9 }));
+      cloth.position.set(A.ward.x + 0.02, ay + 1.43, z);
       const hook = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.004, 4, 10, Math.PI), m.steel);
       hook.position.set(cloth.position.x, ay + 1.86, z);
-      hook.rotation.y = Math.PI / 2;
       hg.add(cloth, hook);
     }
   }
@@ -461,7 +473,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     const shu = lights[roomAt(p.x, p.z)];
     const yq = shu ? shu.light.intensity / shu.base : 0.5;
     yoniq += (Math.max(yq, state.lamp && !state.dim ? 0.35 : 0.1) - yoniq) * Math.min(1, dt * 4);
-    ildiz.environmentIntensity = 0.12 + yoniq * 0.5 + day * 0.35;
+    ildiz.environmentIntensity = 0.1 + yoniq * 0.36 + day * 0.4;
     // chiroqlar
     for (const [k, L] of Object.entries(lights)) {
       const on = state.lights[k];
@@ -501,7 +513,8 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     sun.visible = sun.intensity > 0.005;
     sun.color.copy(s.sunColor);
     sun.position.set(13 + view.sunDir.x * 40, ay + Math.max(6, view.sunDir.y * 40), -4.5 + view.sunDir.z * 40);
-    extra.hemi && (extra.hemi.intensity = 0.18 + yoniq * 0.42 + day * 0.6 * open);
+    extra.hemi?.groundColor.set('#8c7359');
+    extra.hemi && (extra.hemi.intensity = 0.14 + yoniq * 0.3 + day * 0.7 * open);
     // TV
     const tvE = furniture.byKind('tv')[0];
     if (state.tv.on && tvE) {
@@ -561,6 +574,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
 
   // tashqi API (life.js ulaydi)
   const api = {
+    karavotYostiq: shell.karavotYostiq,
     state,
     apply,
     furniture,

@@ -151,7 +151,8 @@ Izoh (1 va 4): uxlash pozasi yangi modelda alohida kadr bilan tekshirilmagan (3.
 - [x] 2.7 Yorug'lik: kun, shom, tun (ho'l yo'lak)
 
 **3. Uy**
-- [ ] 3.1 Mehmonxona  - [ ] 3.2 Yotoqxona  - [ ] 3.3 Oshxona  - [ ] 3.4 Balkon  - [ ] 3.5 Eski funksiyalar sinovi
+- [x] 3.1 Mehmonxona  - [x] 3.2 Yotoqxona  - [x] 3.3 Oshxona  - [x] 3.4 Balkon
+- [x] 3.5 Eski funksiyalar: `tests/sim/uy_yakuniy.mjs` (shkaf, kino, ovqat, balkon, uxlash) va `QISM=buyum` (bezash, xarid, sovg'a, selfi) — ikki brauzer, 0 xato. Yo'lda tuzatildi: yotganda yostiq tanaga kirardi, divanda yuz orqaga qarardi, devor bezagi xona o'rtasida osilib qolardi, selfi ramkasi qora edi
 
 **5. 4K va tezlik**
 - [ ] 5.1 O'lchov va tezlashtirish  - [ ] 5.2 4K rejim, 4K foto  - [ ] 5.3 Telefon rejimi  - [ ] 5.4 Yuklanish
