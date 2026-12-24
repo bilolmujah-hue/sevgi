@@ -19,6 +19,7 @@ import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.geometry import barycentric_transform
 
 from bl_ext.user_default.mpfb.entities.clothes.mhclo import Mhclo
 from bl_ext.user_default.mpfb.services.clothesservice import ClothesService
@@ -170,16 +171,61 @@ brow, _, _ = add("eyebrows/" + H["brows"], "Qosh", "Eyebrows", morphs=True, alph
 teeth, _, _ = add("teeth/teeth_base", "Tish", "Teeth", morphs=True)
 
 # ------------------------------------------------------------------ kiyim va sochlar
+def tris(o):
+    return sum(len(p.vertices) - 2 for p in o.data.polygons)
+
+
+def decimate(o, target):
+    """Uchburchaklarni kamaytirish; morflar eski sirtdagi eng yaqin uchburchakdan ko'chiriladi"""
+    t = tris(o)
+    if t <= target:
+        return
+    old = None
+    if o.data.shape_keys:
+        kb = o.data.shape_keys.key_blocks
+        old = [(k.name, coords_k(k)) for k in kb]
+        o.data.calc_loop_triangles()
+        tri = [tuple(x.vertices) for x in o.data.loop_triangles]
+        o.shape_key_clear()
+    bpy.context.view_layer.objects.active = o
+    mod = o.modifiers.new("dec", "DECIMATE")
+    mod.ratio = target / t
+    bpy.ops.object.modifier_move_to_index(modifier="dec", index=0)
+    bpy.ops.object.modifier_apply(modifier="dec")
+    if old:
+        b0 = [Vector(c) for c in old[0][1]]
+        tree = BVHTree.FromPolygons(b0, tri)
+        hit = []
+        for v in o.data.vertices:
+            loc, _, i, _ = tree.find_nearest(v.co)
+            hit.append((i, loc))
+        o.shape_key_add(name="Basis")
+        for name, c in old[1:]:
+            k = o.shape_key_add(name=name)
+            for v, (i, loc) in zip(o.data.vertices, hit):
+                a = tri[i]
+                p1 = barycentric_transform(loc, *(b0[j] for j in a), *(Vector(c[j]) for j in a))
+                k.data[v.index].co = v.co + (p1 - loc)
+
+
+def coords_k(k):
+    a = np.empty(len(k.data) * 3)
+    k.data.foreach_get("co", a)
+    return a.reshape(-1, 3)
+
+
+decimate(teeth, 1600)
 items = {}
 bits = {}
-for i, it in enumerate([x for x in ITEMS if G in x["g"]]):
+src_tris = {}
+for it in [x for x in ITEMS if G in x["g"]]:
     try:
         find(it["src"])
     except IOError as e:
         print("OGOHLANTIRISH", e)
         continue
     o, dele, mc = add(it["src"], it["id"], morphs=it["slot"] == "beard", alpha=it["slot"] in ("hair", "beard") or it.get("alpha", False), tex=it.get("tex") and os.path.join(PACKS, it["tex"]))
-    keep = it.get("keep")  # to'plam (kostyum) dan faqat bir qismi: lambda(markaz, o'lcham)
+    keep = it.get("keep") or (it.get("drop") and (lambda z0, z1, n: True))  # to'plam (kostyum) dan faqat bir qismi: lambda(markaz, o'lcham)
     if keep:
         bm = bmesh.new()
         bm.from_mesh(o.data)
@@ -203,7 +249,8 @@ for i, it in enumerate([x for x in ITEMS if G in x["g"]]):
                     for f in v.link_faces:
                         f.material_index = 1
             zs = [v.co.z for v in comp]
-            if not keep(min(zs) / H["h"], max(zs) / H["h"], len(comp)):
+            w = [max(v.co[k] for v in comp) - min(v.co[k] for v in comp) for k in range(3)]
+            if (it.get("drop") and it["drop"](*w)) or not keep(min(zs) / H["h"], max(zs) / H["h"], len(comp)):
                 kill += comp
         bmesh.ops.delete(bm, geom=kill, context="VERTS")
         bm.to_mesh(o.data)
@@ -217,7 +264,10 @@ for i, it in enumerate([x for x in ITEMS if G in x["g"]]):
         for v in o.data.vertices:
             v.co += v.normal * it["push"]
     items[it["id"]] = (o, dele, it)
-    bits[it["id"]] = i
+    if it["slot"] not in ("hair", "glasses"):
+        bits[it["id"]] = len(bits)
+    src_tris[it["id"]] = tris(o)
+    decimate(o, it.get("tris", 4500))
 
 # ------------------------------------------------------------------ qatlamlar bir-birini kesmasin
 def bvh_of(o):
@@ -262,13 +312,13 @@ def add_bits(o, over, margin, zlo, leg=False):
 
 
 def hem_out(o, bottoms, gap=0.007):
-    """Ustki kiyim etagining oxirgi 5 sm i pastki kiyim sirtidan tashqarida tursin"""
+    """Ustki kiyim etagining oxirgi 5-8 sm i pastki kiyim sirtidan tashqarida tursin"""
     me = bvh_of(o)
     move = {}
     for v in o.data.vertices:
         if not (0.42 * H["h"] < v.co.z < 0.68 * H["h"]) or abs(v.co.x) > 0.16 * H["h"]:
             continue
-        w = 1.0 if not wraps(me, v.co, v.co.z - 0.035) else 0.5 if not wraps(me, v.co, v.co.z - 0.055) else 0
+        w = 1.0 if not wraps(me, v.co, v.co.z - 0.05) else 0.5 if not wraps(me, v.co, v.co.z - 0.08) else 0
         if not w:
             continue
         og, d = ring(v.co, v.co.z)
@@ -323,13 +373,14 @@ def covered(o, maxd=0.05):
 
 info_hide = {}
 for iid, (o, dele, it) in items.items():
+    if iid not in bits:
+        continue
     vs = group_verts(dele)
     if it.get("keep") and it["slot"] in ("outer", "top"):
         vs = [i for i in vs if body.data.vertices[i].co.z > 0.5 * H["h"]]
     if it.get("keep") and it["slot"] == "bottom":
         vs = [i for i in vs if body.data.vertices[i].co.z < 0.6 * H["h"]]
-    if it["slot"] not in ("hair", "beard"):
-        vs = set(vs) | set(covered(o, 0.12 if "yubka" in iid or it["slot"] == "dress" else 0.05))
+    vs = set(vs) | set(covered(o, 0.12 if "yubka" in iid or it["slot"] == "dress" else 0.05))
     for i in vs:
         hide[i] |= 1 << bits[iid]
     info_hide[iid] = len(vs)
@@ -438,6 +489,96 @@ skin_png = os.path.join(OUT, "teri.png")
 info["skinMean"] = skin_texture(body, os.path.join(PACKS, "makehuman_system_assets_cc0/skins", H["skin"]), skin_png)
 material(body, skin_png, name="Teri")
 body.name = body.data.name = "Tana"
+
+
+# ------------------------------------------------------------------ soqol: yuz sirtidan qatlamlar (mo'yna usuli)
+def beards():
+    """Yuzning o'z vertekslari normal bo'ylab ko'tariladi: soqol yuzga aniq yotadi va morflar bilan yuradi.
+    `_dens` — zichlik, `_layer` — qatlam balandligi (0..1); tolalarni o'yin shovqin teksturasi bilan kesadi."""
+    M, N = Vector((0, -info["mouth"][2], info["mouth"][1])), Vector((0, -info["nose"][2], info["nose"][1]))
+    ear = Vector((info["earL"][0], -info["earL"][2], info["earL"][1]))
+    st = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(min(1, max(0, (x - a) / (b - a))))
+    self_bvh = bvh_of(body)
+    # og'iz ichi: oldinga qaragan nur yuzning o'ziga uriladi
+    inner = lambda c: abs(c.x) < 0.04 and abs(c.z - M.z) < 0.03 and c.y > M.y + 0.004 and self_bvh.ray_cast(c + Vector((0, -0.0015, 0)), Vector((0, -1, 0)), 0.06)[0] is not None
+    lips = lambda c: st(0.8, 1.15, ((c.x / 0.0275) ** 2 + ((c.z - M.z + 0.002) / (0.0095 if c.z > M.z else 0.0125)) ** 2) ** 0.5)
+
+    def must(c):
+        return lips(c) * st(M.z + 0.002, M.z + 0.007, c.z) * (1 - st(N.z - 0.013, N.z - 0.007, c.z)) * (1 - st(0.026, 0.036, abs(c.x))) * (c.y < M.y + 0.03)
+
+    def goat(c):
+        return lips(c) * (1 - st(M.z - 0.012, M.z - 0.006, c.z)) * (1 - st(0.024, 0.035, abs(c.x))) * max(st(-0.026, -0.018, M.z - 0.046 - c.z + 0.0), 1 - st(0.006, 0.014, abs(c.x))) * st(M.z - 0.066, M.z - 0.054, c.z) * (c.y < M.y + 0.045)
+
+    def ring_(c):  # mo'ylov va iyakni lab chetidan ulaydi
+        return lips(c) * (1 - st(0.032, 0.040, abs(c.x))) * st(0.020, 0.026, abs(c.x)) * (-0.040 < c.z - M.z < 0.012) * (c.y < M.y + 0.035)
+
+    def full(c):
+        t = min(1, max(0, (c.y - M.y) / (ear.y - M.y)))  # 0 lab oldi .. 1 quloq
+        top = M.z + 0.002 + (ear.z - M.z - 0.004) * t ** 1.6
+        low = M.z - 0.062 + 0.030 * t
+        side = 1 - st(ear.y - 0.034, ear.y - 0.020, c.y)
+        return lips(c) * (1 - st(top - 0.004, top + 0.006, c.z)) * st(low, low + 0.014, c.z) * side
+
+    kinds = {
+        "soqol_qirtish": (lambda c: max(full(c), must(c), ring_(c)), 1, 0.0006),
+        "soqol_moylov": (must, 5, 0.0045),
+        "soqol_echki": (goat, 5, 0.008),
+        "soqol_toliq": (lambda c: max(full(c), must(c), ring_(c)), 4, 0.006),
+        "soqol_kalta": (lambda c: max(goat(c), must(c), ring_(c)), 5, 0.006),
+    }
+    kb = body.data.shape_keys.key_blocks
+    ks = {k.name: coords_k(k) for k in kb}
+    for iid, (fn, nl, length) in kinds.items():
+        dens = [0 if inner(v.co) else fn(v.co) for v in body.data.vertices]
+        faces = [tuple(p.vertices) for p in body.data.polygons if max(dens[i] for i in p.vertices) > 0.02]
+        used = sorted({i for f in faces for i in f})
+        ix = {i: k for k, i in enumerate(used)}
+        off = {}
+        for i in used:
+            v = body.data.vertices[i]
+            d = v.normal.copy()
+            d.z -= 0.55  # tola pastga yotadi
+            off[i] = (v.normal * 0.0004, d.normalized())
+        co, fs, dn, ly, uv = [], [], [], [], []
+        for L in range(nl):
+            t = (L + 1) / nl
+            for i in used:
+                v = body.data.vertices[i]
+                co.append(v.co + off[i][0] + off[i][1] * (length * t * (0.35 + 0.65 * dens[i])))
+                dn.append(dens[i])
+                ly.append(L / nl)
+                uv.append((np.arctan2(v.co.x, -(v.co.y - 0.0)) * 0.09 * 22, v.co.z * 22))
+            fs += [tuple(ix[i] + L * len(used) for i in f) for f in faces]
+        me = bpy.data.meshes.new(iid)
+        me.from_pydata(co, [], fs)
+        o = bpy.data.objects.new(iid, me)
+        bpy.context.scene.collection.objects.link(o)
+        ul = me.uv_layers.new(name="UVMap")
+        for lp in me.loops:
+            ul.data[lp.index].uv = uv[lp.vertex_index]
+        me.attributes.new("_dens", "FLOAT", "POINT").data.foreach_set("value", dn)
+        me.attributes.new("_layer", "FLOAT", "POINT").data.foreach_set("value", ly)
+        me.shade_smooth()
+        names = {g.index: g.name for g in body.vertex_groups if g.name in {b.name for b in rig.data.bones}}
+        for nme in set(names.values()):
+            o.vertex_groups.new(name=nme)
+        for i in used:
+            for g in body.data.vertices[i].groups:
+                if g.group in names and g.weight > 0:
+                    o.vertex_groups[names[g.group]].add([ix[i] + L * len(used) for L in range(nl)], g.weight, "REPLACE")
+        o.shape_key_add(name="Basis")
+        for m in MORPHS:
+            dlt = ks[m] - ks["Basis"]
+            k = o.shape_key_add(name=m)
+            for j in range(len(co)):
+                k.data[j].co = co[j] + Vector(dlt[used[j % len(used)]])
+        o.modifiers.new("Armature", "ARMATURE").object = rig
+        material(o, None, name=iid)
+        items[iid] = (o, "", {"id": iid, "slot": "beard"})
+
+
+if G == "m":
+    beards()
 for mod in list(body.modifiers):
     if mod.type != "ARMATURE":
         body.modifiers.remove(mod)
@@ -448,21 +589,6 @@ for o in [body, eyes, lash, brow, teeth] + [x[0] for x in items.values()]:
         if g.name not in bonenames:
             o.vertex_groups.remove(g)
     o.parent = rig
-
-
-def tris(o):
-    return sum(len(p.vertices) - 2 for p in o.data.polygons)
-
-
-def decimate(o, target):
-    t = tris(o)
-    if t <= target or o.data.shape_keys or "_hide" in o.data.attributes:
-        return
-    bpy.context.view_layer.objects.active = o
-    mod = o.modifiers.new("dec", "DECIMATE")
-    mod.ratio = target / t
-    bpy.ops.object.modifier_move_to_index(modifier="dec", index=0)
-    bpy.ops.object.modifier_apply(modifier="dec")
 
 
 def export(objs, name):
@@ -478,9 +604,7 @@ def export(objs, name):
 
 info["tris"] = {o.name: tris(o) for o in (body, eyes, lash, brow, teeth)}
 for iid, (o, _, it) in items.items():
-    src = tris(o)
-    decimate(o, it.get("tris", 4500))
-    info["tris"][iid] = [src, tris(o)]
+    info["tris"][iid] = [src_tris.get(iid, tris(o)), tris(o)]
 if not ONLY:
     export([body, eyes, lash, brow, teeth], "base")
 for iid, (o, _, it) in items.items():

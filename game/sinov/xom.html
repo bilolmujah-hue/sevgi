@@ -12,12 +12,18 @@ const s = new THREE.Scene(); s.background = new THREE.Color('#8d97a5');
 s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; s.environmentIntensity = 0.6;
 const d = new THREE.DirectionalLight('#fff2e0', 2.2); d.position.set(1.5, 3, 3); s.add(d);
 const L = new GLTFLoader();
+const ns = document.createElement('canvas'); ns.width = ns.height = 256; { const x = ns.getContext('2d'); const im = x.createImageData(256, 256); let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647; const a = new Float32Array(65536).map(rnd);
+  for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) { let v = 0; for (let k = 0; k < 4; k++) v += a[((j + k) & 255) * 256 + i]; const c = Math.min(255, Math.max(0, ((v / 4 - 0.5) * 2 + 0.5) * 255)); im.data.set([c, c, c, 255], (j * 256 + i) * 4); } x.putImageData(im, 0, 0); }
+const nt = new THREE.CanvasTexture(ns); nt.wrapS = nt.wrapT = THREE.RepeatWrapping;
 const files = [...(q.get('nobase') ? [] : ['base']), ...(q.get('items') || '').split(',').filter(Boolean)];
 const gs = await Promise.all(files.map((f) => L.loadAsync(`/assets-src/odam/${g}/${f}.glb`)));
 const info = await (await fetch(`/assets-src/odam/${g}/info.json`)).json();
 let hide = 0; for (const f of files) if (f in info.bits) hide |= 1 << info.bits[f];
 for (const k of gs) { s.add(k.scene); k.scene.traverse((o) => { if (!o.isMesh) return; o.frustumCulled = false;
   if (o.material.transparent || o.material.alphaTest) { if (/Qosh|Kiprik/.test(o.material.name)) { o.material.transparent = true; o.material.depthWrite = false; o.renderOrder = 2; } else { o.material.transparent = false; o.material.depthWrite = true; o.material.alphaTest = +(q.get('at') || 0.45); o.material.side = THREE.DoubleSide; } }
+  if (/^soqol/.test(o.material.name)) { const st = /qirtish/.test(o.material.name); o.material = new THREE.MeshStandardMaterial({ color: '#2a1a12', roughness: 0.8, transparent: st, depthWrite: !st }); o.material.onBeforeCompile = (h) => { h.uniforms.uN = { value: nt };
+    h.vertexShader = h.vertexShader.replace('void main() {', 'attribute float _dens; attribute float _layer; varying vec3 vB; varying vec2 vBu;\nvoid main() { vB = vec3(_dens, _layer, 0.); vBu = uv;');
+    h.fragmentShader = h.fragmentShader.replace('void main() {', 'uniform sampler2D uN; varying vec3 vB; varying vec2 vBu;\nvoid main() { ' + (st ? '' : 'if (texture2D(uN, vBu * 1.5).r < 1.0 - vB.x * (0.95 - vB.y * 0.6)) discard;')).replace('#include <color_fragment>', '' + (st ? 'diffuseColor.a = vB.x * (0.18 + 0.5 * texture2D(uN, vBu * 1.5).r);' : 'diffuseColor.rgb *= 0.55 + vB.y * 0.7;')); }; }
   const a = o.geometry.attributes._hide; if (a && hide) { const ix = o.geometry.index.array, out = []; for (let i = 0; i < ix.length; i += 3) if (!((a.getX(ix[i]) & hide) && (a.getX(ix[i+1]) & hide) && (a.getX(ix[i+2]) & hide))) out.push(ix[i], ix[i+1], ix[i+2]); o.geometry.setIndex(out); }
   const m = q.get('morph'); if (m && o.morphTargetDictionary?.[m] != null) o.morphTargetInfluences[o.morphTargetDictionary[m]] = 1; }); }
 const yaw = +(q.get('yaw') || 0), face = q.get('view') !== 'full';
