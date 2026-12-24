@@ -454,3 +454,34 @@ body.debug .hud-clock { top: calc(var(--safe-top) + 112px); }
 .decor-panel .dc-rooms { display: flex; gap: 6px; flex-wrap: wrap; }
 .decor-panel .dc-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .decor-panel .dc-btns .btn { flex: 1 1 auto; min-width: 90px; padding: 0 10px; }
+
+/* ---------- Brauzerdan kirish (xona paroli) ---------- */
+.kirish {
+  position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; overflow: auto;
+  padding: calc(var(--safe-top, 0px) + 16px) 16px calc(var(--safe-bottom, 0px) + 16px);
+  background: radial-gradient(120% 80% at 50% 100%, #3a2550 0%, var(--night) 60%);
+}
+.kirish-card { width: min(380px, 100%); padding: 28px 24px 18px; text-align: center; color: var(--ink); }
+.kirish-body { margin-top: 22px; }
+.kirish h1 { margin: 0 0 14px; font-size: 22px; }
+.kirish label { display: block; margin-bottom: 8px; font-size: 15px; }
+.kirish-input {
+  width: 100%; height: 56px; box-sizing: border-box; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(0, 0, 0, 0.28); color: var(--ink); text-align: center; text-transform: uppercase;
+  font: 700 24px ui-monospace, Consolas, monospace; letter-spacing: 5px; user-select: text; -webkit-user-select: text;
+}
+.kirish-input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+.kirish-hint { margin: 10px 0 16px; font-size: 13px; opacity: 0.75; }
+.kirish .btn { width: 100%; }
+.kirish-msg { min-height: 20px; margin: 12px 0 4px; font-size: 14px; color: #ffd08a; }
+.kirish-names { display: grid; gap: 10px; }
+.kirish-name {
+  display: grid; gap: 2px; padding: 14px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08); color: var(--ink); cursor: pointer; font: inherit;
+}
+.kirish-name b { font-size: 18px; }
+.kirish-name small { opacity: 0.7; }
+.kirish-name:hover:not(:disabled) { border-color: var(--gold); }
+.kirish-name:disabled { opacity: 0.45; cursor: default; }
+.kirish-name:focus-visible, .kirish-solo:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.kirish-solo { border: 0; background: none; color: var(--ink); opacity: 0.7; padding: 10px; cursor: pointer; font: 14px system-ui, sans-serif; text-decoration: underline; }

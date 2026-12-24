@@ -272,7 +272,7 @@ def build(i):
     ms = Mesh()
     if M_:
         W1 = 1.0
-        if i == 1: T = Torso(.935, .014, .30, .012, .062, .006, .0028, 1); torso(ms, T, 'trikotaj_1a2f66', 'rezinka_182b5e'); crew(ms, 'rezinka_182b5e'); [Arm(s, .008, .062, .004, .0046, seed=2 + s).mesh(ms, 'trikotaj_1a2f66', 'rezinka_182b5e') for s in (1, -1)]; jeans(ms, 'jins_26272b', .985, .062, lambda z: lerp(.008, .001, sst(.2, .8, z)), 'ip_3a3a3d', bel=False); [shoe(ms, s, 'botinka', 'charm_121214', 'rezina_0f0f10', lace='ip_1a1a1a') for s in (1, -1)]
+        if i == 1: T = Torso(.935, .014, .30, .012, .062, .006, .0028, 1); torso(ms, T, 'trikotaj_15275a', 'rezinka_132350'); crew(ms, 'rezinka_182b5e'); [Arm(s, .008, .062, .004, .0046, seed=2 + s).mesh(ms, 'trikotaj_1a2f66', 'rezinka_182b5e') for s in (1, -1)]; jeans(ms, 'jins_26272b', .985, .062, lambda z: lerp(.008, .001, sst(.2, .8, z)), 'ip_3a3a3d', bel=False); [shoe(ms, s, 'botinka', 'charm_121214', 'rezina_0f0f10', lace='ip_1a1a1a') for s in (1, -1)]
         if i == 2:
             T = Torso(.945, .010, .30, .006, .05, .008, .002, 4); torso(ms, T, 'mato_d9d0bf', 'rezinka_d3cab8', nc=72); hood(ms, 'mato_ddd4c4', 'ip_efe8da'); op = lambda r: .36 + .05 * np.cos(r * .05); T2 = Torso(.905, .021, .25, .006, .045, .022, .0045, 6, lift=.003, nl=.010); torso(ms, T2, 'jins_464330', op=op); lapel(ms, 'jins_464330', .50); jacket(ms, T2, op, 'jins_464330', 'jinsi', 'metall_6f6a5c', 'ip_6b6748'); [Arm(s, .014, .055, .012, .0062, seed=7 + s, end=1.02, cuffr=.040).mesh(ms, 'jins_464330') for s in (1, -1)]
             jeans(ms, 'mato_2a2a2d', W1, .060, lambda z: lerp(.020, .010, sst(.2, .9, z)), 'ip_3a3a3d', cg=(.62, .19), wear=.12, fold=.0062); [shoe(ms, s, 'krossovka', 'charm_d8d4ca', 'rezina_e9e6de', 'charm_74767a') for s in (1, -1)]

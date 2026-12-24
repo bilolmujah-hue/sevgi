@@ -260,7 +260,7 @@ async function boot() {
   life.setHome(homeLife);
   const ambience = createAmbience();
   economy.refresh();
-  const roomId = getRoomParam(); // start_param, ?room= yoki hash (qaysi yo'l bilan ochilganidan qat'i nazar)
+  const roomId = session.room || getRoomParam(); // brauzerda parol bilan kirilgan xona; start_param, ?room= yoki hash (qaysi yo'l bilan ochilganidan qat'i nazar)
   if (session.offline && session.reason !== 'telegram') hud.toast(`${session.error}. Saqlash faqat shu qurilmada.`, 5000);
   const adaptive = createAdaptiveQuality({
     quality,
@@ -367,7 +367,7 @@ async function boot() {
   if (needCreator) await openCreator(true);
   let role = 'inviter';
   if (roomId && coop) {
-    if (session.offline) hud.toast("Birga o'ynash uchun o'yinni botdagi \"🎮 O'yinga kirish\" tugmasidan oching", 6000);
+    if (session.offline) hud.toast("Yolg'iz o'ynayapsiz. Birga o'ynash uchun havolani qayta ochib, parolni kiriting", 6000);
     else if (await coop.join(roomId)) {
       role = coop.room.role;
       economy.refresh(); // sherigingiz mulki (birga kirish uchun)

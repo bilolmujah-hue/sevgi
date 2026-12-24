@@ -351,6 +351,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     ctxOf: (id) => (DEFS[id] ? build(id).ctx : null),
     defOf: (id) => (DEFS[id] ? build(id).def : null),
     toWorld: (id, p) => toWorld(build(id), p),
+    exit,
     teleportLocal: (p) => inside && teleportLocal(inside, p),
     updateExtra,
     FLOOR_H,

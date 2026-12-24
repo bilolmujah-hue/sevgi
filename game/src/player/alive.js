@@ -343,6 +343,15 @@ const f1 = V(), r1 = V(), f2 = V(), r2 = V(), a1 = V(), a2 = V(), a3 = V();
  * ikkinchisi yelkadan quchadi. Avval ikkalasining tanasi (lean), keyin qo'llari (arms) chaqiriladi.
  */
 export function coupleLean(me, { hug = 0, kiss = 0, tall = false }) {
+  if (me.thick && hug > 0.01) {
+    // namuna 28: yuzma-yuz, bir-biriga qarab, jilmayib (qarash — coop.js setLook)
+    me.fwd(f1);
+    me.right(r1);
+    me.spin('Spine', r1, 0.05 * hug);
+    me.spin('Spine2', r1, (tall ? -0.05 : 0.04) * hug);
+    me.face.smile = 0.6;
+    hug = 0;
+  }
   const w = Math.max(hug, kiss);
   if (w < 0.01) return;
   me.fwd(f1);
@@ -350,12 +359,6 @@ export function coupleLean(me, { hug = 0, kiss = 0, tall = false }) {
   // boshlar bir-birining chap yelkasi ustiga o'tadi (har kim o'z o'ngiga): yuzlar kesishmaydi
   me.spin('Spine', r1, -0.04 * w);
   me.spin('Spine1', f1, 0.07 * hug + 0.02 * kiss);
-  if (me.thick) {
-    // gavdalar tegib, boshlar bir-birining yelkasi ustidan o'tadi
-    me.spin('Spine1', r1, -0.12 * hug);
-    me.spin('Neck', r1, -0.26 * hug);
-    me.spin('Head', r1, 0.24 * hug);
-  }
   me.spin('Neck', f1, 0.2 * hug + 0.04 * kiss);
   if (tall) me.spin('Neck', r1, -0.1 * hug);
   me.spin('Head', UP, (tall ? 0.45 : 0.25) * hug - (tall ? 0 : 0.35) * kiss);
@@ -382,9 +385,17 @@ export function coupleArms(me, other, { hug = 0, kiss = 0, low = true }) {
     const o = s === 'Left' ? -1 : 1; // mening o'ng tomonimga
     if (low) {
       // belidan: kaftlar orqasida
-      other.pos(s === 'Left' ? 'Spine1' : 'Spine2', a1).addScaledVector(f2, -0.125).addScaledVector(r1, o * 0.075);
+      if (other.thick) other.pos(s === 'Left' ? 'Spine' : 'Spine1', a1).addScaledVector(f2, -0.135).addScaledVector(r1, o * 0.1).addScaledVector(UP, s === 'Left' ? 0.0 : 0.05);
+      else other.pos(s === 'Left' ? 'Spine1' : 'Spine2', a1).addScaledVector(f2, -0.125).addScaledVector(r1, o * 0.075);
       me.reach(s, a1, a2.copy(r1).multiplyScalar(o).addScaledVector(UP, -0.35), w);
       me.orientHand(s, a2.copy(r1).multiplyScalar(-o).addScaledVector(UP, 0.15), a3.copy(f2), w);
+    } else if (other.thick && hug >= kiss) {
+      // kaftlar uning yuqori bilagida (yelkaga yaqin), barmoqlar orqaga
+      const os = s === 'Left' ? 'Right' : 'Left';
+      other.pos(os + 'ForeArm', a2);
+      other.pos(os + 'Arm', a1).lerp(a2, 0.3).addScaledVector(r1, o * 0.082).addScaledVector(f1, -0.055).addScaledVector(UP, 0.02);
+      me.reach(s, a1, a2.copy(r1).multiplyScalar(o).addScaledVector(UP, -0.5), w);
+      me.orientHand(s, a2.copy(f1).addScaledVector(UP, 0.35).addScaledVector(r1, -o * 0.32), a3.copy(r1).multiplyScalar(-o), w);
     } else {
       // yelka ustidan bo'yin orqasiga
       other.pos('Neck', a1).addScaledVector(f2, other.thick ? -0.115 : -0.085).addScaledVector(r1, o * (other.thick ? 0.095 : 0.075)).addScaledVector(UP, other.thick ? 0.05 : -0.015);

@@ -60,7 +60,7 @@ def verify_token(token: str):
             token, config.JWT_SECRET, algorithms=[config.JWT_ALGORITHM]
         )
         # O'yin tokeni (parolsiz, initData bilan olingan) messenjerga kirita olmasin
-        if payload.get("scope") == "game":
+        if payload.get("scope"):  # "game" yoki "game_ticket"
             return None
         return payload.get("chat_id")
     except JWTError:
@@ -108,20 +108,36 @@ def verify_telegram_init_data(init_data: str, bot_token: str, max_age: Optional[
 GAME_TOKEN_HOURS = 12
 
 
-def create_game_token(chat_id: int) -> str:
+def create_game_token(chat_id: int, room: Optional[str] = None, sid: Optional[str] = None, seconds: Optional[int] = None) -> str:
     """O'yin uchun JWT (scope=game). Messenjer tokenidan alohida: o'yinga parol so'ralmaydi,
-    chunki kirish Telegram imzolagan initData bilan tasdiqlanadi."""
-    expire = datetime.utcnow() + timedelta(hours=GAME_TOKEN_HOURS)
+    chunki kirish Telegram imzolagan initData bilan tasdiqlanadi.
+    room va sid: brauzerda xona paroli bilan olingan token (faqat shu xona, seans bekor qilinsa ishlamaydi)."""
+    expire = datetime.utcnow() + (timedelta(seconds=seconds) if seconds else timedelta(hours=GAME_TOKEN_HOURS))
     payload = {"chat_id": chat_id, "scope": "game", "exp": expire, "jti": uuid.uuid4().hex}
+    if sid:
+        payload.update(room=room, sid=sid)
     return jwt.encode(payload, config.JWT_SECRET, algorithm=config.JWT_ALGORITHM)
 
 
-def verify_game_token(token: str):
-    """O'yin tokenini tekshiradi: chat_id yoki None"""
+def create_room_ticket(room: str, minutes: int = 10) -> str:
+    """Parol to'g'ri kiritilgani haqida qisqa muddatli chipta: faqat ism tanlash uchun"""
+    return jwt.encode({"scope": "game_ticket", "room": room, "exp": datetime.utcnow() + timedelta(minutes=minutes)}, config.JWT_SECRET, algorithm=config.JWT_ALGORITHM)
+
+
+def verify_room_ticket(ticket: str) -> Optional[str]:
+    try:
+        p = jwt.decode(ticket, config.JWT_SECRET, algorithms=[config.JWT_ALGORITHM])
+        return p.get("room") if p.get("scope") == "game_ticket" else None
+    except Exception:
+        return None
+
+
+def verify_game_token(token: str) -> Optional[dict]:
+    """O'yin tokenini tekshiradi: {chat_id, room?, sid?} yoki None. sid bo'lsa, seansni bazadan tekshirish shart"""
     try:
         payload = jwt.decode(token, config.JWT_SECRET, algorithms=[config.JWT_ALGORITHM])
         if payload.get("scope") != "game":
             return None
-        return payload.get("chat_id")
+        return payload if payload.get("chat_id") else None
     except Exception:
         return None

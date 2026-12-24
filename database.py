@@ -207,6 +207,23 @@ CREATE TABLE IF NOT EXISTS invites (
 SQL_INVITES_INDEX = "CREATE INDEX IF NOT EXISTS invites_room_idx ON invites (room_id)"
 
 
+# Brauzerda birga o'ynash: xona paroli (faqat hash), 24 soatlik muddat va seanslar.
+# expires_at NULL — bu yangilanishdan oldingi xonalar: avvalgidek ishlaydi.
+SQL_GAME_PAROL = [
+    "ALTER TABLE game_rooms ADD COLUMN IF NOT EXISTS parol_hash TEXT",
+    "ALTER TABLE game_rooms ADD COLUMN IF NOT EXISTS expires_at TIMESTAMP",
+    """CREATE TABLE IF NOT EXISTS game_sessions (
+        id TEXT PRIMARY KEY,
+        room_id TEXT NOT NULL REFERENCES game_rooms(id) ON DELETE CASCADE,
+        chat_id BIGINT NOT NULL REFERENCES users(chat_id) ON DELETE CASCADE,
+        revoked BOOLEAN NOT NULL DEFAULT FALSE,
+        created_at TIMESTAMP NOT NULL DEFAULT NOW()
+    )""",
+    # bir ismga bitta qurilma: ikki kishi bir vaqtda bosganda ham faqat bittasi o'tadi
+    "CREATE UNIQUE INDEX IF NOT EXISTS game_sessions_band_uniq ON game_sessions (room_id, chat_id) WHERE NOT revoked",
+]
+
+
 # Iqtisod (GAME_SPEC 5, 8): pul faqat serverda; har o'zgarish transactions'ga yoziladi
 SQL_PLAYERS_ECON = [
     "ALTER TABLE players ADD COLUMN IF NOT EXISTS hunger INTEGER NOT NULL DEFAULT 80",
@@ -315,6 +332,8 @@ class Database:
             await conn.execute(SQL_PLAYERS_SIG_INDEX)
             await conn.execute(SQL_CREATE_GAME_ROOMS)
             await conn.execute(SQL_CREATE_INVITES)
+            for q in SQL_GAME_PAROL:
+                await conn.execute(q)
             await conn.execute(SQL_INVITES_INDEX)
             for q in SQL_PLAYERS_ECON:
                 await conn.execute(q)
@@ -789,27 +808,63 @@ class Database:
             except asyncpg.UniqueViolationError as e:
                 raise AvatarTaken() from e
 
-    async def create_room_invite(self, room_id, from_chat, to_chat, ttl_seconds=300):
-        """Yangi xona + taklif. Shu juftlikdagi eski kutilayotgan takliflar bekor qilinadi."""
+    async def create_room_invite(self, room_id, from_chat, to_chat, ttl_seconds=300, parol_hash=None):
+        """Yangi xona + taklif. Shu juftlikning (kim taklif qilganidan qat'i nazar) eski xonalari, takliflari va
+        seanslari bekor qilinadi. Qaytaradi: yopilgan eski xonalar ID lari."""
+        a, b = sorted((from_chat, to_chat))
         async with self.pool.acquire() as conn:
             async with conn.transaction():
+                # ikkalasi bir vaqtda taklif qilsa ham bitta ochiq xona qolsin
+                await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", f"xona:{a}:{b}")
                 await conn.execute(
-                    "UPDATE invites SET status = 'cancelled' WHERE from_chat = $1 AND to_chat = $2 AND status = 'pending'",
-                    from_chat, to_chat,
+                    "UPDATE invites SET status = 'cancelled' WHERE LEAST(from_chat, to_chat) = $1 AND GREATEST(from_chat, to_chat) = $2 AND status = 'pending'",
+                    a, b,
+                )
+                old = [r["id"] for r in await conn.fetch(
+                    "UPDATE game_rooms SET status = 'closed' WHERE LEAST(player_a, player_b) = $1 AND GREATEST(player_a, player_b) = $2 AND status <> 'closed' RETURNING id",
+                    a, b,
+                )]
+                if old:
+                    await conn.execute("UPDATE game_sessions SET revoked = TRUE WHERE room_id = ANY($1::text[])", old)
+                await conn.execute(
+                    """INSERT INTO game_rooms (id, player_a, player_b, status, parol_hash, expires_at)
+                       VALUES ($1, $2, $3, 'waiting', $4, NOW() + make_interval(secs => $5))""",
+                    room_id, from_chat, to_chat, parol_hash, ttl_seconds,
                 )
                 await conn.execute(
-                    "INSERT INTO game_rooms (id, player_a, player_b, status) VALUES ($1, $2, $3, 'waiting')",
-                    room_id, from_chat, to_chat,
-                )
-                return await conn.fetchrow(
                     """INSERT INTO invites (from_chat, to_chat, room_id, status, expires_at)
-                       VALUES ($1, $2, $3, 'pending', NOW() + make_interval(secs => $4)) RETURNING *""",
+                       VALUES ($1, $2, $3, 'pending', NOW() + make_interval(secs => $4))""",
                     from_chat, to_chat, room_id, ttl_seconds,
                 )
+                return old
 
     async def get_room(self, room_id):
         async with self.pool.acquire() as conn:
-            return await conn.fetchrow("SELECT * FROM game_rooms WHERE id = $1", room_id)
+            # qoldi: necha soniyadan keyin eskiradi (NULL — muddatsiz eski xona)
+            return await conn.fetchrow("SELECT *, EXTRACT(EPOCH FROM expires_at - NOW())::float8 AS qoldi FROM game_rooms WHERE id = $1", room_id)
+
+    async def create_game_session(self, sid, room_id, chat_id) -> bool:
+        """Ism band bo'lsa False"""
+        async with self.pool.acquire() as conn:
+            r = await conn.fetchrow(
+                "INSERT INTO game_sessions (id, room_id, chat_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING id",
+                sid, room_id, chat_id,
+            )
+            return r is not None
+
+    async def get_game_session(self, sid):
+        async with self.pool.acquire() as conn:
+            return await conn.fetchrow("SELECT * FROM game_sessions WHERE id = $1", sid)
+
+    async def busy_game_names(self, room_id):
+        async with self.pool.acquire() as conn:
+            return {r["chat_id"] for r in await conn.fetch("SELECT chat_id FROM game_sessions WHERE room_id = $1 AND NOT revoked", room_id)}
+
+    async def revoke_game_session(self, sid, chat_id):
+        """Faqat o'z seansini bekor qiladi. Qaytaradi: xona ID si yoki None (topilmadi, boshqaniki)"""
+        async with self.pool.acquire() as conn:
+            r = await conn.fetchrow("UPDATE game_sessions SET revoked = TRUE WHERE id = $1 AND chat_id = $2 RETURNING room_id", sid, chat_id)
+            return r["room_id"] if r else None
 
     async def get_invite(self, room_id):
         async with self.pool.acquire() as conn:

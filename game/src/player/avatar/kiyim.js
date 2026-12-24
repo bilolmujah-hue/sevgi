@@ -159,7 +159,25 @@ function createSkirt(bones, skel) {
   const NP = chains[0].rest.length;
   const side = chains.map((c, k) => c.rest.map((p, j) => p.distanceTo(chains[(k + 1) % NC].rest[j])));
   const LEGS = ['Left', 'Right'];
-  const seg = LEGS.flatMap((s) => [{ a: `${s}UpLeg`, b: `${s}Leg`, r0: 0.098, r1: 0.072 }, { a: `${s}Leg`, b: `${s}Foot`, r0: 0.07, r1: 0.05 }]).map((x) => ({ ...x, a: at(x.a), b: at(x.b), A: V(), B: V(), D: V(), L: 1 }));
+  const seg = LEGS.flatMap((s) => [{ a: `${s}UpLeg`, b: `${s}Leg`, r0: 0.105, r1: 0.092 }, { a: `${s}Leg`, b: `${s}Foot`, r0: 0.09, r1: 0.07 }]).map((x) => ({ ...x, a: at(x.a), b: at(x.b), A: V(), B: V(), D: V(), L: 1 }));
+  // o'tirganda va yotganda yubka oyoqlarga ergashadi: har nuqta son/boldir suyagiga oldindan bog'langan
+  const follow = LEGS.flatMap((s) => [`${s}UpLeg`, `${s}Leg`]).map((n) => {
+    const i = skel.bones.findIndex((b) => b.name === `mixamorig${n}`);
+    return { bone: at(n), inv: skel.boneInverses[i].clone().multiply(hipInv.clone().invert()), M: new THREE.Matrix4(), p: V().setFromMatrixPosition(hipInv.clone().multiply(skel.boneInverses[i].clone().invert())) };
+  });
+  const legX = V().subVectors(follow[0].p, follow[2].p); // o'ngdan chapga
+  const legC = V().addVectors(follow[0].p, follow[2].p).multiplyScalar(0.5);
+  const down = V().subVectors(follow[1].p, follow[0].p).normalize();
+  const thigh = follow[1].p.distanceTo(follow[0].p);
+  const sm = (a, b, x) => { const k = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+  for (const c of chains) c.w = c.rest.map((p) => {
+    const d = V().subVectors(p, legC);
+    const l = sm(-0.45, 0.45, d.dot(legX) / legX.lengthSq());
+    const t = d.dot(down);
+    const k = sm(thigh - 0.05, thigh + 0.05, t); // tizzadan past
+    const h = 1 - sm(-0.02, 0.12, t); // bel qismi son suyagida qoladi
+    return [l * (1 - k), l * k, (1 - l) * (1 - k), (1 - l) * k, h];
+  });
   const HM = new THREE.Matrix4();
   const hq = new THREE.Quaternion();
   const hs = V();
@@ -173,9 +191,14 @@ function createSkirt(bones, skel) {
   const lastQ = new THREE.Quaternion();
   let t0 = 0;
   let started = false;
+  /** Oyoq turtkisi qo'shni burmalarga ham o'tadi: mato yaxlit ko'tariladi, lentalarga ajralmaydi */
+  function push(k, j, d) {
+    chains[k].p[j].addScaledVector(chains[k].o, d);
+    for (const [i, w] of [[1, 0.7], [2, 0.3]])
+      for (const n of [chains[(k + i) % NC], chains[(k + NC - i) % NC]]) if (n.o.dot(chains[k].o) > 0) n.p[j].addScaledVector(n.o, d * w * 0.5);
+  }
   function solve(dt, sc) {
     let sit = 0;
-    let seat = 0;
     for (const s of seg) {
       s.A.setFromMatrixPosition(s.a.matrixWorld);
       s.B.setFromMatrixPosition(s.b.matrixWorld);
@@ -183,7 +206,6 @@ function createSkirt(bones, skel) {
       s.L = s.D.lengthSq() || 1e-6;
     }
     for (const s of [seg[0], seg[2]]) sit = Math.max(sit, 1 - Math.abs(s.D.y) / Math.sqrt(s.L));
-    seat = Math.min(seg[0].A.y, seg[2].A.y, seg[0].B.y, seg[2].B.y) - 0.1 * sc;
     const sitting = sit > 0.6;
     for (const c of chains) {
       for (let j = 0; j < NP; j++) c.r[j].copy(c.rest[j]).applyMatrix4(HM);
@@ -191,8 +213,23 @@ function createSkirt(bones, skel) {
       c.o.y = 0;
       c.o.normalize();
     }
+    if (sitting) {
+      for (const f of follow) f.M.multiplyMatrices(f.bone.matrixWorld, f.inv);
+      const e = 1 - Math.pow(1e-6, dt);
+      for (const c of chains)
+        for (let j = 0; j < NP; j++) {
+          const w = c.w[j];
+          d1.set(0, 0, 0);
+          for (let i = 0; i < 4; i++) if (w[i] > 0) d1.addScaledVector(d0.copy(c.rest[j]).applyMatrix4(follow[i].M), w[i]);
+          d1.lerp(c.r[j], w[4]);
+          c.q[j].copy(c.p[j]);
+          if (j) c.p[j].lerp(d1, e);
+          else c.p[j].copy(c.r[0]);
+        }
+      return;
+    }
     const damp = Math.pow(0.06, dt);
-    const stiff = 1 - Math.pow(sitting ? 0.6 : 0.012, dt);
+    const stiff = 1 - Math.pow(0.012, dt);
     for (const c of chains) {
       c.p[0].copy(c.r[0]);
       for (let j = 1; j < NP; j++) {
@@ -205,7 +242,7 @@ function createSkirt(bones, skel) {
         p.lerp(c.r[j], stiff * (1 - (0.55 * j) / NP));
       }
     }
-    for (let it = 0; it < 4; it++) {
+    for (let it = 0; it < 5; it++) {
       for (let k = 0; k < NC; k++) {
         const c = chains[k];
         const n = chains[(k + 1) % NC];
@@ -225,29 +262,29 @@ function createSkirt(bones, skel) {
             const u = THREE.MathUtils.clamp(tmp.subVectors(c.p[j], s.A).dot(s.D) / s.L, 0, 1);
             const R = (s.r0 + (s.r1 - s.r0) * u) * sc;
             tmp.copy(s.A).addScaledVector(s.D, u).sub(c.p[j]).negate(); // o'qdan nuqtaga
-            const flat = 1 - Math.abs(s.D.y) / Math.sqrt(s.L);
-            if (flat > 0.6) {
-              // o'tirgan: son ustida yotadi
-              const e = tmp.length() || 1e-6;
-              if (e >= R || c.o.dot(s.D) < 0) continue;
-              if (tmp.y < 0) c.p[j].y += R - tmp.y;
-              else c.p[j].addScaledVector(tmp, (R - e) / e);
-              continue;
-            }
             const n0 = tmp.dot(c.o);
             const lat = tmp.addScaledVector(c.o, -n0).length();
             if (lat < R) {
               const need = Math.sqrt(R * R - lat * lat);
-              if (n0 < need && n0 > -0.3 * sc) c.p[j].addScaledVector(c.o, need - n0);
+              if (n0 < need && n0 > -0.3 * sc) push(k, j, need - n0);
+            }
+            // ikki nuqta o'rtasi: tizza va boldir mato bo'lagini teshmasin
+            mid.addVectors(c.p[j], c.p[j - 1]).multiplyScalar(0.5);
+            const um = THREE.MathUtils.clamp(tmp.subVectors(mid, s.A).dot(s.D) / s.L, 0, 1);
+            const Rm = (s.r0 + (s.r1 - s.r0) * um) * sc;
+            tmp.copy(s.A).addScaledVector(s.D, um).sub(mid).negate();
+            const nm = tmp.dot(c.o);
+            const lm = tmp.addScaledVector(c.o, -nm).length();
+            if (lm < Rm) {
+              const need = Math.sqrt(Rm * Rm - lm * lm) - nm;
+              if (need > 0 && nm > -0.3 * sc) {
+                push(k, j, need);
+                if (j > 1) push(k, j - 1, need);
+              }
             }
           }
-          if (sitting && c.p[j].y < seat) {
-            const m = seg[0];
-            const u = tmp.subVectors(c.p[j], m.A).dot(m.D) / m.L;
-            if (u < 0.86) c.p[j].y = seat;
-          }
         }
-        for (let j = 1; j < NP; j++) {
+        for (let j = 1; j < NP && it < 4; j++) { // oxirgi so'z to'qnashuvniki: oyoq matodan chiqmasin
           tmp.subVectors(c.p[j], c.p[j - 1]);
           const l = tmp.length() || 1e-6;
           c.p[j].copy(c.p[j - 1]).addScaledVector(tmp, (c.len[j - 1] * sc) / l);

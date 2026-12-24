@@ -12,6 +12,7 @@ class FakeDB:
         self.players = {}
         self.rooms = {}
         self.invites = []
+        self.sessions = {}
         self.blocks = set()
         self.transactions = []
         self.jobs = []
@@ -42,18 +43,48 @@ class FakeDB:
         return (chat_id, blocked_chat) in self.blocks
 
     # ---- xonalar va takliflar
-    async def create_room_invite(self, room_id, from_chat, to_chat, ttl_seconds=300):
+    async def create_room_invite(self, room_id, from_chat, to_chat, ttl_seconds=300, parol_hash=None):
+        pair = {from_chat, to_chat}
+        old = [r["id"] for r in self.rooms.values() if {r["player_a"], r["player_b"]} == pair and r["status"] != "closed"]
+        for rid in old:
+            self.rooms[rid]["status"] = "closed"
+        for s in self.sessions.values():
+            if s["room_id"] in old:
+                s["revoked"] = True
         for inv in self.invites:
-            if inv["from_chat"] == from_chat and inv["to_chat"] == to_chat and inv["status"] == "pending":
+            if {inv["from_chat"], inv["to_chat"]} == pair and inv["status"] == "pending":
                 inv["status"] = "cancelled"
-        self.rooms[room_id] = {"id": room_id, "player_a": from_chat, "player_b": to_chat, "status": "waiting"}
+        self.rooms[room_id] = {"id": room_id, "player_a": from_chat, "player_b": to_chat, "status": "waiting", "parol_hash": parol_hash, "expires_at": datetime.now() + timedelta(seconds=ttl_seconds)}
         now = datetime.now()
         inv = {"id": len(self.invites) + 1, "from_chat": from_chat, "to_chat": to_chat, "room_id": room_id, "status": "pending", "created_at": now, "expires_at": now + timedelta(seconds=ttl_seconds)}
         self.invites.append(inv)
-        return inv
+        return old
 
     async def get_room(self, room_id):
-        return self.rooms.get(room_id)
+        r = self.rooms.get(room_id)
+        if not r:
+            return None
+        exp = r.get("expires_at")
+        return {"parol_hash": None, **r, "qoldi": (exp - datetime.now()).total_seconds() if exp else None}
+
+    async def create_game_session(self, sid, room_id, chat_id):
+        if any(s["room_id"] == room_id and s["chat_id"] == chat_id and not s["revoked"] for s in self.sessions.values()):
+            return False
+        self.sessions[sid] = {"id": sid, "room_id": room_id, "chat_id": chat_id, "revoked": False}
+        return True
+
+    async def get_game_session(self, sid):
+        return self.sessions.get(sid)
+
+    async def busy_game_names(self, room_id):
+        return {s["chat_id"] for s in self.sessions.values() if s["room_id"] == room_id and not s["revoked"]}
+
+    async def revoke_game_session(self, sid, chat_id):
+        s = self.sessions.get(sid)
+        if not s or s["chat_id"] != chat_id:
+            return None
+        s["revoked"] = True
+        return s["room_id"]
 
     async def get_invite(self, room_id):
         for inv in reversed(self.invites):

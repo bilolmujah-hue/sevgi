@@ -29,8 +29,8 @@ ws.onmessage = (ev) => {
     if (m.act === 'hug' || m.act === 'kiss') {
       const [x, , z] = bot.me.p;
       const dx = x - bot.p[0], dz = z - bot.p[2], l = Math.hypot(dx, dz) || 1;
-      const d = [dx / l, dz / l], g = m.act === 'hug' ? 0.28 : 0.3;
-      bot.p = [(x + bot.p[0]) / 2 - (d[0] * g) / 2 - d[1] * 0.1, bot.p[1], (z + bot.p[2]) / 2 - (d[1] * g) / 2 + d[0] * 0.1];
+      const d = [dx / l, dz / l], g = m.act === 'hug' ? 0.33 : 0.3, sd = m.act === 'hug' ? 0.015 : 0.1;
+      bot.p = [(x + bot.p[0]) / 2 - (d[0] * g) / 2 - d[1] * sd, bot.p[1], (z + bot.p[2]) / 2 - (d[1] * g) / 2 + d[0] * sd];
       bot.r = Math.atan2(d[0], d[1]);
       bot.a = m.act;
     } else if (m.act === 'hold') Object.assign(bot, { a: 'hold:0', follow: true });

@@ -158,9 +158,10 @@ def _inside(x, z):
 
 async def _room_info(me: int, room_id: Optional[str]):
     """(host, partner): birga o'ynaganda uy egasi — taklif qilgan (player_a). Aks holda o'zi"""
+    game_api.check_token_room(room_id)
     if room_id:
         r = await _db().get_room(room_id)
-        if r and me in (r["player_a"], r["player_b"]) and r["status"] != "closed":
+        if game_api.room_alive(r) and me in (r["player_a"], r["player_b"]):
             partner = r["player_b"] if r["player_a"] == me else r["player_a"]
             return (r["player_a"] if r["status"] == "active" else me), partner
     return me, None

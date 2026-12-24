@@ -124,19 +124,21 @@ Qoida: tasdiq kutilmaydi; har qadam commit, har bo'lim push; oxirida PR (merge v
 - [x] 52 rasm ko'rildi, `game/docs/3d/namuna/ROYXAT.md`
 
 **1. Juftlik**
-- [ ] 1.1 Yigit yuzi 01–04, 29, 30 dan; mo'ylov qatlami; jag' chizig'i
-- [ ] 1.2 Yigit sochi (38 atlas; shakl 02, 04, 36)
-- [ ] 1.3 Qiz yuzi 32–34, 07–08; sochi (39 atlas, tugun, chakka tolalari)
-- [ ] 1.4 Qiz tanasi: sviter, plisse yubka (tebranadi), krossovka
-- [ ] 1.5 Ifodalar: ko'z pirpiratish, yumish, yopiq labli tabassum
-- [ ] 1.6 Quchoqlash (28), qo'l ushlash, o'pish, divan, uxlash
-- [ ] 1.7 Shkafda 6 obraz; yangi juftlik oddiy o'yinda (bayroqsiz)
+- [x] 1.1 Yigit yuzi 01–04, 29, 30 dan; mo'ylov qatlami; jag' chizig'i
+- [x] 1.2 Yigit sochi (38 atlas; shakl 02, 04, 36)
+- [x] 1.3 Qiz yuzi 32–34, 07–08; sochi (39 atlas, tugun, chakka tolalari)
+- [x] 1.4 Qiz tanasi: sviter, plisse yubka (tebranadi), krossovka
+- [x] 1.5 Ifodalar: ko'z pirpiratish, yumish, yopiq labli tabassum
+- [x] 1.6 Quchoqlash (28), qo'l ushlash, o'pish, divan, uxlash
+- [x] 1.7 Shkafda 6 obraz; yangi juftlik oddiy o'yinda (bayroqsiz)
 
 **4. Brauzerda birga o'ynash**
-- [ ] 4.1 Server: xona, parol hash, seans, chegara, "Bu men emas", testlar
-- [ ] 4.2 Bot va messenjer: havola, parol, nusxalash
-- [ ] 4.3 O'yin: kirish sahifasi, kutish, qayta ulanish
-- [ ] 4.4 Ikki brauzerda oxirigacha sinov
+- [x] 4.1 Server: xona, parol hash, seans, chegara, "Bu men emas", testlar
+- [x] 4.2 Bot va messenjer: havola, parol, nusxalash
+- [x] 4.3 O'yin: kirish sahifasi, kutish, qayta ulanish
+- [x] 4.4 Ikki brauzerda oxirigacha sinov
+
+Izoh (1 va 4): uxlash pozasi yangi modelda alohida kadr bilan tekshirilmagan (3.5 da). Haqiqiy Telegram bot bilan sinalmagan: bot xabari lokal dev serverda, SQL esa xotiradagi PostgreSQL (PGlite) da tekshirildi.
 
 **2. Ko'cha**
 - [ ] 2.1 Choksiz teksturalar (yo'lak, g'isht, asfalt) + normal/roughness

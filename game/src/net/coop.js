@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { coupleLean, coupleArms, kissCheek, holdHands, GESTURES } from '../player/alive.js';
-import { API_URL, getSession } from './api.js';
+import { API_URL, getSession, forgetRoom, sessionAlive } from './api.js';
 
 // Birga o'ynash: xona, WebSocket, sherikni ko'rsatish (interpolyatsiya) va rozilik bilan
 // juftlik harakatlari.
@@ -102,8 +102,8 @@ export function createCoop(deps) {
   function connect() {
     if (!room || closedForGood) return;
     const s = getSession();
-    const url = `${API_URL.replace(/^http/, 'ws')}/api/game/ws?token=${encodeURIComponent(s.token)}&room=${encodeURIComponent(room.room_id)}`;
-    ws = new WebSocket(url);
+    const url = `${API_URL.replace(/^http/, 'ws')}/api/game/ws?room=${encodeURIComponent(room.room_id)}`;
+    ws = new WebSocket(url, ['sevgi', s.token]); // token manzilda emas: server logiga tushmasin
     ws.onopen = () => {
       retry = 0;
     };
@@ -116,9 +116,18 @@ export function createCoop(deps) {
       }
       onMessage(m);
     };
-    ws.onclose = (e) => {
+    ws.onclose = async (e) => {
       ws = null;
       setPartnerOnline(false);
+      if (closedForGood) return;
+      // seans bekor qilingan ("Bu men emas") yoki xona yopilgan: ulanish rad etilsa brauzer faqat 1006 ko'rsatadi
+      if (s.room && (e.code === 4010 || (e.code !== 4009 && (await sessionAlive()) === false))) {
+        closedForGood = true;
+        forgetRoom();
+        ui.toast(e.code === 4010 ? 'Bu qurilma o\'yindan chiqarildi' : 'Xona yopilgan: yangi taklif yuborilgan yoki muddati tugagan', 4000);
+        setTimeout(() => location.reload(), 2500);
+        return;
+      }
       if (e.code === 4001 || e.code === 4003) {
         closedForGood = true;
         ui.toast("Xona yopilgan. Yolg'iz davom etasiz", 4000);
@@ -165,7 +174,7 @@ export function createCoop(deps) {
       case 'expired':
         ui.hideWaiting();
         closedForGood = true;
-        ui.toast("Taklifga 5 daqiqada javob bo'lmadi. Yolg'iz davom etasiz", 5000);
+        ui.toast("Taklif muddati tugadi. Yolg'iz davom etasiz", 5000);
         break;
       case 's':
         if (Array.isArray(m.p) && m.p.length === 3) {
@@ -274,13 +283,13 @@ export function createCoop(deps) {
     const them = pState.position;
     if (name === 'hug' || name === 'kiss' || name === 'dance') {
       // Uchrashuv nuqtasi ikkala tomonda bir xil hisoblanadi (o'rtadan teng masofada)
-      const gap = name === 'dance' ? 1.1 : name === 'hug' ? 0.28 : 0.3; // tanalar tegib turadi, kesishmaydi
+      const gap = name === 'dance' ? 1.1 : name === 'hug' ? (deps.getMyCharacter().hugGap ?? 0.28) : 0.3; // tanalar tegib turadi, kesishmaydi
       const dir = new THREE.Vector3().subVectors(them, me).setY(0);
       if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1);
       dir.normalize();
       const mid = new THREE.Vector3().addVectors(me, them).multiplyScalar(0.5);
       const target = mid.clone().addScaledVector(dir, -gap / 2);
-      if (name !== 'dance') target.add(new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(deps.getMyCharacter().hugSide ?? 0.045)); // har kim o'z o'ngiga: boshlar yonma-yon
+      if (name !== 'dance') target.add(new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(name === 'hug' && deps.getMyCharacter().hugGap ? 0.015 : (deps.getMyCharacter().hugSide ?? 0.045))); // har kim o'z o'ngiga: boshlar yonma-yon
       player.teleport({ x: target.x, y: me.y, z: target.z });
       player.setYaw(Math.atan2(dir.x, dir.z));
       if (name === 'dance') {
@@ -461,11 +470,14 @@ export function createCoop(deps) {
       coupleLean(other, { ...theirs, tall: !tall });
       if (tall) kissCheek(me, other, mine.kiss);
       else kissCheek(other, me, theirs.kiss);
+      // avval belidan quchgan, keyin ikkinchisi: kafti uning (endi joyida turgan) bilagiga qo'yiladi
+      if (!tall) coupleArms(other, me, { ...theirs, low: true });
       coupleArms(me, other, { ...mine, low: tall });
-      coupleArms(other, me, { ...theirs, low: !tall });
+      if (tall) coupleArms(other, me, { ...theirs, low: false });
       const hold = Math.min(weights.hold, pWeights.hold);
       if (hold > 0.01) holdHands(me, other, hold, lead);
-      look = d < 4.5 && Math.max(mine.hug, mine.kiss, theirs.hug, theirs.kiss) < 0.1 && !deps.vehicles?.occupied;
+      const faceHug = me.thick && other.thick; // yuzma-yuz quchoq: bir-biriga qarab turadi
+      look = d < 4.5 && Math.max(faceHug ? 0 : mine.hug, mine.kiss, faceHug ? 0 : theirs.hug, theirs.kiss) < 0.1 && !deps.vehicles?.occupied;
       if (look) {
         other.pos('Head', _head).y += 0.06;
         me.pos('Head', _head2).y += 0.06;

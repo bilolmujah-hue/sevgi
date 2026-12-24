@@ -7,16 +7,18 @@ O'yin tokeni messenjer API'siga kirita olmaydi (auth.verify_token uni rad etadi)
 """
 
 import asyncio
+import contextvars
 import json
 import os
 import secrets
 import time
 from typing import Any, Callable, Dict, Optional
 
-from fastapi import APIRouter, Header, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 
-from auth import create_game_token, verify_game_token, verify_telegram_init_data, verify_token
+import game_parol
+from auth import create_game_token, create_room_ticket, verify_game_token, verify_room_ticket, verify_telegram_init_data, verify_token
 from config import config
 from database import db, AvatarTaken
 from game_avatar import AvatarError, avatar_signature, validate_avatar, with_defaults
@@ -32,13 +34,46 @@ class AvatarRequest(BaseModel):
     avatar: Dict[str, Any]
 
 
+# Xona paroli bilan olingan token qaysi xonaga tegishli (so'rov davomida). None — Telegram orqali kirgan
+_token_room: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("token_room", default=None)
+
+
+def room_alive(r) -> bool:
+    if not r or r["status"] == "closed":
+        return False
+    qoldi = r["qoldi"]
+    return qoldi is None or qoldi > 0
+
+
+def check_token_room(room_id: Optional[str]):
+    """Parol bilan olingan token boshqa xonada ishlamaydi"""
+    tr = _token_room.get()
+    if tr and room_id and room_id != tr:
+        raise HTTPException(status_code=403, detail="Bu xonaga kira olmaysiz")
+
+
+async def token_owner(token: str) -> Optional[dict]:
+    """Token egasi yoki None. Xona seansi bo'lsa: bekor qilinmagan va xona hali ochiq bo'lishi shart"""
+    p = verify_game_token(token)
+    if not p:
+        return None
+    if p.get("sid"):
+        s = await db.get_game_session(p["sid"])
+        if not s or s["revoked"] or s["chat_id"] != p["chat_id"] or s["room_id"] != p.get("room"):
+            return None
+        if not room_alive(await db.get_room(s["room_id"])):
+            return None
+    return p
+
+
 async def game_user(authorization: Optional[str] = Header(None)) -> int:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Token yo'q")
-    chat_id = verify_game_token(authorization[7:])
-    if not chat_id:
+    p = await token_owner(authorization[7:])
+    if not p:
         raise HTTPException(status_code=401, detail="Token yaroqsiz yoki muddati o'tgan")
-    return chat_id
+    _token_room.set(p.get("room"))
+    return p["chat_id"]
 
 
 CLOTH_FIELDS = ("top", "bottom", "bottomType", "shoes", "glasses", "watch", "bag", "doppi", "romol", "outer", "outerColor", "topStyle", "bottomStyle", "shoeStyle", "obraz")
@@ -106,7 +141,7 @@ async def put_avatar(data: AvatarRequest, authorization: Optional[str] = Header(
 # BIRGA O'YNASH: taklif → qabul → bitta xona (faqat taklif qilingan 2 kishi)
 # ======================================================================
 
-INVITE_TTL = 300  # 5 daqiqa
+INVITE_TTL = 24 * 3600  # xona, parol va taklif 24 soat amal qiladi
 # BotFather /newapp da ochilgan Mini App qisqa nomi. Berilmasa t.me/<bot>/<nom> havolasi umuman
 # ishlatilmaydi (aks holda Telegram "Bot application not found" deydi): taklif web_app tugmasi bilan.
 GAME_APP_SHORT_NAME = (os.environ.get("GAME_APP_SHORT_NAME") or "").strip()
@@ -170,8 +205,10 @@ def _invite_keyboard(links: dict, text: str):
     from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
     rows = []
     if links["web"]:
-        # asosiy yo'l: web_app tugmasi (shaxsiy chatda imzolangan initData bilan ochiladi)
-        rows.append([InlineKeyboardButton(text=text, web_app=WebAppInfo(url=links["web"]))])
+        # asosiy yo'l: oddiy havola (brauzerda ochiladi, xona paroli so'raladi)
+        rows.append([InlineKeyboardButton(text=text, url=links["web"])])
+        # zaxira: Telegram ichida (imzolangan initData bilan, parolsiz)
+        rows.append([InlineKeyboardButton(text="📲 Telegram ichida ochish", web_app=WebAppInfo(url=links["web"]))])
     if links["tme"]:
         rows.append([InlineKeyboardButton(text="📲 Mini App havolasi", url=links["tme"])])
     return InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
@@ -186,18 +223,17 @@ async def _bot_send(chat_id: int, text: str, markup):
         return False
 
 
-async def _bot_invite_messages(from_chat: int, to_chat: int, from_name: str, to_name: str, links: dict):
-    """Ikkala tomonga ham bot xabari: taklif qilinganga — kirish tugmasi, taklif qiluvchiga — zaxira
-    tugma (messenjer o'yinni o'zi ocholmasa, shu tugma bilan xonaga kiradi)"""
+async def _bot_invite_messages(from_chat: int, to_chat: int, from_name: str, to_name: str, links: dict, parol: str):
+    """Ikkala tomonga bir xil havola va bir xil parol"""
     from html import escape
     await _bot_send(
         to_chat,
-        f"💌 <b>{escape(from_name)}</b> sizni Sevgi Shahri o'yiniga taklif qilmoqda.\nTaklif 5 daqiqa amal qiladi.",
+        f"💌 <b>{escape(from_name)}</b> sizni Sevgi Shahri o'yiniga taklif qilmoqda.\n\nParol: <code>{parol}</code>\nXona 24 soat ochiq.",
         _invite_keyboard(links, "🎮 O'yinga kirish"),
     )
     await _bot_send(
         from_chat,
-        f"🏠 Xona tayyor: <b>{escape(to_name)}</b> kutilmoqda.\nO'yin ochilmagan bo'lsa, shu tugma bilan kiring.",
+        f"🏠 Xona tayyor: <b>{escape(to_name)}</b> kutilmoqda.\n\nParol: <code>{parol}</code>\nXona 24 soat ochiq.",
         _invite_keyboard(links, "🎮 Xonaga kirish"),
     )
 
@@ -252,15 +288,20 @@ async def invite(data: InviteRequest, authorization: Optional[str] = Header(None
     me_user = await db.get_user(me)
     await db.ensure_player(me)
     await db.ensure_player(to)
-    room_id = secrets.token_urlsafe(9)  # startapp va URL uchun xavfsiz: A-Za-z0-9_-
-    await db.create_room_invite(room_id, me, to, INVITE_TTL)
+    room_id = secrets.token_urlsafe(16)  # 128 bit; startapp va URL uchun xavfsiz: A-Za-z0-9_-
+    parol = game_parol.yangi_parol()
+    for old in await db.create_room_invite(room_id, me, to, INVITE_TTL, await game_parol.hashla(parol)):
+        t = _expiry_tasks.pop(old, None)
+        if t:
+            t.cancel()
+        await hub.close_room(old)  # yangi taklif eskisini bekor qiladi
     links = await game_links(room_id)
     from_name = me_user["ism"] if me_user else "Do'stingiz"
-    await _notify_messenger(to, {"type": "game_invite", "room_id": room_id, "from_chat": me, "from_ism": from_name, "link": links["tme"], "web_url": links["web"], "ttl": INVITE_TTL})
-    await _bot_invite_messages(me, to, from_name, target["ism"] or "Sherigingiz", links)
+    await _notify_messenger(to, {"type": "game_invite", "room_id": room_id, "from_chat": me, "from_ism": from_name, "link": links["tme"], "web_url": links["web"], "parol": parol, "ttl": INVITE_TTL})
+    await _bot_invite_messages(me, to, from_name, target["ism"] or "Sherigingiz", links, parol)
     _expiry_tasks[room_id] = asyncio.create_task(_expire_later(room_id, me, to))
     # link: t.me Mini App havolasi (sozlangan bo'lsa), web_url: o'yin manzili ?room= bilan (har doim)
-    return {"success": True, "room_id": room_id, "link": links["tme"], "web_url": links["web"], "ttl": INVITE_TTL}
+    return {"success": True, "room_id": room_id, "link": links["tme"], "web_url": links["web"], "parol": parol, "ttl": INVITE_TTL}
 
 
 async def _decline(room_id: str, me: int):
@@ -284,13 +325,90 @@ async def decline_from_messenger(data: RoomRequest, authorization: Optional[str]
 
 @router.post("/room/decline")
 async def decline_from_game(data: RoomRequest, authorization: Optional[str] = Header(None)):
-    return await _decline(data.room_id, await game_user(authorization))
+    me = await game_user(authorization)
+    check_token_room(data.room_id)
+    return await _decline(data.room_id, me)
+
+
+# ---------------------------------------------------------------- brauzerdan kirish: xona paroli
+class ParolRequest(BaseModel):
+    room_id: str
+    parol: str
+
+
+class IsmRequest(BaseModel):
+    ticket: str
+    kim: int  # 0 — taklif qilgan, 1 — taklif qilingan
+
+
+async def _names(r) -> list:
+    band = await db.busy_game_names(r["id"])
+    out = []
+    for i, cid in enumerate((r["player_a"], r["player_b"])):
+        u = await db.get_user(cid)
+        out.append({"kim": i, "ism": (u["ism"] if u else None) or "O'yinchi", "band": cid in band})
+    return out
+
+
+@router.post("/parol/kirish")
+async def parol_kirish(data: ParolRequest, request: Request):
+    """1-qadam: parol. To'g'ri bo'lsa ikki ism va ism tanlash uchun chipta qaytadi"""
+    room_id = data.room_id[:64]
+    keys = [f"ip:{game_parol.mijoz_ip(request)}", f"xona:{room_id}"]
+    if not game_parol.urinish(keys):
+        raise HTTPException(status_code=429, detail=game_parol.KUTISH_MATN)
+    r = await db.get_room(room_id)
+    ok = await game_parol.togrimi(game_parol.tozala(data.parol[:64]), r["parol_hash"] if room_alive(r) else None)
+    if not ok:
+        raise HTTPException(status_code=403, detail=game_parol.XATO_MATN)
+    game_parol.urinish_togri(keys)
+    return {"ticket": create_room_ticket(room_id), "ismlar": await _names(r)}
+
+
+@router.post("/parol/ism")
+async def parol_ism(data: IsmRequest):
+    """2-qadam: "Siz kimsiz?". Bo'sh ism shu qurilmaga biriktiriladi va egasiga botdan xabar boradi"""
+    room_id = verify_room_ticket(data.ticket)
+    r = await db.get_room(room_id) if room_id else None
+    if not room_alive(r):
+        raise HTTPException(status_code=403, detail=game_parol.XATO_MATN)
+    if data.kim not in (0, 1):
+        raise HTTPException(status_code=400, detail="Ismni tanlang")
+    chat_id = r["player_b"] if data.kim else r["player_a"]
+    user = await db.get_user(chat_id)
+    if not user:
+        raise HTTPException(status_code=403, detail=game_parol.XATO_MATN)
+    sid = secrets.token_urlsafe(12)
+    if not await db.create_game_session(sid, room_id, chat_id):
+        raise HTTPException(status_code=409, detail=f"{user['ism']} nomi bilan boshqa qurilmadan kirilgan. Bu siz bo'lmasangiz, botdagi \"Bu men emas\" tugmasini bosing")
+    await db.ensure_player(chat_id)
+    from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+    await _bot_send(chat_id, "🎮 Siz o'yinga kirdingiz.\nBu siz bo'lmasangiz, pastdagi tugmani bosing: o'sha qurilma darhol chiqariladi.",
+                    InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="🚫 Bu men emas", callback_data=f"men_emas:{sid}")]]))
+    qoldi = int(r["qoldi"]) if r["qoldi"] is not None else INVITE_TTL
+    return {
+        "token": create_game_token(chat_id, room_id, sid, max(60, qoldi)),
+        "chat_id": chat_id,
+        "ism": user["ism"],
+        "avatar": _avatar_out(await db.get_player(chat_id)),
+        "room_id": room_id,
+    }
+
+
+async def men_emas(sid: str, chat_id: int) -> bool:
+    """Botdagi "Bu men emas": seans darhol bekor, ulanish uziladi, joy bo'shaydi"""
+    room_id = await db.revoke_game_session(sid, chat_id)
+    if not room_id:
+        return False
+    await hub.kick(room_id, chat_id, 4010, sid)
+    return True
 
 
 @router.post("/room/join")
 async def join_room(data: RoomRequest, authorization: Optional[str] = Header(None)):
     """O'yin havola (startapp=room_...) bilan ochilganda. Taklif qilingan odam kirsa = qabul."""
     me = await game_user(authorization)
+    check_token_room(data.room_id)
     room = await db.get_room(data.room_id)
     if not room or me not in (room["player_a"], room["player_b"]):
         raise HTTPException(status_code=403, detail="Bu xonaga kira olmaysiz")
@@ -298,7 +416,7 @@ async def join_room(data: RoomRequest, authorization: Optional[str] = Header(Non
     partner_id = room["player_b"] if me == room["player_a"] else room["player_a"]
     role = "inviter" if me == room["player_a"] else "invitee"
     status = room["status"]
-    if status == "closed":
+    if not room_alive(room):
         raise HTTPException(status_code=410, detail="Taklif muddati o'tgan, rad etilgan yoki xona yopilgan")
     if status == "waiting":
         if not inv or inv["status"] != "pending" or inv["is_expired"]:
@@ -314,7 +432,7 @@ async def join_room(data: RoomRequest, authorization: Optional[str] = Header(Non
     partner_player = await db.get_player(partner_id)
     expires_in = 0
     if status == "waiting" and inv:
-        expires_in = max(0, int(INVITE_TTL - (time.time() - inv["created_at"].timestamp())))
+        expires_in = max(0, int(room["qoldi"])) if room["qoldi"] is not None else INVITE_TTL
     return {
         "room_id": data.room_id,
         "role": role,
@@ -336,6 +454,7 @@ class RoomHub:
 
     def __init__(self):
         self.rooms: Dict[str, Dict[int, WebSocket]] = {}
+        self.sids: Dict[int, str] = {}  # id(ws) → seans (parol bilan kirgan bo'lsa)
 
     async def join(self, room_id: str, chat_id: int, ws: WebSocket):
         peers = self.rooms.setdefault(room_id, {})
@@ -359,6 +478,21 @@ class RoomHub:
                 await self._safe(ows, {"t": "presence", "online": False})
         if not peers:
             self.rooms.pop(room_id, None)
+
+    async def kick(self, room_id: str, chat_id: int, code: int, sid: Optional[str] = None):
+        """Ulanishni uzish. sid berilsa, faqat o'sha seans ulanishi (Telegram orqali kirgani qoladi)"""
+        ws = self.rooms.get(room_id, {}).get(chat_id)
+        if ws is None or (sid and self.sids.get(id(ws)) != sid):
+            return
+        await self.leave(room_id, chat_id, ws)  # sherik darhol "chiqdi" deb biladi
+        try:
+            await ws.close(code=code)
+        except Exception:
+            pass
+
+    async def close_room(self, room_id: str):
+        for chat_id in list(self.rooms.get(room_id, {})):
+            await self.kick(room_id, chat_id, 4003)
 
     async def send(self, room_id: str, chat_id: int, data: dict):
         ws = self.rooms.get(room_id, {}).get(chat_id)
@@ -386,16 +520,26 @@ hub = RoomHub()
 
 @router.websocket("/ws")
 async def game_ws(ws: WebSocket, token: str = "", room: str = ""):
-    chat_id = verify_game_token(token)
-    if not chat_id:
+    # yangi klient tokenni subprotokolda yuboradi: manzil (va server logi) da token ko'rinmaydi
+    proto = [x.strip() for x in ws.headers.get("sec-websocket-protocol", "").split(",")]
+    sub = "sevgi" if proto[0] == "sevgi" and len(proto) == 2 else None
+    p = await token_owner(proto[1] if sub else token)
+    if not p:
         await ws.close(code=4001)
         return
+    chat_id, sid = p["chat_id"], p.get("sid")
     r = await db.get_room(room) if room else None
-    if not r or chat_id not in (r["player_a"], r["player_b"]) or r["status"] == "closed":
+    if not room_alive(r) or chat_id not in (r["player_a"], r["player_b"]) or (sid and p["room"] != room):
         await ws.close(code=4003)  # begona kira olmaydi
         return
-    await ws.accept()
+    tugash = None if r["qoldi"] is None else time.monotonic() + r["qoldi"]
+    await ws.accept(subprotocol=sub)
+    if sid:
+        hub.sids[id(ws)] = sid
     await hub.join(room, chat_id, ws)
+    # tekshiruv bilan qo'shilish orasida seans bekor qilingan yoki xona yopilgan bo'lishi mumkin
+    if (sid and not await token_owner(proto[1] if sub else token)) or not room_alive(await db.get_room(room)):
+        await hub.kick(room, chat_id, 4010 if sid else 4003)
     window_start = time.monotonic()
     count = 0
     try:
@@ -404,6 +548,11 @@ async def game_ws(ws: WebSocket, token: str = "", room: str = ""):
             if len(text) > MAX_MSG_BYTES:
                 continue
             now = time.monotonic()
+            if tugash and now > tugash:
+                await ws.close(code=4003)  # xona 24 soatdan keyin yopiladi
+                break
+            if hub.rooms.get(room, {}).get(chat_id) is not ws:
+                break  # bekor qilingan yoki almashtirilgan ulanish: xabari sherikka o'tmaydi
             if now - window_start >= 1:
                 window_start, count = now, 0
             count += 1
@@ -423,4 +572,5 @@ async def game_ws(ws: WebSocket, token: str = "", room: str = ""):
     except Exception as e:
         print(f"⚠️ o'yin WS xato: {e}")
     finally:
+        hub.sids.pop(id(ws), None)
         await hub.leave(room, chat_id, ws)

@@ -376,6 +376,18 @@ async def maxfiylik_yoq(callback: CallbackQuery):
     await callback.answer()
 
 
+# ==================== O'YIN: "BU MEN EMAS" ====================
+
+@dp.callback_query(F.data.startswith("men_emas:"))
+async def men_emas(callback: CallbackQuery):
+    """Brauzerdan shu nom bilan kirgan seansni bekor qilish (faqat o'ziniki)"""
+    import game_api  # kech import: aylanma bog'liqlik bo'lmasin
+    ok = await game_api.men_emas(callback.data.split(":", 1)[1], callback.from_user.id)
+    if ok and callback.message:
+        await callback.message.edit_text("🚫 O'sha qurilma o'yindan chiqarildi. Parolni begona bilishi mumkin: sherigingizni qayta taklif qiling, yangi parol beriladi.")
+    await callback.answer("Chiqarildi" if ok else "Seans topilmadi", show_alert=not ok)
+
+
 # ==================== /OYIN (Sevgi Shahri) ====================
 
 @dp.message(Command("oyin"))

@@ -311,6 +311,7 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, modelHeight = 
   const api = {
     root, holder, model, mixer, actions, clips, play, update, applySit, applyLie, applyCuddle, addAnimations, alive,
     hugSide: native ? 0.1 : 0.045, // quchoqlashda har kim o'z o'ngiga shuncha siljiydi
+    hugGap: native ? 0.33 : null, // yuzma-yuz quchoqda gavdalar orasi
     gender: null, // avatar/apply.js qo'yadi
     /** Boshni shu nuqtaga burish (Vector3) yoki null */
     setLook: (v) => (alive.face.look = v),
