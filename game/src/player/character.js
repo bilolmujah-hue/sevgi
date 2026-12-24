@@ -166,6 +166,18 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, modelHeight = 
     if (w < 0.01) return;
     root.updateMatrixWorld(true);
     const y = hips.getWorldPosition(_r).y - root.position.y;
+    // qo'l sonda turadi: past divanda son qiyalaydi, qo'l ham u bilan birga siljiydi (kiyim ichiga kirmaydi)
+    const onThigh = (s) => {
+      const a = alive.pos(s + 'UpLeg');
+      const k = alive.pos(s + 'Leg').sub(a);
+      return { a, k };
+    };
+    const hand = ['Left', 'Right'].map((s) => {
+      const { a, k } = onThigh(s);
+      const p = alive.pos(s + 'Hand').sub(a);
+      const t = THREE.MathUtils.clamp(p.dot(k) / k.lengthSq(), 0, 1);
+      return { t: Math.max(t, 0.55), off: p.addScaledVector(k, -t) }; // kaft son o'rtasidan tizzaga yaqin
+    });
     const feet = ['Left', 'Right'].map((s) => alive.pos(s + 'Foot'));
     const quats = ['Left', 'Right'].map((s) => BM.get(s + 'Foot').getWorldQuaternion(new THREE.Quaternion()));
     holder.position.y = (seatHeight + 0.1 - y) * w;
@@ -176,6 +188,11 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, modelHeight = 
       const ft = BM.get(s + 'Foot');
       ft.quaternion.slerp(quats[i].premultiply(ft.parent.getWorldQuaternion(_pq).invert()), w);
       ft.updateMatrixWorld(true);
+      const { a, k } = onThigh(s);
+      const h = hand[i];
+      const p = a.addScaledVector(k, h.t).add(h.off);
+      p.y += 0.02;
+      if (h.off.length() < 0.3) alive.reach(s, p, _q0.set(i ? -Math.cos(curYaw) : Math.cos(curYaw), -0.6, i ? Math.sin(curYaw) : -Math.sin(curYaw)), w);
     });
   }
 
@@ -256,6 +273,8 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, modelHeight = 
     _f.set(Math.sin(curYaw), 0, Math.cos(curYaw));
     _r.set(-Math.cos(curYaw), 0, Math.sin(curYaw));
     const side = -dir; // +1: sherik o'ngimda
+    if (native) root.position.addScaledVector(_r, side * 0.075 * w); // yelkama-yelka
+    root.updateMatrixWorld(true);
     const hugger = api.gender === 'm' || (other && other.gender === api.gender && side > 0);
     alive.spin('Spine', _f, 0.07 * side * w);
     alive.spin('Neck', _f, (hugger ? 0.08 : 0.16) * side * w);
@@ -264,7 +283,7 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, modelHeight = 
     if (!hugger || !other) return;
     const s = side > 0 ? 'Right' : 'Left';
     other.alive.pos(s + 'Arm', _axis); // sherikning narigi yelkasi
-    _axis.addScaledVector(_r, side * 0.05).addScaledVector(_up, 0.035).addScaledVector(_f, -0.02);
+    _axis.addScaledVector(_r, side * (native ? 0.035 : 0.05)).addScaledVector(_up, native ? 0.05 : 0.035).addScaledVector(_f, -0.02);
     const pole = new THREE.Vector3().copy(_f).multiplyScalar(-1).addScaledVector(_up, 0.3);
     alive.reach(s, _axis, pole, w);
     alive.orientHand(s, new THREE.Vector3().copy(_r).multiplyScalar(side).addScaledVector(_up, -0.8).addScaledVector(_f, 0.5), new THREE.Vector3().copy(_up).multiplyScalar(-1).addScaledVector(_r, -side * 0.6), w);
@@ -291,6 +310,7 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, modelHeight = 
 
   const api = {
     root, holder, model, mixer, actions, clips, play, update, applySit, applyLie, applyCuddle, addAnimations, alive,
+    hugSide: native ? 0.1 : 0.045, // quchoqlashda har kim o'z o'ngiga shuncha siljiydi
     gender: null, // avatar/apply.js qo'yadi
     /** Boshni shu nuqtaga burish (Vector3) yoki null */
     setLook: (v) => (alive.face.look = v),

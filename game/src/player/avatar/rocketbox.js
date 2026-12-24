@@ -43,8 +43,8 @@ const SKIN_PARS = 'float gSkin = 0.0;\nvec3 gSoftN = vec3( 0.0 );\n' + PHYS.repl
 	if ( gSkin > 0.01 ) {
 		// qizil nur terida uzoqroq tarqaladi: soyaga o'tish yumshoq va iliq, mayda relyef qizilda silliqroq
 		float s = dot( gSoftN, directLight.direction );
-		vec3 w = vec3( 0.34, 0.12, 0.06 );
-		vec3 nl = mix( vec3( dot( geometryNormal, directLight.direction ) ), vec3( s ), vec3( 0.75, 0.45, 0.3 ) );
+		vec3 w = vec3( 0.2, 0.1, 0.06 );
+		vec3 nl = mix( vec3( dot( geometryNormal, directLight.direction ) ), vec3( s ), vec3( 0.6, 0.45, 0.35 ) );
 		vec3 soft = clamp( ( nl + w ) / ( ( 1.0 + w ) * ( 1.0 + w ) ), 0.0, 1.0 );
 		irradiance = mix( irradiance, soft * directLight.color, gSkin );
 	}
@@ -52,7 +52,7 @@ const SKIN_PARS = 'float gSkin = 0.0;\nvec3 gSoftN = vec3( 0.0 );\n' + PHYS.repl
 
 /** Teri/mato: _s xarita — R teri niqobi, G roughness, B specular */
 function surface(map, normalMap, packed, normalScale) {
-  const m = new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap: packed, roughness: 1, normalScale: new THREE.Vector2(normalScale, normalScale) });
+  const m = new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap: packed, roughness: 1, side: THREE.DoubleSide, normalScale: new THREE.Vector2(normalScale, normalScale) });
   const tone = { value: 1 };
   m.userData.tone = tone;
   m.onBeforeCompile = (sh) => {
@@ -73,9 +73,9 @@ function surface(map, normalMap, packed, normalScale) {
       // atrof yorug'ligi ham terida biroz iliqroq (chekkada)
       .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
         { float rimS = pow( 1.0 - saturate( dot( gSoftN, geometryViewDir ) ), 3.0 ) * gSkin;
-          reflectedLight.indirectDiffuse *= vec3( 1.0 ) + rimS * vec3( 0.55, 0.12, 0.02 ); }`);
+          reflectedLight.indirectDiffuse *= vec3( 1.0 ) + rimS * vec3( 0.25, 0.08, 0.02 ); }`);
   };
-  m.customProgramCacheKey = () => 'rb-surface-2';
+  m.customProgramCacheKey = () => 'rb-surface-3';
   return m;
 }
 
@@ -88,8 +88,12 @@ function eyeMaterial(map) {
       float lid = smoothstep( 0.15, -0.75, e.y );
       float side = smoothstep( 0.7, 1.5, abs( e.x ) );
       diffuseColor.rgb *= ( 1.0 - 0.6 * lid ) * ( 1.0 - 0.35 * side ) * 0.92;`);
+    // shox pardadagi yorug'lik nuqtasi: osmonning yorqin joyi (kamera ustidan, biroz chapda)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
+      float glint = pow( saturate( dot( reflect( - geometryViewDir, normalize( nonPerturbedNormal ) ), normalize( vec3( - 0.42, 0.55, 0.72 ) ) ) ), 260.0 );
+      reflectedLight.directSpecular += glint * 2.2 * ( reflectedLight.indirectDiffuse * 2.0 + reflectedLight.directDiffuse + 0.03 );`);
   };
-  m.customProgramCacheKey = () => 'rb-eye-1';
+  m.customProgramCacheKey = () => 'rb-eye-2';
   return m;
 }
 
@@ -186,6 +190,8 @@ export function createRocketboxCharacter(rb, g, { castShadow = true } = {}) {
     } else o.material = mats[n];
   }
   character.gender = g;
+  character.alive.smileGain = 1.7; // Rocketbox yuzi jiddiyroq: tabassum shunga mos kuchaytiriladi
+  character.alive.thick = true; // kiyim qalinligi bilan: kaft sirt ustida qoladi
   character.alive.meshes = () => meshes;
   model.updateMatrixWorld(true);
   const inv = character.alive.b('Head').matrixWorld.clone().invert().multiply(model.matrixWorld);

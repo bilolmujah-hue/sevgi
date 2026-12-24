@@ -559,6 +559,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   const seatCode = () => interiors.actionCode();
   let cuddleW = 0;
   let cuddleDir = 1;
+  let pillowsShown = true;
   let pCuddleW = 0;
   let movieT = 0;
 
@@ -734,6 +735,12 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     const on = coop?.action?.name === 'cuddle';
     cuddleW += ((on ? 1 : 0) - cuddleW) * Math.min(1, dt * 4);
     character.applyCuddle?.(cuddleW, cuddleDir, coop?.partner?.character);
+    // juftlik divan o'rtasiga suriladi: o'rtadagi yostiq tanaga kirmasin, quchoq tugaguncha olib qo'yiladi
+    const free = cuddleW < 0.2;
+    if (free !== pillowsShown) {
+      pillowsShown = free;
+      for (const e of api.furniture.entries()) e.obj?.traverse((o) => { if (o.name === 'yostiq') o.visible = free; });
+    }
   }
   /** Sherik pozasi (coop chaqiradi): kod oxirida |cuddle */
   function partnerPose(character, code, dt) {

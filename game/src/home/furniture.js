@@ -77,6 +77,7 @@ export function createFurniture({ group, physics, origin, ay, mats, quality, tvS
       }
       if (k.pillows) {
         const p = await instance('throw_pillows_01');
+        p.name = 'yostiq';
         p.position.set(0, 0.44, -0.12);
         p.scale.setScalar(1.15);
         root.add(p);

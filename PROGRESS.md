@@ -98,3 +98,10 @@ Halol cheklovlar: 1920×1080 Yuqori rejimda uyda ~28 FPS (720p — 54, telefon O
 - **Ochiq qolgan:** telefonda sinalmagan. "O'rta" ko'chada 150 chizish / 300k uchburchak chegarasidan oshadi (shahar hisobiga). Dastlabki yuklama ~18 MB asset + JS (chegara 15 MB; personajlar 3 MB, eng kattasi PBR teksturalar 7.9 MB). Polo etagida mayda teshiklar. Ikki sahifali `birga_oynash.mjs` va `uy_yakuniy.mjs` hamda 10 ta nazorat kadri qayta ishga tushirilmadi (bitta sahifa qoidasi).
 - **Keyingi qadam:** foydalanuvchi tasdig'i, keyin B bosqich.
 
+### A2: Rocketbox namunasi (2026-12-24) — TAYYOR, foydalanuvchi "ma'qul" deyishini kutmoqda
+- [x] Yigit Male_Adult_08, qiz Female_Adult_05: faqat `?namuna` bilan ochiladi, oddiy o'yinda hali A bosqich modellari. Yorug'lik o'zgarishi va yostiq (quchoqda olib qo'yiladi) oddiy o'yinga ham ta'sir qiladi.
+- [x] 6 kadr ("Yuqori", 1920×1080): `game/docs/3d/A2/`; `hammasi.jpg` — jamlangan, `solishtirish-asl.jpg` — asl Rocketbox rasmi bilan yonma-yon. Skript: `tests/sim/namuna.mjs`.
+- O'lchov (noutbuk): ko'cha "Yuqori" 1080p 31–34 FPS, "O'rta" 720p 82–92 FPS, eski modellar bilan farq yo'q. Uyda "Yuqori" 1080p 25–29 FPS.
+- Build o'tdi, backend 42/42. Oddiy rejim (bayroqsiz) quchish va qo'l ushlash qayta tekshirildi.
+- **Ochiq:** telefonda sinalmagan; tabassum sust; fon daraxtlari, avtobus va mashinalar eski (B bosqich).
+- **Keyingi qadam:** "ma'qul"dan keyin qolgan modellar, garderob va piyodalar (REALISTIK_ODAMLAR_PROMPT.md).

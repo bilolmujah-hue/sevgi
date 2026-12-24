@@ -280,7 +280,7 @@ export function createCoop(deps) {
       dir.normalize();
       const mid = new THREE.Vector3().addVectors(me, them).multiplyScalar(0.5);
       const target = mid.clone().addScaledVector(dir, -gap / 2);
-      if (name !== 'dance') target.add(new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(0.045)); // har kim o'z o'ngiga: boshlar yonma-yon
+      if (name !== 'dance') target.add(new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(deps.getMyCharacter().hugSide ?? 0.045)); // har kim o'z o'ngiga: boshlar yonma-yon
       player.teleport({ x: target.x, y: me.y, z: target.z });
       player.setYaw(Math.atan2(dir.x, dir.z));
       if (name === 'dance') {

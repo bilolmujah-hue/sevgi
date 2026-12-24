@@ -30,7 +30,7 @@ ws.onmessage = (ev) => {
       const [x, , z] = bot.me.p;
       const dx = x - bot.p[0], dz = z - bot.p[2], l = Math.hypot(dx, dz) || 1;
       const d = [dx / l, dz / l], g = m.act === 'hug' ? 0.28 : 0.3;
-      bot.p = [(x + bot.p[0]) / 2 - (d[0] * g) / 2 - d[1] * 0.045, bot.p[1], (z + bot.p[2]) / 2 - (d[1] * g) / 2 + d[0] * 0.045];
+      bot.p = [(x + bot.p[0]) / 2 - (d[0] * g) / 2 - d[1] * 0.1, bot.p[1], (z + bot.p[2]) / 2 - (d[1] * g) / 2 + d[0] * 0.1];
       bot.r = Math.atan2(d[0], d[1]);
       bot.a = m.act;
     } else if (m.act === 'hold') Object.assign(bot, { a: 'hold:0', follow: true });
@@ -93,7 +93,7 @@ try {
     if (want('6-divan')) await view('6-divan', [12.2, 13.25, -0.75], [13.0, 12.82, -3.1]);
     if (want('6-yaqin')) await view('6-yaqin', [12.6, 13.2, -1.75], [13.0, 13.0, -3.1]);
   } else {
-    const X = +(process.env.X || 40), Z = +(process.env.Z || 14.5);
+    const X = +(process.env.X || 57), Z = +(process.env.Z || 16.5);
     const place = async (yaw, bp, byaw) => {
       await A.evaluate(([X, Z, yaw]) => { const s = window.__sevgi; if (s.coop.action) s.coop.stop(); s.player.teleport({ x: X, y: 0.2, z: Z }); s.player.setYaw(yaw); }, [X, Z, yaw]);
       Object.assign(bot, { p: bp, r: byaw, v: 0, a: '', follow: false });
@@ -121,13 +121,16 @@ try {
       await A.keyboard.up('KeyW');
       await A.evaluate(() => window.__sevgi.coop.stop());
     }
-    if (want('5-quchoq')) {
-      const f = [Math.sin(Y0), Math.cos(Y0)];
+    for (const n of ['hug', 'kiss']) {
+      const file = n === 'hug' ? '5-quchoq' : '7-opish';
+      if (!want(file)) continue;
       await place(Y0 + Math.PI / 2, [X + Math.sin(Y0 + Math.PI / 2) * 1.2, 0.15, Z + Math.cos(Y0 + Math.PI / 2) * 1.2], Y0 - Math.PI / 2);
-      await act('hug');
-      await setCam(pairCam, [Y0, 2.7, 1.45, 1.22, 28]);
+      await act(n);
+      await setCam(pairCam, [Y0 + 0.1, 2.5, 1.5, 1.27, 28]);
       await wait(300);
-      await shot('5-quchoq');
+      await shot(file);
+      if (process.env.YAQIN) for (const [i, y] of [[1, Y0], [2, Y0 + Math.PI]]) { await setCam(pairCam, [y, 1.5, 1.62, 1.5, 28]); await wait(250); await shot(`${file}-y${i}`); }
+      await A.evaluate(() => window.__sevgi.coop.stop());
     }
   }
   console.log('xatolar', A.errors.length, A.errors.slice(0, 6).join('\n'));
