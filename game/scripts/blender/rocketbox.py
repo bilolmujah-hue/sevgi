@@ -205,6 +205,8 @@ os.makedirs(OUT, exist_ok=True)
 json.dump(info, open(f'{OUT}/info.json', 'w'))
 for mt in m.materials:
     mt.use_nodes = False
+if os.environ.get('XOM'):
+    bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/xom.blend')  # yigit.py davom ettiradi
 bpy.ops.export_scene.gltf(filepath=f'{OUT}/raw.glb', export_format='GLB', export_animation_mode='NLA_TRACKS', export_morph=True,
                           export_morph_normal=True, export_tangents=False, export_materials='EXPORT', export_image_format='NONE',
                           export_optimize_animation_size=True, export_def_bones=False, export_yup=True)

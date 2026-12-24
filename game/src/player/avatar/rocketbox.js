@@ -10,6 +10,8 @@ import { createCharacter } from '../character.js';
 //  * soch va kiprik: ikki o'tishli chizish — o'zagi oddiy (chuqurlik bilan), chekkasi shaffof.
 //    Tanlangan sabab: composer'da MSAA yo'q (alpha-to-coverage ishlamaydi), hash esa donador ko'rinadi.
 
+// A3 (yigit): portretdan bake qilingan yuz; mo'ylov alohida bo'lak, mato to'qimasi takrorlanuvchi plitkada (scripts/blender/yigit/)
+const TEX_A3 = ['moylov', 'trikotaj', 'jins'];
 const TEX = ['yuz', 'yuz_n', 'yuz_s', 'tana', 'tana_n', 'tana_s', 'soch'];
 
 export async function loadRocketbox(loadGLTF, renderer, quality) {
@@ -20,13 +22,16 @@ export async function loadRocketbox(loadGLTF, renderer, quality) {
   const chars = {};
   await Promise.all(
     Object.entries(manifest.characters).map(async ([g, meta]) => {
-      const [gltf, ...tex] = await Promise.all([loadGLTF(`models/${meta.dir}model.glb`), ...TEX.map((n) => tl.loadAsync(`models/${meta.dir}${size}/${n}.webp`))]);
+      const names = meta.a3 ? [...TEX, ...TEX_A3] : TEX;
+      const [gltf, ...tex] = await Promise.all([loadGLTF(`models/${meta.dir}model.glb`), ...names.map((n) => tl.loadAsync(`models/${meta.dir}${size}/${n}.webp`))]);
       const t = {};
       tex.forEach((x, i) => {
         x.flipY = false; // glTF UV
-        x.colorSpace = /_[ns]$/.test(TEX[i]) ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+        const n = names[i];
+        x.colorSpace = /_[ns]$/.test(n) || n === 'trikotaj' || n === 'jins' ? THREE.NoColorSpace : THREE.SRGBColorSpace;
         x.anisotropy = aniso;
-        t[TEX[i]] = x;
+        if (n === 'trikotaj' || n === 'jins') x.wrapS = x.wrapT = THREE.RepeatWrapping;
+        t[n] = x;
       });
       chars[g] = { meta, gltf, tex: t };
     }),
@@ -49,6 +54,48 @@ const SKIN_PARS = 'float gSkin = 0.0;\nvec3 gSoftN = vec3( 0.0 );\n' + PHYS.repl
 		irradiance = mix( irradiance, soft * directLight.color, gSkin );
 	}
 	${DIRECT}`);
+
+/** A3: tana_n.B — mato turi (0 oddiy, .5 jinsi, 1 trikotaj): yaqindan halqa va ip ko'rinadi */
+function clothDetail(m, tex) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh) => {
+    prev(sh);
+    sh.uniforms.uKnit = { value: tex.trikotaj };
+    sh.uniforms.uDenim = { value: tex.jins };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', 'uniform sampler2D uKnit, uDenim;\nvec4 gCloth = vec4( 0.0 );\nvoid main() {')
+      .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
+        { float ty = texture2D( normalMap, vNormalMapUv ).b;
+          float kn = smoothstep( 0.55, 0.95, ty ), dn = smoothstep( 0.2, 0.45, ty ) * ( 1.0 - smoothstep( 0.55, 0.7, ty ) );
+          vec3 a = texture2D( uKnit, vMapUv * vec2( 40.0, 46.0 ) ).rgb, b = texture2D( uDenim, vMapUv * 105.0 ).rgb;
+          gCloth = vec4( ( a.xy * 2.0 - 1.0 ) * kn * 0.75 + ( b.xy * 2.0 - 1.0 ) * dn * 0.5, kn, dn );
+          diffuseColor.rgb *= 1.0 + ( a.b - 0.5 ) * 0.9 * kn + ( b.b - 0.5 ) * 0.9 * dn; }`)
+      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace(/vec3 mapN = [^;]+;/, `vec3 mapN; mapN.xy = texture2D( normalMap, vNormalMapUv ).xy * 2.0 - 1.0;
+        mapN.z = sqrt( max( 0.05, 1.0 - dot( mapN.xy, mapN.xy ) ) ); mapN.xy += gCloth.xy;`))
+      // jun tuki: chekkada yumshoq yorug'lik
+      .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
+        reflectedLight.indirectDiffuse *= 1.0 + gCloth.z * 1.1 * pow( 1.0 - saturate( dot( normal, geometryViewDir ) ), 2.5 );`);
+  };
+  m.customProgramCacheKey = () => 'rb-cloth-1';
+  return m;
+}
+/** A3: mo'ylov rangi yuz teksturasi ustiga alohida qo'yiladi (uMo = 0 — mo'ylovsiz) */
+function moustacheLayer(m, tex, box) {
+  const prev = m.onBeforeCompile;
+  const on = (m.userData.moylov = { value: 1 });
+  m.onBeforeCompile = (sh) => {
+    prev(sh);
+    Object.assign(sh.uniforms, { uMoTex: { value: tex }, uMoBox: { value: new THREE.Vector4(...box) }, uMo: on });
+    sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', 'uniform sampler2D uMoTex; uniform vec4 uMoBox; uniform float uMo;\nvoid main() {')
+      .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
+        { vec2 q = ( vMapUv - uMoBox.xy ) / ( uMoBox.zw - uMoBox.xy );
+          vec4 h = textureGrad( uMoTex, clamp( q, 0.0, 1.0 ), dFdx( q ), dFdy( q ) );
+          if ( q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, h.rgb, h.a * uMo ); }`);
+  };
+  m.customProgramCacheKey = () => 'rb-moylov-1';
+  return m;
+}
 
 /** Teri/mato: _s xarita — R teri niqobi, G roughness, B specular */
 function surface(map, normalMap, packed, normalScale) {
@@ -167,7 +214,12 @@ export function createRocketboxCharacter(rb, g, { castShadow = true } = {}) {
   const model = cloneSkinned(gltf.scene);
   const character = createCharacter(gltf, [], { model, height: meta.height, modelHeight: meta.modelHeight, native: meta });
   const mats = { Tana: surface(tex.tana, tex.tana_n, tex.tana_s, 1), Yuz: surface(tex.yuz, tex.yuz_n, tex.yuz_s, 1), Koz: eyeMaterial(tex.yuz) };
+  if (meta.a3) {
+    clothDetail(mats.Tana, tex);
+    moustacheLayer(mats.Yuz, tex.moylov, meta.moylov);
+  }
   const [core, edge] = hairMaterials(tex.soch);
+  const mo = [];
   const meshes = [];
   model.traverse((o) => o.isSkinnedMesh && meshes.push(o));
   for (const o of [...meshes]) {
@@ -175,9 +227,13 @@ export function createRocketboxCharacter(rb, g, { castShadow = true } = {}) {
     o.frustumCulled = false;
     o.receiveShadow = true;
     o.castShadow = castShadow && n !== 'Koz';
-    if (n === 'Soch') {
+    if (n === 'Soch' || n === 'Moylov') {
       o.material = core;
       const e = new THREE.SkinnedMesh(o.geometry, edge);
+      if (o.morphTargetInfluences) {
+        e.morphTargetDictionary = o.morphTargetDictionary;
+        e.morphTargetInfluences = o.morphTargetInfluences;
+      }
       e.bind(o.skeleton, o.bindMatrix);
       e.position.copy(o.position);
       e.quaternion.copy(o.quaternion);
@@ -187,6 +243,7 @@ export function createRocketboxCharacter(rb, g, { castShadow = true } = {}) {
       e.renderOrder = 2;
       o.parent.add(e);
       meshes.push(e);
+      if (n === 'Moylov') mo.push(o, e);
     } else o.material = mats[n];
   }
   character.gender = g;
@@ -205,7 +262,14 @@ export function createRocketboxCharacter(rb, g, { castShadow = true } = {}) {
     apply(a) {
       const t = 1 + THREE.MathUtils.clamp((3 - (a?.skin ?? 3)) / 4, -1, 1) * 0.1; // teri tusi: ko'pi bilan ±10%
       mats.Yuz.userData.tone.value = mats.Tana.userData.tone.value = t;
+      if (a && 'moylov' in a) rig.setMoylov(a.moylov);
       return a;
+    },
+    /** Mo'ylovni yoqish/o'chirish (faqat A3 yigitda) */
+    setMoylov(v) {
+      if (!mats.Yuz.userData.moylov) return;
+      mats.Yuz.userData.moylov.value = v ? 1 : 0;
+      for (const m of mo) m.visible = !!v;
     },
   };
   return { character, rig };
