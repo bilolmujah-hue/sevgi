@@ -16,6 +16,7 @@ from urllib.parse import urlencode
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tests"))  # fake_db: `python -m unittest` bilan ham topilsin
 # config.py majburiy kalitlarsiz to'xtaydi: test qiymatlari
 os.environ.update({"BOT_TOKEN": "123:TEST", "ADMIN_ID": "1", "DATABASE_URL": "postgresql://x/y", "JWT_SECRET": "test-secret"})
 
@@ -315,10 +316,6 @@ class RoomTests(unittest.TestCase):
             game_api.INVITE_TTL = 300
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 @unittest.skipUnless(HAVE_API, "fastapi yo'q")
 class EconomyTests(unittest.TestCase):
     """Pul faqat serverda: narx/mukofot katalogdan, ish vaqti tekshiriladi, har o'zgarish yoziladi"""
@@ -415,3 +412,7 @@ class EconomyTests(unittest.TestCase):
         self.assertEqual(r.json()["money"], m - r.json()["cost"])
         # do'konda soch/yuz o'zgarmaydi
         self.assertEqual(self.c.post("/api/game/shop/clothes", headers=h, json={"avatar": valid_avatar(hairColor=1, top=9, shoes=3)}).status_code, 400)
+
+
+if __name__ == "__main__":
+    unittest.main()

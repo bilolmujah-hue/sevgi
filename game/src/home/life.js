@@ -232,6 +232,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
       const d = await call('/api/game/home/eat', { method: 'POST', body: { room_id: roomId() } });
       economy.apply?.({ needs: d.needs });
       api.setDish(d.dish);
+      getAvatar()?.gesture?.('eat');
       hud.toast(`😋 ${d.label} — yoqimli ishtaha! To'qlik ${d.needs.hunger}%`, 3000);
     } catch (e) {
       fail(e);
@@ -249,6 +250,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     try {
       const d = online() ? await call('/api/game/home/act', { method: 'POST', body: { kind: 'tea', together: !!together, room_id: roomId() } }) : null;
       if (d) economy.apply?.({ needs: d.needs });
+      getAvatar()?.gesture?.('tea');
       api.setTea(Math.max(0, api.state.tea - 1));
       hud.toast(d ? `🍵 Mazali choy! Kayfiyat ${d.needs.mood}%${together ? ' 💞' : ''}` : '🍵 Mazali choy!', 2800);
     } catch (e) {
@@ -731,13 +733,13 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   function applyMyPose(character, dt) {
     const on = coop?.action?.name === 'cuddle';
     cuddleW += ((on ? 1 : 0) - cuddleW) * Math.min(1, dt * 4);
-    character.applyCuddle?.(cuddleW, cuddleDir);
+    character.applyCuddle?.(cuddleW, cuddleDir, coop?.partner?.character);
   }
   /** Sherik pozasi (coop chaqiradi): kod oxirida |cuddle */
   function partnerPose(character, code, dt) {
     const on = String(code).endsWith('|cuddle');
     pCuddleW += ((on ? 1 : 0) - pCuddleW) * Math.min(1, dt * 4);
-    if (pCuddleW > 0.01) character.applyCuddle?.(pCuddleW, -cuddleDir);
+    if (pCuddleW > 0.01) character.applyCuddle?.(pCuddleW, -cuddleDir, getAvatar());
   }
 
   // ---------------------------------------------------------------- har kadr

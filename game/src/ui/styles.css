@@ -300,6 +300,13 @@ body.debug .hud-clock { top: calc(var(--safe-top) + 112px); }
   position: absolute; right: calc(var(--safe-right) + 12px); bottom: calc(var(--safe-bottom) + 178px);
   display: flex; flex-direction: column; gap: 6px; padding: 8px; pointer-events: auto; min-width: 210px;
 }
+.hud-gesture {
+  width: 48px; height: 48px; font-size: 21px;
+  right: calc(var(--safe-right) + 96px); bottom: calc(var(--safe-bottom) + 42px);
+}
+#hud.driving .hud-gesture, #hud.driving .gesture-sheet { display: none; }
+.gesture-sheet[hidden] { display: none; }
+.gesture-sheet { bottom: calc(var(--safe-bottom) + 104px); }
 .coop-sheet button, .coop-end {
   height: 44px; padding: 0 14px; border-radius: 12px; border: 0; cursor: pointer; text-align: left;
   font: 600 15px system-ui, sans-serif; color: var(--ink); background: rgba(255, 255, 255, 0.08);

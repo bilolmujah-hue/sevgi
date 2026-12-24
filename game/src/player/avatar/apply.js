@@ -177,9 +177,11 @@ export function createAvatarRig(character, { lib, gender: g, lod = false, castSh
     mesh.frustumCulled = false;
     bone.add(mesh);
     attached.push(mesh);
+    return mesh;
   }
 
-  function accessories(a) {
+  function accessories(a, look) {
+    character.handbag = null;
     const S = 1 / (meta.height / meta.modelHeight); // protsedural qismlar metrda, model esa o'z masshtabida
     if (a.watch) {
       const W = new THREE.Vector3(...meta.points.wristL);
@@ -190,13 +192,28 @@ export function createAvatarRig(character, { lib, gender: g, lod = false, castSh
       attach(bones.lForeArm, [[b, band], [f, a.watch === 3 ? '#2b6cff' : '#f4f2ea']], W.addScaledVector(dir, -0.012), q, S * (g === 'm' ? 1.0 : 0.86));
     }
     const bagCol = ['#4a2e1c', '#1a1a1c', '#7a5a3a', '#6a1c2a'][a.bottom % 4];
-    if (a.bag === 1 || a.bag === 2) attach(bones.spine2, [[cached('bag' + a.bag + g, () => bagGeometry(a.bag, g)), bagCol]], bindPos(bones.spine2), undefined, S);
-    else if (a.bag === 3) {
+    if (a.bag === 1 || a.bag === 2) {
+      // tasma aynan kiyilgan kiyim sirtiga yotqiziladi (har kiyim uchun bir marta hisoblanadi)
+      const over = look.list.find((x) => ['outer', 'top', 'dress'].includes(meta.items[x.id].slot));
+      const geo = cached(`bag${a.bag}${g}${over.id}`, () => {
+        const src = lod ? [C.lodParts[over.id]] : lib.get(g, over.id).map((x) => x.geometry);
+        const targets = src.filter(Boolean).map((x) => new THREE.Mesh(x, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
+        const ray = new THREE.Raycaster();
+        const hit = (o, d) => {
+          ray.set(o, d);
+          return ray.intersectObjects(targets)[0]?.distance ?? null;
+        };
+        const sh = bindPos(B('LeftArm'));
+        return bagGeometry(a.bag, hit, { shoulder: sh.y + 0.02, hip: bindPos(B('Hips')).y + 0.06, z: bindPos(bones.spine2).z });
+      });
+      attach(bones.spine2, [[geo, bagCol]], new THREE.Vector3());
+    }
+    if (a.bag === 3) {
       // qo'l pastga tushganda sumka osilib tursin: "past" yo'nalishi — bilakdan kaftga
       const H = bindPos(bones.rHand);
       const dir = H.clone().sub(bindPos(B('RightForeArm'))).normalize();
       const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
-      attach(bones.rHand, [[cached('handbag', handbagGeometry), bagCol]], H.addScaledVector(dir, 0.055), q, S);
+      character.handbag = attach(bones.rHand, [[cached('handbag', handbagGeometry), bagCol]], H.addScaledVector(dir, 0.055), q, S);
     }
   }
 
@@ -225,7 +242,7 @@ export function createAvatarRig(character, { lib, gender: g, lod = false, castSh
       }
     }
     if (pool.hair) pool.hair.userData.cap.value.set(...meta.points.cap, a.doppi ? 1 : 0);
-    accessories(a);
+    accessories(a, look);
   }
 
   function dressLod(a, look) {
@@ -244,7 +261,7 @@ export function createAvatarRig(character, { lib, gender: g, lod = false, castSh
     }
     if (bodyMesh.geometry !== bodyGeo) bodyMesh.geometry.dispose();
     bodyMesh.geometry = mergeTinted(add, mask);
-    accessories(a);
+    accessories(a, look);
   }
 
   let sole = 0;
@@ -295,7 +312,13 @@ export function createAvatarRig(character, { lib, gender: g, lod = false, castSh
   }
 
   const rig = { apply, parts, gender: g, ready: Promise.resolve() };
-  character.face = parts; // yuz harakati (ko'z yumish, tabassum) shu mesh'larda
+  character.gender = g;
+  if (character.alive) {
+    character.alive.meshes = () => (lod ? [] : parts.face); // ko'z yumish, tabassum shu mesh'larda
+    const [mo, ear] = [meta.points.mouth, meta.points.earL];
+    character.alive.cheekLocal = new THREE.Vector3(mo[0] + (ear[0] - mo[0]) * 0.62, mo[1] + 0.018, mo[2] + (ear[2] - mo[2]) * 0.4).applyMatrix4(skeleton.boneInverses[boneIx.get(bones.head)]);
+    character.alive.mouthLocal = new THREE.Vector3(...meta.points.mouth).applyMatrix4(skeleton.boneInverses[boneIx.get(bones.head)]);
+  }
   return rig;
 }
 

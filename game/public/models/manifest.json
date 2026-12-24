@@ -340,19 +340,19 @@
     "futbolka": {
      "slot": "top",
      "tris": 2068,
-     "kb": 47,
+     "kb": 48,
      "bit": 1
     },
     "sviter": {
      "slot": "top",
      "tris": 2628,
-     "kb": 127,
+     "kb": 128,
      "bit": 2
     },
     "bluzka": {
      "slot": "top",
      "tris": 2588,
-     "kb": 384,
+     "kb": 385,
      "bit": 3
     },
     "jinsi": {

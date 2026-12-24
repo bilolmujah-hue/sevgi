@@ -8,6 +8,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { createAvatarLibrary } from '/src/player/avatar/library.js';
 import { createAvatarRig } from '/src/player/avatar/apply.js';
 import { createCharacter } from '/src/player/character.js';
+import { kissCheek, coupleLean, coupleArms, holdHands } from '/src/player/alive.js';
 import { defaultAvatar } from '/src/player/avatar/options.js';
 import * as random from '/src/player/avatar/random.js';
 window.random = random;
@@ -24,29 +25,46 @@ const load = (u) => L.loadAsync('/' + u);
 const lib = await createAvatarLibrary(load, await (await fetch('/models/manifest.json')).json());
 const anim = await load('models/anims/base.glb');
 const made = {};
-function get(g, lod) {
-  const k = g + lod; if (made[k]) return made[k];
+function get(g, lod, tag = '') {
+  const k = g + lod + tag; if (made[k]) return made[k];
   const c = lib.chars[g]; const src = lod ? c.lod : c.full;
   const ch = createCharacter(src, [anim], { model: clone(src.scene), height: c.meta.height, modelHeight: c.meta.modelHeight });
   const rig = createAvatarRig(ch, { lib, gender: g, lod }); s.add(ch.root); ch.root.visible = false;
   return (made[k] = { ch, rig, meta: c.meta });
 }
+function settle(ch, { clip = 'Idle', t = 0.3, yaw = 0, x = 0, z = 0, gesture = null, gt = 1, sit = 0, lod = false }) {
+  const sp = { Idle: 0, Walk: 1.4, Run: 4.6 }[clip] ?? 0;
+  const st = { position: new THREE.Vector3(x, 0, z), yaw, grounded: true, airborne: 0, speed: sp };
+  ch.setForced(ch.actions[clip] && clip === 'Dance' ? clip : null);
+  for (let i = 0; i < 40; i++) ch.update(0.05, st); // o'tishlar tugasin
+  ch.actions[clip].time = t; ch.update(0, st);
+  if (!lod) { ch.alive.gesture(null); ch.alive.applyGesture(9); ch.applySit(sit); if (gesture) { ch.gesture(gesture); let k = 0; for (; k < gt; k += 0.05) { ch.update(0.05, st); ch.applySit(sit); ch.applyGesture(0.05); } } }
+}
+window.duo = async ({ a = {}, b = {}, act = 'hug', gap = 0.3, off = 0.045, yaw = 0.8, view = 'full', t = 0.3, w = 480, h = 560 }) => {
+  const mk = async (av, k) => { const d = { ...defaultAvatar(av.gender), ...av }; const m = get(d.gender, false, k); m.rig.apply(d); await m.rig.ready; return m; };
+  const A = await mk({ gender: 'm', hairStyle: 3, ...a }, 'A'), B = await mk({ gender: 'f', ...b }, 'B');
+  for (const x of Object.values(made)) x.ch.root.visible = x === A || x === B;
+  const side = act === 'hold';
+  const pa = side ? { x: gap / 2, z: 0, yaw: 0, clip: 'Walk', t } : { x: -off, z: -gap / 2, yaw: 0, t }; const pb = side ? { x: -gap / 2, z: 0, yaw: 0, clip: 'Walk', t } : { x: off, z: gap / 2, yaw: Math.PI, t };
+  settle(A.ch, pa); settle(B.ch, pb);
+  if (side) holdHands(A.ch.alive, B.ch.alive, 1, true);
+  else { coupleLean(A.ch.alive, { [act]: 1, tall: true }); coupleLean(B.ch.alive, { [act]: 1 }); if (act === 'kiss') kissCheek(A.ch.alive, B.ch.alive, 1); coupleArms(A.ch.alive, B.ch.alive, { [act]: 1, low: true }); coupleArms(B.ch.alive, A.ch.alive, { [act]: 1, low: false }); }
+  for (let i = 0; i < 30; i++) { A.ch.alive.hands.Left.curl; }
+  return snap(yaw, view === 'face' ? 1.9 : 4.2, view === 'face' ? 1.5 : 0.95, w, h);
+};
+function snap(yaw, D, y, w, h) { r.setSize(w, h); const c = new THREE.PerspectiveCamera(26, w / h, 0.05, 50); c.position.set(Math.sin(yaw) * D, y + 0.15, Math.cos(yaw) * D); c.lookAt(0, y, 0); r.render(s, c); return r.domElement.toDataURL('image/jpeg', 0.9); }
 window.info = () => r.info.render;
 window.get = get; window.THREE = THREE;
-window.shot = async ({ av = {}, view = 'full', yaw = 0, lod = false, clip = 'Idle', t = 0.3, morph = {}, w = 420, h = 560, pose = null }) => {
+window.shot = async ({ av = {}, view = 'full', yaw = 0, lod = false, clip = 'Idle', t = 0.3, morph = {}, w = 420, h = 560, gesture = null, gt = 1, sit = 0 }) => {
   const a = { ...defaultAvatar(av.gender || 'f'), ...av }; const m = get(a.gender, lod);
   for (const x of Object.values(made)) x.ch.root.visible = x === m;
   m.rig.apply(a); await m.rig.ready;
-  m.ch.mixer.stopAllAction(); const act = m.ch.actions[clip]; act.reset().play(); act.time = t; m.ch.mixer.update(0);
-  const sp = { position: new THREE.Vector3(), yaw: 0, grounded: true, airborne: 0, speed: 0 };
-  m.ch.root.rotation.y = 0; m.ch.root.position.set(0, 0, 0); m.ch.root.updateMatrixWorld(true);
-  const hp = new THREE.Vector3(); let hb, l, rr; m.ch.model.traverse((o) => { if (/Head$/.test(o.name)) hb = o; if (/LeftUpLeg$/.test(o.name)) l = o; if (/RightUpLeg$/.test(o.name)) rr = o; });
-  const a1 = l.getWorldPosition(new THREE.Vector3()), b1 = rr.getWorldPosition(new THREE.Vector3()); m.ch.root.rotation.y = -Math.atan2(b1.z - a1.z, a1.x - b1.x) * -1 ; m.ch.root.updateMatrixWorld(true);
-  if (pose) pose(m, THREE); hb.getWorldPosition(hp);
+  settle(m.ch, { clip, t, yaw: 0, x: 0, z: 0, gesture, gt, sit, lod });
+  const hp = m.ch.alive.pos('Head');
   for (const o of m.rig.parts.face) for (const k of ['blink', 'smile', 'open']) if (o.morphTargetDictionary?.[k] != null) o.morphTargetInfluences[o.morphTargetDictionary[k]] = morph[k] || 0;
   r.setSize(w, h); const face = view === 'face';
   const c = new THREE.PerspectiveCamera(face ? 22 : 26, w / h, 0.05, 50);
-  const T = new THREE.Vector3(face ? hp.x : 0, face ? hp.y + 0.08 : 0.9, face ? hp.z + 0.03 : 0), D = face ? 1.15 : view === 'far' ? 9 : 4.5;
+  const T = new THREE.Vector3(face ? hp.x : 0, face ? hp.y + 0.08 : view === 'bust' ? hp.y - 0.2 : 0.9, face ? hp.z + 0.03 : 0), D = face ? 1.15 : view === 'bust' ? 2.3 : view === 'far' ? 9 : 4.5;
   c.position.set(T.x + Math.sin(yaw) * D, T.y + (face ? 0 : 0.2), T.z + Math.cos(yaw) * D); c.lookAt(T); r.render(s, c);
   return r.domElement.toDataURL('image/jpeg', 0.9);
 };

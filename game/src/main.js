@@ -29,6 +29,7 @@ import { createCreator } from './ui/creator.js';
 import { createSettings } from './ui/settings.js';
 import { createCoop } from './net/coop.js';
 import { createCoopUi } from './ui/coop.js';
+import { createGestureUi } from './ui/gesture.js';
 import { createInteract } from './ui/interact.js';
 import { createVehicles } from './vehicles/index.js';
 import { createInteriors } from './interiors/index.js';
@@ -187,6 +188,7 @@ async function boot() {
 
   // ---------------------------------------------------------------- birga o'ynash
   const coopUi = createCoopUi(hud);
+  const gestureUi = createGestureUi((name) => avatar.gesture?.(name));
   let dancePromise = null;
   const coop = charFiles
     ? createCoop({
@@ -297,6 +299,10 @@ async function boot() {
         avatar.applyLie?.(seat.lie ? 1 : 0, seat.sideLie ? 1 : 0);
       } else avatar.applyLie?.(0);
       homeLife.applyMyPose(avatar, dt);
+      if (inCar || (avatar.alive?.gestureName === 'wave' && !player.state.grounded)) avatar.gesture?.(null);
+      if (coop) coop.finishPoses(dt, avatar);
+      else avatar.applyGesture?.(dt);
+      gestureUi.update(avatar.alive?.gestureName);
       coopUi.update();
       if (!vehicles.updateCamera(dt) && !homeLife.updateCamera(dt, world.camera)) followCam.update(dt, player.state, inp);
       if (avatar.root) avatar.root.visible = !vehicles.hideSelf;

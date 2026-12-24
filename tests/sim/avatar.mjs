@@ -10,7 +10,7 @@ try {
   await p.goto('http://localhost:5173/sinov/avatar.html');
   await p.waitForFunction(() => window.ready, null, { timeout: 30000 });
   for (const s of JSON.parse(readFileSync(file))) {
-    const url = await p.evaluate((x) => window.shot(x), s);
+    const url = await p.evaluate((x) => (x.act ? window.duo(x) : window.shot(x)), s);
     writeFileSync(`${out}/${s.name}.jpg`, Buffer.from(url.split(',')[1], 'base64'));
   }
   console.log(JSON.stringify(await p.evaluate(() => ({ calls: window.info().calls, tris: window.info().triangles }))));

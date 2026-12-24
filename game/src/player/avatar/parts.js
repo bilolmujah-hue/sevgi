@@ -49,24 +49,61 @@ function strap(pts, w = 0.016) {
   return g;
 }
 
-/** Sumkalar: "tana fazosi" (Spine2 atrofida), +Z oldinga, metr */
-export function bagGeometry(type, g = 'm') {
-  const k = g === 'm' ? 1 : 0.86; // ko'krak qafasi o'lchami
+/**
+ * Sumkalar, bind fazosida (metr emas, model birligi). hit(origin, dir) → kiyim sirtigacha masofa yoki null:
+ * tasma kiyim ustiga aniq yotadi. P: {spine, shoulder(y), hip(y)}
+ */
+export function bagGeometry(type, hit, P) {
+  /** C markazdan yo'nalishlar bo'ylab sirt nuqtalari (tashqaridan ichkariga nur) */
+  const wrap = (C, dirs, off = 0.007) => {
+    let last = 0.13;
+    return dirs.map((d) => {
+      const v = new THREE.Vector3(...d).normalize();
+      const o = C.clone().addScaledVector(v, 0.6);
+      const h = hit(o, v.clone().negate());
+      if (h !== null && h < 0.57) last = 0.6 - h;
+      return C.clone().addScaledVector(v, last + off).toArray();
+    });
+  };
   if (type === 1) {
-    // yelka sumkasi: o'ng sonda, tasma chap yelkadan qiya
-    const bag = softBox(0.24, 0.19, 0.075);
+    // yelka sumkasi: o'ng sonda, tasma chap yelkadan qiya o'tadi
+    const top = new THREE.Vector3(0.075, P.shoulder, P.z);
+    const low = new THREE.Vector3(-0.15, P.hip, P.z);
+    const C = top.clone().add(low).multiplyScalar(0.5);
+    const u = top.clone().sub(low).normalize();
+    const dirs = [];
+    for (let i = 0; i <= 22; i++) {
+      const t = Math.PI * (0.94 - (1.88 * i) / 22);
+      dirs.push([u.x * Math.cos(t), u.y * Math.cos(t), Math.sin(t)]);
+    }
+    const pts = wrap(C, dirs);
+    const bag = softBox(0.22, 0.17, 0.07);
     bag.rotateY(Math.PI / 2);
-    bag.translate(-0.215 * k, -0.36 * k, 0.03);
-    const s = strap([[-0.21 * k, -0.27 * k, 0.09], [-0.1 * k, -0.06 * k, 0.185 * k], [0.03 * k, 0.09 * k, 0.165 * k], [0.095 * k, 0.215 * k, 0.03], [0.06 * k, 0.12 * k, -0.115 * k], [-0.07 * k, -0.08 * k, -0.14 * k], [-0.21 * k, -0.27 * k, -0.03]], 0.009);
-    return merge([bag, s]);
+    const side = 0.6 - (hit(new THREE.Vector3(-0.6, P.hip - 0.02, P.z), new THREE.Vector3(1, 0, 0)) ?? 0.44);
+    bag.translate(-side - 0.045, P.hip - 0.07, P.z + 0.01);
+    pts.unshift([-side - 0.04, P.hip + 0.01, P.z + 0.09]);
+    pts.push([-side - 0.04, P.hip + 0.01, P.z - 0.07]);
+    return merge([bag, strap(pts, 0.0075)]);
   }
   // ryukzak: orqada, ikki yelka tasmasi
-  const pack = softBox(0.27 * k, 0.36, 0.12, 0.05);
-  pack.translate(0, -0.03, -0.205 * k);
-  const pocket = softBox(0.2 * k, 0.15, 0.05, 0.03);
-  pocket.translate(0, -0.11, -0.275 * k);
+  const y = P.shoulder - 0.2;
+  const back = 0.6 - (hit(new THREE.Vector3(0, y + 0.06, P.z - 0.6), new THREE.Vector3(0, 0, 1)) ?? 0.48);
+  const pack = softBox(0.25, 0.34, 0.11, 0.05);
+  pack.translate(0, y, P.z - back - 0.062);
+  const pocket = softBox(0.18, 0.14, 0.045, 0.03);
+  pocket.translate(0, y - 0.07, P.z - back - 0.135);
   const list = [pack, pocket];
-  for (const s of [-1, 1]) list.push(strap([[s * 0.08 * k, 0.12, -0.15 * k], [s * 0.1 * k, 0.215 * k, -0.02], [s * 0.115 * k, 0.1 * k, 0.13 * k], [s * 0.15 * k, -0.06, 0.1 * k], [s * 0.15 * k, -0.15, -0.06], [s * 0.1 * k, -0.17, -0.15 * k]], 0.012));
+  for (const s of [-1, 1]) {
+    const C = new THREE.Vector3(s * 0.085, P.shoulder - 0.13, P.z);
+    const dirs = [];
+    for (let i = 0; i <= 14; i++) {
+      const t = Math.PI * (0.86 - (1.12 * i) / 14); // orqadan yelka ustidan oldinga
+      dirs.push([s * 0.25 * Math.max(0, i / 14 - 0.6), Math.sin(t), Math.cos(t) * -1 * -1]);
+    }
+    const pts = wrap(C, dirs);
+    pts.unshift([s * 0.07, y + 0.13, P.z - back - 0.02]);
+    list.push(strap(pts, 0.0105));
+  }
   return merge(list);
 }
 

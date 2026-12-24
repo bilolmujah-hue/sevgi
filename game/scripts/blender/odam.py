@@ -311,14 +311,14 @@ def add_bits(o, over, margin, zlo, leg=False):
     o.data.attributes.new("_hide", "FLOAT", "POINT").data.foreach_set("value", h.astype(np.float32))
 
 
-def hem_out(o, bottoms, gap=0.007):
+def hem_out(o, bottoms, gap=0.01):
     """Ustki kiyim etagining oxirgi 5-8 sm i pastki kiyim sirtidan tashqarida tursin"""
     me = bvh_of(o)
     move = {}
     for v in o.data.vertices:
         if not (0.42 * H["h"] < v.co.z < 0.68 * H["h"]) or abs(v.co.x) > 0.16 * H["h"]:
             continue
-        w = 1.0 if not wraps(me, v.co, v.co.z - 0.05) else 0.5 if not wraps(me, v.co, v.co.z - 0.08) else 0
+        w = 1.0 if not wraps(me, v.co, v.co.z - 0.09) else 0.5 if not wraps(me, v.co, v.co.z - 0.12) else 0
         if not w:
             continue
         og, d = ring(v.co, v.co.z)
@@ -337,9 +337,14 @@ def hem_out(o, bottoms, gap=0.007):
 
 uppers = slot("top", "outer")
 for o, _, it in uppers:
-    hem_out(o, [bvh_of(x[0]) for x in slot("bottom")])
+    hem_out(o, [bvh_of(x[0]) for x in slot("bottom") if it["slot"] == "outer" or "yubka" not in x[2]["id"]])
+skirts = [x for x in slot("bottom") if "yubka" in x[2]["id"]]
 for o, _, it in slot("bottom"):
-    add_bits(o, uppers, 0.03, 0.4 * H["h"])
+    # shim ustidan ko'ylak tushadi; yubkaga esa ko'ylak ichiga solinadi (yubkani faqat kurtka/palto yopadi)
+    add_bits(o, slot("outer") if "yubka" in it["id"] else uppers, 0.03, 0.4 * H["h"])
+if skirts:
+    for o, _, it in slot("top"):
+        add_bits(o, skirts, -0.012, 0.4 * H["h"])
 for o, _, it in slot("shoes"):
     add_bits(o, [x for x in slot("bottom") if "yubka" not in x[2]["id"]], 0.012, 0.045 * H["h"], leg=True)
 
