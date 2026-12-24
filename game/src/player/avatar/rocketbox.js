@@ -267,7 +267,7 @@ export function createRocketboxCharacter(rb, g, { castShadow = true } = {}) {
   const { meta, gltf, tex } = rb.chars[g];
   const model = cloneSkinned(gltf.scene);
   const character = createCharacter(gltf, [], { model, height: meta.height, modelHeight: meta.modelHeight, native: meta });
-  const mats = { Tana: surface(tex.tana, tex.tana_n, tex.tana_s, 1), Yuz: surface(tex.yuz, tex.yuz_n, tex.yuz_s, 1), Koz: eyeMaterial(tex.yuz, 0.25, 0.6) };
+  const mats = { Tana: surface(tex.tana, tex.tana_n, tex.tana_s, 1), Yuz: surface(tex.yuz, tex.yuz_n, tex.yuz_s, 1), Koz: eyeMaterial(tex.yuz, 0.25, 0.5), Kiprik: new THREE.MeshStandardMaterial({ color: g === 'f' ? '#1a0d08' : '#0d0a09', roughness: 0.8, side: THREE.DoubleSide }) };
   clothDetail(mats.Tana, tex);
   faceLayers(mats.Yuz, tex, meta);
   const hair = hairMaterials(tex.soch, true);
@@ -279,7 +279,7 @@ export function createRocketboxCharacter(rb, g, { castShadow = true } = {}) {
     const n = o.material.name;
     o.frustumCulled = false;
     o.receiveShadow = true;
-    o.castShadow = castShadow && n !== 'Koz';
+    o.castShadow = castShadow && !['Koz', 'Soch', 'Kiprik', 'Moylov'].includes(n); // ingichka tolalar soyada dog' bo'lib ko'rinadi
     if (n === 'Soch' || n === 'Moylov' || n === 'Qobiq') {
       const [core, edge] = n === 'Qobiq' ? shell : hair;
       if (n !== 'Qobiq') strandTangents(o.geometry);

@@ -38,13 +38,14 @@ def add(o, mat, wf, morph=()):
     global K
     if not len(o.v): return
     mi = MATS.index(mat) if mat in MATS else (MATS.append(mat), len(MATS) - 1)[1]; b = len(K[0]); P = np.array(o.v); O = np.array(o.n)
-    if mat not in ('Soch', 'Moylov'): o.f = [f if np.cross(P[f[1]] - P[f[0]], P[f[2]] - P[f[0]]).dot(O[list(f)].sum(0)) >= 0 else f[::-1] for f in o.f]
+    if mat not in ('Soch', 'Moylov', 'Kiprik'): o.f = [f if np.cross(P[f[1]] - P[f[0]], P[f[2]] - P[f[0]]).dot(O[list(f)].sum(0)) >= 0 else f[::-1] for f in o.f]
     ex = [P]; T = KF if mat in ('Moylov', 'Kiprik') else KT; R = [T.find_n(p, 6) for p in P] if morph else None
     for n, k in zip(names[1:], K[1:]):
         q = P
         if n in morph:
             q = P.copy(); D_ = k[:nb] - V
             for i, r in enumerate(R): w = np.array([1 / (x[2] + 5e-4) for x in r]); w /= w.sum(); q[i] += sum(a * D_[x[1]] for a, x in zip(w, r))
+        if n == 'blink' and hasattr(o, 'bl'): q = q + np.array(o.bl)
         ex.append(q)
     K = [np.vstack([a, e]) for a, e in zip(K, ex)]
     F.extend([tuple(b + i for i in f) for f in o.f]); M.extend([mi] * len(o.f)); U.extend([[o.u[i] for i in f] for f in o.f]); W.extend([wf(p) for p in P]); nx.append(O); parts[mat] = parts.get(mat, 0) + len(o.f)
@@ -56,7 +57,8 @@ def body(p):
     t = dict(sorted(t.items(), key=lambda x: -x[1])[:4]); z = sum(t.values()); return {q: y / z for q, y in t.items()}
 sh, bv = soch.shell(V, FF, g); add(sh, 'Qobiq', head)
 if g == 'm': add(soch.cards_m(sh, c), 'Soch', head); add(soch.moustache(V, FF, c), 'Moylov', head, ('blink', 'smile', 'open', 'brow'))
-else: add(soch.bun(c), 'Soch', head); add(soch.cards_f(sh, c), 'Soch', head)
+else: bn = soch.bun(c); add(bn, 'Qobiq', head); add(soch.cards_f(sh, c, bn), 'Soch', head)
+add(soch.lashes(V, FF, Fa[Ma == 3], c, g), 'Kiprik', head, ('blink', 'smile', 'open', 'brow'))
 kiyim.parts(g, V, N, Fg, Mg, Ug, add, body, gid, extra)
 nm = bpy.data.meshes.new('Odam'); nm.from_pydata(K[0].tolist(), [], F)
 for n in MATS: nm.materials.append(bpy.data.materials.get(n) or bpy.data.materials.new(n))
@@ -69,7 +71,7 @@ for i, w in enumerate(W):
 ob.shape_key_add(name='Basis')
 for n, k in zip(names[1:], K[1:]): s = ob.shape_key_add(name=n); s.value = 0; s.data.foreach_set('co', k.ravel())
 bpy.data.objects.remove(me); nm.update(); nm.normals_split_custom_set_from_vertices(np.vstack(nx).tolist())
-np.savez(f'{OUT}/geo.npz', V=V, N=N, F=Fg, M=Mg, U=Ug, fp=fp, sp=sp, blink=K[names.index('blink')][:nb], sv=np.array(sh.v), sn=np.array(sh.n), sf=np.array(sh.f), su=np.array(sh.u))
+np.savez(f'{OUT}/geo.npz', V=V, N=N, F=Fg, M=Mg, U=Ug, fp=fp, sp=sp, blink=K[names.index('blink')][:nb], sv=np.array(sh.v), sn=np.array(sh.n), sf=np.array(sh.f), su=np.array(sh.u), **(dict(bv=np.array(bn.v), bn=np.array(bn.n), bf=np.array(bn.f), bu=np.array(bn.u)) if g == 'f' else {}))
 print('JUFT', g, len(K[0]), 'verteks', len(F), 'uchburchak', parts, 'morflar', names)
 bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/odam.blend')
 for mt in nm.materials: mt.use_nodes = False

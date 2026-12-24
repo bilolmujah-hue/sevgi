@@ -59,12 +59,13 @@
      0
     ]
    },
-   "tris": 41132,
+   "tris": 46178,
    "eyeTris": 252,
    "parts": {
-    "Qobiq": 10178,
-    "Soch": 12400,
+    "Qobiq": 13792,
+    "Soch": 12800,
     "Moylov": 1680,
+    "Kiprik": 1032,
     "Tana": 1776
    },
    "a5": true,
@@ -141,11 +142,12 @@
      0
     ]
    },
-   "tris": 36346,
+   "tris": 46660,
    "eyeTris": 252,
    "parts": {
-    "Qobiq": 10486,
-    "Soch": 10016
+    "Qobiq": 21816,
+    "Soch": 7380,
+    "Kiprik": 1620
    },
    "a5": true,
    "yumuq": [

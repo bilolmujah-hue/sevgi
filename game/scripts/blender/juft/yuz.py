@@ -73,21 +73,20 @@ xa, ya = mix(1.3); xb, yb = mix(5); B1 = mblur(s1, (w1 > .02) * okf + 1e-4, k14)
 col = B1 * xa[..., None] + B2 * ya[..., None] + Bf * (1 - xa - ya)[..., None] + (s1 - B1) * xb[..., None] + (s2 - B2) * yb[..., None] + (fl - Bf) * (1 - xb - yb)[..., None]
 # UV'da ikkinchi yengil tekislash: jag' osti va bo'yin yuz bilan bir tusda (chiziq qolmaydi)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-def pd(Pq):
-    from math import inf
-    A = np.array(c['hl'] + [(230, -90), (230, 260), (-160, 260), (-160, c['hl'][0][1])], float); B = np.roll(A, -1, 0); f = Pq.reshape(-1, 2); d = np.full(len(f), 1e9); ins = np.zeros(len(f), bool)
-    for a, b in zip(A, B): e = b - a; t = np.clip(((f - a) @ e) / (e @ e), 0, 1); d = np.minimum(d, np.linalg.norm(f - a - t[:, None] * e, axis=1)); cc = (a[1] > f[:, 1]) != (b[1] > f[:, 1]); ins ^= cc & (f[:, 0] < (b[0] - a[0]) * (f[:, 1] - a[1]) / ((b[1] - a[1]) or 1e-9) + a[0])
-    return np.where(ins, d, -d).reshape(Pq.shape[:-1])
-e = pd(np.stack([y, z], -1)); hairz = ss(1, 9, e)
-lipz = ss(32, 26, ax) * ss(-84, -80, z) * ss(-50, -54, z) * (y < -35); lk = (ok & (lum(col) > .16) & (e < -4)).astype(np.float32) * (1 - lipz); LF, ld = mblur(col, lk, 22 * S / 2048)
-jaw = np.maximum(ss(-78, -100, z), ss(-52, -84, z) * ss(36, 50, ax)) * (1 - ear) * ss(.02, .2, ld); eq = np.clip(base / np.maximum(LF, .02), .7, 1.9) ** .8; col = col * (1 + (eq - 1) * jaw[..., None] * (lk[..., None] > 0))
+e = nuqta.soch_e(c, P).astype(np.float32); hairz = ss(1, 9, e)
+lipz = ss(32, 26, ax) * ss(-84, -80, z) * ss(-50, -54, z) * (y < -35); lk = (ok & (lum(col) > .16) & (e < -4)).astype(np.float32) * (1 - lipz); lk *= (w1 + w2 > .25); LF, ld = mblur(col, lk, 11 * S / 2048)
+zj = np.interp(y, *(((-80, -60, 45), (-119, -112, -62)) if g == 'm' else ((-58, -40, 48), (-104, -101, -52)))); nk = np.maximum(ss(5, -9, z - zj), und) # jag' chizig'idan past: bo'yin va iyak osti
+k_ = S / 2048; good = (lk * (1 - nk) * (1 - ear) * ss(.35, .6, w1 + w2) * (1 - ss(20, 32, z) * .7)).astype(np.float32); LS = np.broadcast_to(base, col.shape); wsum = 0
+for s_, th in ((240, .02), (110, .05), (50, .12)): a_, d_ = mblur(col, good, s_ * k_); t_ = ss(th * .2, th, d_)[..., None]; LS = LS * (1 - t_) + a_ * t_
+LS = LS * (1 - .10 * nk[..., None]); hp = np.clip(col / np.maximum(LF, .02), .72, 1.25); hp = np.where((lk > 0)[..., None], hp, 1) * np.where((w1 + w2 > .25)[..., None], 1, (1 + .03 * pn)[..., None]) # tus silliq, faqat mayda teri tafsiloti qoladi
+tk = np.clip(np.maximum(nk, ss(24, 40, z) * ss(6, -4, e) * .85), 0, 1) * (1 - ear); tk = blur(tk.astype(np.float32), 6 * k_)[..., None]; col = col * (1 - tk) + LS * hp * tk
 hc = np.array(c['rang']) * .55; col = col * (1 - hairz[..., None]) + (hc * (1 + .3 * pn)[..., None]) * hairz[..., None]
 if g == 'f': # kiprik va qosh qoladi; ko'z osti ko'karishi yumshatiladi
     pass
 # ---- og'iz ichi va ko'z orollari Rocketbox'dan
 ins = np.zeros((S, S), bool); ins[int(S * .6):, :int(S * .25)] = True; ins[int(S * .84):, :int(S * .37)] = True; ins &= ~(ok & (Nn[..., 1] < -.2) & (z > -40) & (z < 60) & (ax > 8) & False)
-qx, qy = (np.mgrid[0:S, 0:S][::-1] + .5) / S; rr = np.hypot(qx - .2625, qy - .932); iris = ss(.0205, .0175, rr); il = lum(rb); im = np.median(il[(iris > .9) & (il > .02)]); br = np.array([.105, .047, .018]) if g == 'f' else np.array([.075, .034, .016])
-ey = rb.copy(); reg = np.zeros((S, S), bool); reg[int(S * .84):, int(S * .19):int(S * .36)] = True; ey[reg] *= [.80, .76, .72]; spec_ = il > 5 * im; ic = br * np.clip(il / im, .05, 2.4)[..., None]; ic = np.where(spec_[..., None], br * 1.5, ic); ic *= (1 - .75 * ss(.0160, .0200, rr))[..., None]; ey = ey * (1 - iris[..., None]) + ic * iris[..., None]
+qx, qy = (np.mgrid[0:S, 0:S][::-1] + .5) / S; rr = np.hypot(qx - .2625, qy - .932); iris = ss(.0205, .0175, rr); il = lum(rb); im = np.median(il[(iris > .9) & (il > .02)]); br = np.array([.105, .042, .014]) if g == 'f' else np.array([.075, .034, .016])
+ey = rb.copy(); reg = np.zeros((S, S), bool); reg[int(S * .84):, int(S * .19):int(S * .36)] = True; ey[reg] *= [.80, .76, .72]; spec_ = il > 5 * im; ic = br * np.clip(il / im, .05, 1.8)[..., None]; ic = np.where(spec_[..., None], br * 1.5, ic); ic *= (1 - .75 * ss(.0160, .0200, rr))[..., None]; ey = ey * (1 - iris[..., None]) + ic * iris[..., None]
 col = np.where(ins[..., None], ey, col); okk = ok | ins; col = grow(np.clip(col, 0, 1), okk, 14); save(f'{D}/yuz.raw', srgb(col))
 # ---- normal, yaltirash
 nm = tga(glob.glob(f'{T}/*head_normal.tga')[0])[..., :3] * 2 - 1; nm = nm if S == 2048 else nm[::2, ::2]; nm[..., 1] *= -1; l = lum(col); hl = blur(l, .9) - blur(l, 5.); dark = ss(.10, .05, l); kf = ok * (1 - hairz) * (1 - dark) * ~ins; sm = np.where(ins, 1, .42 * (1 - hairz)); gx = np.roll(hl, -1, 1) - np.roll(hl, 1, 1); gy = np.roll(hl, -1, 0) - np.roll(hl, 1, 0)
@@ -113,13 +112,18 @@ if g == 'm':
 sv, sn, sf, su = q['sv'], q['sn'], q['sf'], q['su']; mp, ok, _ = raster(su[sf] * [S, -S] + [0, S], None, S, np.concatenate([sv[sf], sn[sf]], 2).astype(np.float32)); P = G3(mp[..., :3]); Nn = mp[..., 3:]; Nn /= np.maximum(np.linalg.norm(Nn, axis=2, keepdims=True), 1e-6); Pa = P.copy(); Pa[..., 0] = np.abs(Pa[..., 0])
 acc = np.zeros((S, S, 3), np.float32); wt = np.zeros((S, S, 1), np.float32); ref = None
 for n, pr, wv, PP in ((c['old'][0], p_old, -Nn[..., 1], P), (c['yon'][0], p_yon, np.abs(Nn[..., 0]), Pa), (c['orqa'][0], p_orqa, Nn[..., 1], P), (c['tepa'][0], p_tepa, Nn[..., 2] * (.95 if g == 'm' else .8), P)):
-    I = img(n); hm = blur(is_hair(I).astype(np.float32), 2) > .88
+    I = img(n); hm = blur(is_hair(I).astype(np.float32), 3) > .93
     if n == c['orqa'][0] and g == 'f': yq = np.mgrid[0:I.shape[0], 0:I.shape[1]][0]; hm &= yq > c['orqa'][2] - 60 * 2.9
     if n == c['tepa'][0]: yq = np.mgrid[0:I.shape[0], 0:I.shape[1]][0]; hm &= yq < c['tepa'][2] + (330 if g == 'm' else 160); hm &= (yq > c['tepa'][2] - 58 * 2.85) if g == 'f' else True
     if n == c['old'][0]: yq = np.mgrid[0:I.shape[0], 0:I.shape[1]][0]; hm &= (yq < c['old'][2] - 60 * 3.2) | (np.abs(np.mgrid[0:I.shape[0], 0:I.shape[1]][1] - c['old'][1]) > 60 * 3.2); hm &= (yq > c['old'][2] - 112 * 3.15) if g == 'f' else True
-    L = lin(fill(I, hm)); md = np.median(L[hm], 0); ref = md if ref is None else ref; L = L * (ref / md) ** .8; wv = np.clip(wv, 0, 1) ** 4 + 1e-6; acc += smp(L, pr(PP)) * wv[..., None]; wt += wv[..., None]
-hcol = acc / wt; e = pd(P[..., 1:]); lh = lum(hcol); hp = blur(lh, .8) - blur(lh, 7); st = hp / hp[ok].std(); alp = ss(-.5, 5.5, e + np.clip(st, -2, 2) * 1.3) * ok
-hcol = grow(hcol, ok, 10); save(f'{D}/qobiq.raw', np.concatenate([srgb(np.clip(hcol, 0, 1)), np.maximum(alp, 0)[..., None]], 2)); rh = hp / max(blur(lh, 7)[ok].mean(), 1e-4); gx = np.roll(rh, -1, 1) - np.roll(rh, 1, 1); gy = np.roll(rh, -1, 0) - np.roll(rh, 1, 0); L = np.sqrt((gx * 1.3) ** 2 + (gy * 1.3) ** 2 + 1); save(f'{D}/qobiq_n.raw', np.stack([-gx * 1.3 / L * .5 + .5, gy * 1.3 / L * .5 + .5, 1 / L * .5 + .5], 2))
+    L = lin(fill(I, hm)); md = np.median(L[hm], 0); ref = md if ref is None else ref; L = L * (ref / md) ** .8; wv = np.clip(wv, 0, 1) ** 4 * (.01 + ss(.5, .95, smp(blur(hm.astype(np.float32), 2)[..., None], pr(PP))[..., 0])) + 1e-6; acc += smp(L, pr(PP)) * wv[..., None]; wt += wv[..., None]
+hcol = acc / wt; e = nuqta.soch_e(c, P).astype(np.float32); lh = lum(hcol); hp = blur(lh, .8) - blur(lh, 7); st = hp / hp[ok].std(); alp = ss(-.5, 5.5, e + np.clip(st, -2, 2) * 1.3) * ok
+if g == 'f':
+    T_ = nuqta.TUG; mp, okb, _ = raster(q['bu'][q['bf']] * [S, -S] + [0, S], None, S, np.concatenate([q['bv'][q['bf']], q['bn'][q['bf']]], 2).astype(np.float32)); Pb = G3(mp[..., :3]); n0 = mp[..., 3:]; C_ = np.array(T_['C'], float); ax_ = np.array(T_['a'], float); d_ = Pb - C_; h_ = d_ @ ax_; n0 = d_ - h_[..., None] * ax_; n0 = n0 / T_['R'] ** 2 + h_[..., None] * ax_ / T_['H'] ** 2; n0 /= np.maximum(np.linalg.norm(n0, axis=2, keepdims=True), 1e-9); q1, q2 = T_['orqa'], T_['tepa']; Pa = Pb.copy(); acc = 0; wt = 0
+    for n, pr, wv in ((c['orqa'][0], np.stack([q1[0] - Pb[..., 0] * q1[2] / 1e3, q1[1] - (Pb[..., 2] - C_[2]) * q1[3] / 1e3], -1), n0[..., 1]), (c['tepa'][0], np.stack([q2[0] + Pb[..., 0] * q2[2] / 1e3, q2[1] - (Pb[..., 1] - C_[1]) * q2[3] / 1e3], -1), n0[..., 2] * .8), (c['old'][0], px(c['old'], Pb[..., 0], Pb[..., 2]), -n0[..., 1]), (c['yon'][0], px(c['yon'], Pb[..., 1], Pb[..., 2]), np.abs(n0[..., 0]) * .9)):
+        I = img(n); hm = blur(is_hair(I).astype(np.float32), 2) > .8; L = lin(fill(I, hm)); L = L * (ref / np.median(L[hm], 0)) ** .8; wv = np.clip(wv, 0, 1) ** 7 + 1e-6; acc = acc + smp(L, pr) * wv[..., None]; wt = wt + wv[..., None]
+    hcol = np.where(okb[..., None], acc / wt, hcol); lh = np.where(okb, lum(hcol), lh); hp = np.where(okb, blur(lum(grow(hcol, okb, 6)), .8) - blur(lum(grow(hcol, okb, 6)), 7), hp); alp = np.where(okb, 1, alp); ok = ok | okb
+hcol = grow(hcol, ok, 10); alp = np.where(ok, alp, 0); save(f'{D}/qobiq.raw', np.concatenate([srgb(np.clip(hcol, 0, 1)), np.maximum(alp, 0)[..., None]], 2)); rh = hp / max(blur(lh, 7)[ok].mean(), 1e-4); gx = np.roll(rh, -1, 1) - np.roll(rh, 1, 1); gy = np.roll(rh, -1, 0) - np.roll(rh, 1, 0); L = np.sqrt((gx * 1.3) ** 2 + (gy * 1.3) ** 2 + 1); save(f'{D}/qobiq_n.raw', np.stack([-gx * 1.3 / L * .5 + .5, gy * 1.3 / L * .5 + .5, 1 / L * .5 + .5], 2))
 print('qobiq rangi', srgb(ref).round(3))
 # ---- tutam atlasi: qora fondan alpha, rang alpha'ga bo'linadi; 8 ustun
 I = img('38-dark-hair' if g == 'm' else '39-copper-hair'); L = lin(I); l = I.max(2); h, w = l.shape; at_ = np.zeros((1024, 1024, 4), np.float32); cs = l[100:900].mean(0); cs = blur(cs[None], 6)[0]

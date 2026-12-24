@@ -34,7 +34,7 @@ try {
     [await crop(R.tepa), await shot({ yaw: 0.6, view: V })],
   ]);
   if (want('ifoda')) await pair(`${g}-ifoda`, [
-    [await crop(R.yumuq), await shot({ still: true, yaw: 0, view: V, face: { blink: 1 } }, 700)],
+    [await crop(R.yumuq), await shot({ still: true, yaw: 0, view: V, look: false, face: { blink: 1 } }, 1500)],
     [await crop(R.kulgi), await shot({ view: V, face: { smile: 1 } })],
     [null, await shot({ view: { ...V, h: 1.6 }, face: rest })],
     [null, await shot({ view: { ...V, h: 0 }, yaw: -0.9, face: { smile: 0.6 } })],
