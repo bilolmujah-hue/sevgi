@@ -82,3 +82,10 @@ Unumdorlik (halol, RTX 3050 Ti noutbuk, headless Chrome): avval 9 ta nuqtali nur
 Ikki test akkaunt bilan boshidan oxirigacha (`tests/sim/uy_yakuniy.mjs`, natijalar va skrinshotlar: `game/docs/uy/7-yakuniy-sinov/`, jadval `game/docs/uy/README.md`): taklif — Ali (Telegram Desktop) messenjer orqali zaxira yo'l bilan, Malika (Android) t.me Mini App usulida (`start_param`, URL'da `?room=` yo'q) → ikkalasi Alining uyida → Malika shkafda kurtka rangini almashtirdi, Ali darhol ko'rdi → Malika divanda yotdi, birga kino → birga lag'mon pishirib ovqatlanishdi → balkonda quyosh botishi → Ali ko'chaga chiqib qaytdi (lift, podyezd, kvartiraga yurib kirdi) → birga uxlash, ikkalasida 07:00. Konsolda xato yo'q. Shu sinovda topilib tuzatildi: qiz modelida kurtka ko'rinmasdi (material alohida emas — gavdaga kurtka qobig'i qo'shildi), kamera boshqa xonaga qaraganda o'sha xona qorong'i edi (nur puli endi kameraga ham qaraydi).
 `O'YIN_QOLLANMA.md` yaratildi (kirish, birga o'ynash, uy, bezash, juftlik harakatlari, boshqaruv). 42 backend testi o'tadi.
 Halol cheklovlar: 1920×1080 Yuqori rejimda uyda ~28 FPS (720p — 54, telefon O'rta — 144, kompyuterda o'lchangan; haqiqiy telefonda hali o'lchanmagan); uyda draw call 300–350 (byudjetdan ko'p); Telegram Desktop/mobil ilovasining o'zida emas, simulyatsiyada sinaldi; ovqatlanish/choy uchun alohida animatsiya yo'q (o'tirgan holda).
+
+## 6-topshiriq: 3D mukammal (branch `3d-mukammal`, main ga push/deploy YO'Q)
+
+### A bosqich: personajlar (davom etmoqda)
+- [x] Nazorat kadrlari (oldin): `game/docs/3d/oldin/`.
+- [x] Blender 4.5 + MPFB2 bilan yigit va qiz modeli: `game/scripts/blender/` (`qur.sh m|f` — bittadan). Tana, ko'z, kiprik, qosh, tish alohida; blink/smile/open morflari; kiyim ostidagi teri va shim `_hide` bitlari bilan yashiriladi.
+- [ ] **Keyingi qadam:** soqol, ko'zoynak, qiz etigi; futbolka etagi; keyin GLB larni kichraytirib o'yinga ulash.

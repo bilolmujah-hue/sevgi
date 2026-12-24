@@ -34,3 +34,7 @@ game/assets-src/textures/
 game/assets-src/hdri/
 game/assets-src/pbr/
 game/assets-src/models/
+
+# MakeHuman asset to'plamlari va Blender chiqishi (scripts/blender/, qayta yaratsa bo'ladi)
+game/assets-src/makehuman/
+game/assets-src/odam/

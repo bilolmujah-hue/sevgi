@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><title>Xom modellar</title><body style="margin:0;background:#778"><script type="module">
+// Blender'dan chiqqan xom GLB'larni ko'rish: ?g=m&items=soch_qisqa,...&morph=smile&view=face|full&yaw=0.4
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const q = new URLSearchParams(location.search);
+const g = q.get('g') || 'm';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.1;
+document.body.append(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color('#8d97a5');
+s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; s.environmentIntensity = 0.6;
+const d = new THREE.DirectionalLight('#fff2e0', 2.2); d.position.set(1.5, 3, 3); s.add(d);
+const L = new GLTFLoader();
+const files = [...(q.get('nobase') ? [] : ['base']), ...(q.get('items') || '').split(',').filter(Boolean)];
+const gs = await Promise.all(files.map((f) => L.loadAsync(`/assets-src/odam/${g}/${f}.glb`)));
+const info = await (await fetch(`/assets-src/odam/${g}/info.json`)).json();
+let hide = 0; for (const f of files) if (f in info.bits) hide |= 1 << info.bits[f];
+for (const k of gs) { s.add(k.scene); k.scene.traverse((o) => { if (!o.isMesh) return; o.frustumCulled = false;
+  if (o.material.transparent || o.material.alphaTest) { if (/Qosh|Kiprik/.test(o.material.name)) { o.material.transparent = true; o.material.depthWrite = false; o.renderOrder = 2; } else { o.material.transparent = false; o.material.depthWrite = true; o.material.alphaTest = +(q.get('at') || 0.45); o.material.side = THREE.DoubleSide; } }
+  const a = o.geometry.attributes._hide; if (a && hide) { const ix = o.geometry.index.array, out = []; for (let i = 0; i < ix.length; i += 3) if (!((a.getX(ix[i]) & hide) && (a.getX(ix[i+1]) & hide) && (a.getX(ix[i+2]) & hide))) out.push(ix[i], ix[i+1], ix[i+2]); o.geometry.setIndex(out); }
+  const m = q.get('morph'); if (m && o.morphTargetDictionary?.[m] != null) o.morphTargetInfluences[o.morphTargetDictionary[m]] = 1; }); }
+const yaw = +(q.get('yaw') || 0), face = q.get('view') !== 'full';
+const c = new THREE.PerspectiveCamera(face ? 22 : 26, innerWidth / innerHeight, 0.05, 50);
+const t = new THREE.Vector3(0, face ? info.eyeL[1] - 0.03 : info.height * 0.5, face ? 0.05 : 0); const D = face ? 1.15 : 4.4;
+c.position.set(t.x + Math.sin(yaw) * D, t.y, t.z + Math.cos(yaw) * D); c.lookAt(t);
+r.render(s, c); window.ready = true;
+</script>
