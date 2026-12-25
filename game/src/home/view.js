@@ -1,3 +1,4 @@
+import { courtyard } from './courtyard.js';
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { teleminora, gumbaz } from '../world/city/binolar.js';
@@ -57,6 +58,7 @@ function yulduzcha() {
 export function createCityView(scene, { center, floorY, quality }) {
   const group = new THREE.Group();
   scene.add(group);
+  const updateYard=courtyard(group);
   const cx = center.x;
   const cz = center.z;
 
@@ -126,6 +128,11 @@ export function createCityView(scene, { center, floorY, quality }) {
   const bMat = new THREE.MeshStandardMaterial({ color: '#c8c2b8', roughness: 0.85, emissive: new THREE.Color('#ffffff'), emissiveMap: wt, emissiveIntensity: 0 });
   // derazalar dunyo o'lchamida (har qavat 3.2 m, deraza oralig'i 4 m): bino kattaligidan qat'i nazar
   bMat.onBeforeCompile = (sh) => {
+    sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      vec2 bay=fract(vEmissiveMapUv*8.);
+      float win=step(.19,bay.x)*step(bay.x,.81)*step(.22,bay.y)*step(bay.y,.81);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.23,.29),win*.86);
+      diffuseColor.rgb*=.85+.15*step(.075,bay.y);`);
     sh.vertexShader = sh.vertexShader.replace(
       '#include <uv_vertex>',
       `#include <uv_vertex>
@@ -168,6 +175,8 @@ export function createCityView(scene, { center, floorY, quality }) {
   }
   // daraxt tojlari
   const TN = boy ? 3800 : 1200;
+  const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(.14,.25,1,5).translate(0,.5,0),new THREE.MeshBasicMaterial({color:'#514935'}),TN);
+  group.add(trunks);
   let tojGeo = new THREE.IcosahedronGeometry(1, 2);
   tojGeo.deleteAttribute('uv');
   tojGeo.deleteAttribute('normal');
@@ -195,7 +204,7 @@ export function createCityView(scene, { center, floorY, quality }) {
   const toj = new THREE.InstancedMesh(tojGeo, tMat, TN);
   for (let i = 0; i < TN; i++) {
     const a = rnd() * Math.PI * 2;
-    const r = 30 + Math.pow(rnd(), 0.85) * 520;
+    const r = 83 + Math.pow(rnd(), 0.85) * 467;
     const k = 1.7 + rnd() * 1.7;
     const tik = rnd() < 0.2; // terak
     o.position.set(cx + Math.cos(a) * r, k * (tik ? 1.9 : 1.7), cz + Math.sin(a) * r);
@@ -203,9 +212,17 @@ export function createCityView(scene, { center, floorY, quality }) {
     o.scale.set(k * (tik ? 0.6 : 1.15), k * (tik ? 1.9 : 1), k * (tik ? 0.6 : 1.15));
     o.updateMatrix();
     toj.setMatrixAt(i, o.matrix);
+    trunks.setMatrixAt(i,new THREE.Matrix4().makeScale(1,o.position.y+.36,1).setPosition(o.position.x,-.24,o.position.z));
     toj.setColorAt(i, col.setHSL(0.24 + rnd() * 0.06, 0.32 + rnd() * 0.15, 0.13 + rnd() * 0.09));
   }
   group.add(toj);
+  const ridge=new THREE.PlaneGeometry(1400,1,180,1);
+  const rp=ridge.attributes.position;
+  for(let i=0;i<=180;i++)rp.setY(i,14+Math.abs(Math.sin(i*.22))*21+Math.cos(i*.08)*11+rnd()*9);
+  ridge.rotateY(-Math.PI/2);
+  const hills=new THREE.Mesh(ridge,new THREE.MeshBasicMaterial({color:'#7689a3',side:THREE.DoubleSide}));
+  hills.position.set(584,0,0);
+  group.add(hills);
   // teleminora va moviy gumbaz
   const rl = [];
   const ramz = (map, x, z, ry, k) => {
@@ -254,12 +271,17 @@ export function createCityView(scene, { center, floorY, quality }) {
       skyMat.uniforms.sunColor.value.copy(s.sunColor);
       skyMat.uniforms.night.value = s.night;
       fog.color.copy(s.hor).lerp(s.fogColor, 0.5);
+      hills.material.color.setRGB(.064,.095,.15).multiplyScalar(1-.92*s.night);
+      hills.material.fog=false;
       bMat.emissiveIntensity = Math.pow(s.night, 1.3) * 1.5;
       for (const [m, k] of rl) m.emissiveIntensity = s.night * k;
       tMat.color.copy(s.hemiSky).lerp(s.sunColor, 0.4).multiplyScalar(0.35 + (1 - s.night) * 1.6);
       bMat.color.copy(s.hemiSky).lerp(s.sunColor, 0.5).multiplyScalar(0.5 + (1 - s.night) * 0.6);
       groundMat.color.setScalar(0.35 + (1 - s.night) * 0.65);
       lightsMat.opacity = s.night;
+      updateYard(s.night);
+      groundMat.emissive.setScalar(.043*s.night);
+      tMat.emissive.setRGB(.013*s.night,.029*s.night,.022*s.night);
     },
     /** Balkondan quyosh tomonga (kamera shu yerga buriladi) */
     sunYaw: () => Math.atan2(viewSun.x, viewSun.z),

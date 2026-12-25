@@ -66,7 +66,17 @@ try{
     await page.evaluate(id=>{__sevgi.interact.options.find(o=>o.id===id).run()},id);
     await page.waitForTimeout(1950);
   };
-  if(process.env.SHOP_ONLY){
+  if(process.env.VIEW_ONLY){
+    await go(19,-2,1.57);
+    for(const [h,k,look] of [[13,'17-yard',[42,2,-4]],[18.8,'18-sunset',[85,13,-21]],[22,'19-night',[48,3,-5]]]){
+      await page.evaluate(([h,look])=>{
+        __sevgi.tod.setHour(h);
+        __sevgi.homeLife.debugView({x:19.72,y:13.72,z:-1.5},{x:look[0],y:look[1],z:look[2]});
+      },[h,look]);
+      await page.waitForTimeout(600);
+      await shot(k);
+    }
+  }else if(process.env.SHOP_ONLY){
     const enter=async(id,x,y,z,yaw)=>page.evaluate(async args=>{
       const [id,x,y,z,yaw]=args;
       const i=__sevgi.interiors;

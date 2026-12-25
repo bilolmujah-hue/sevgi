@@ -223,3 +223,6 @@ Yaqin nishonlarni masofa va qarash burchagi bo‘yicha saralash, kichik yozuv, a
 ### A6 · 10 — radio
 A5 dagi 3 ta .mp3 kengaytmali fayl aslida 2 ta MPEG-4 audio va bitta WebM/Opus. Bu uch nusxa loyiha tashqarisidagi private-radio/radio.sqlite3 ga, lokal egasi 42 uchun olindi. Asl fayllar o‘zgarmadi. Umumiy upload MP3/M4A/OGG bilan cheklangan. 15 MB va 20 fayl, server vaqti, pauza, keyingi, ovoz va xona tekshiruvi qo‘shildi. Ishga tushirish uchun SEVGI_RADIO_DIR alohida yoziladigan doimiy diskka qarashi kerak. Audio va baza Gitga kirmaydi.
 4 mustaqil test o‘tdi (asl fayllar baytma-bayt, begona kutubxona, limit, noto‘g‘ri format, vaqt). HTTP token va ikki brauzerda 0.3 s talabi hali o‘lchanmagan.
+
+### A6 · 8 — balkon
+Kunduz, shom, tun 17–19 kadrlarida. Yaqinda maydoncha, chinor, skameyka, gullar, fonarlar, transport va piyoda nusxalari. Uzoqda bino derazalari, tog‘, A5 dagi minora va gumbaz. Barg va tun rangi kadrga qarab ikkinchi marta tuzatildi. Past 720p sinovida uyda 116 draw call. Transport va yo‘lovchilar uzoq fon uchun soddalashtirilgan. 1080p Yuqori sinovdan o‘tmadi.
