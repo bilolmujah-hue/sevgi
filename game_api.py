@@ -18,6 +18,7 @@ from fastapi import APIRouter, Header, HTTPException, Request, WebSocket, WebSoc
 from pydantic import BaseModel
 
 import game_parol
+import game_lift
 from auth import create_game_token, create_room_ticket, verify_game_token, verify_room_ticket, verify_telegram_init_data, verify_token
 from config import config
 from database import db, AvatarTaken
@@ -537,6 +538,8 @@ async def game_ws(ws: WebSocket, token: str = "", room: str = ""):
     if sid:
         hub.sids[id(ws)] = sid
     await hub.join(room, chat_id, ws)
+    for snapshot in game_lift.snapshots(room):
+        await hub.send(room, chat_id, snapshot)
     # tekshiruv bilan qo'shilish orasida seans bekor qilingan yoki xona yopilgan bo'lishi mumkin
     if (sid and not await token_owner(proto[1] if sub else token)) or not room_alive(await db.get_room(room)):
         await hub.kick(room, chat_id, 4010 if sid else 4003)
@@ -565,7 +568,14 @@ async def game_ws(ws: WebSocket, token: str = "", room: str = ""):
             t = msg.get("t") if isinstance(msg, dict) else None
             if t == "ping":
                 await ws.send_json({"t": "pong"})
-            elif t in RELAY_TYPES:
+            elif t == "lift":
+                event = game_lift.command(room, chat_id, msg)
+                if event:
+                    for peer in list(hub.rooms.get(room, {})):
+                        await hub.send(room, peer, event)
+            elif isinstance(t, str) and t in RELAY_TYPES:
+                if t == "s":
+                    game_lift.position(room, chat_id, msg.get("p"))
                 await hub.relay(room, chat_id, text)
     except WebSocketDisconnect:
         pass
@@ -574,3 +584,5 @@ async def game_ws(ws: WebSocket, token: str = "", room: str = ""):
     finally:
         hub.sids.pop(id(ws), None)
         await hub.leave(room, chat_id, ws)
+        if chat_id not in hub.rooms.get(room, {}):
+            game_lift.depart(room, chat_id, room not in hub.rooms)

@@ -172,12 +172,14 @@ async function boot() {
     physics, world, player, followCam, postfx, tod, hud, makeNpc, quality,
     getAvatar: () => avatar,
     getPartnerRoot: () => coopRef?.partner?.character.root,
+    getCoop: () => coopRef,
     getPartner: () => coopRef?.partnerOnline ? coopRef.partner?.character : null,
     actions: {
       openWardrobe: () => openCreator(false, { shop: true, price: economy.state.online ? (o, n) => economy.clothCost(o, n) : null }),
       openMenu: (kind) => (kind === 'gift' ? homeRef?.giftShop() : lifeRef?.openMenu(kind)),
     },
   });
+  canvas.addEventListener('click', e => interiors.lift?.click(e, world.camera));
   const creator = charFiles
     ? createCreator({
         renderer,
@@ -237,7 +239,7 @@ async function boot() {
         benches: world.city.benches,
         vehicles,
         interiors,
-        onServer: (m) => homeRef?.onServer(m) || lifeRef?.onServer(m),
+        onServer: (m) => interiors.onServer(m) || homeRef?.onServer(m) || lifeRef?.onServer(m),
         onHome: (d) => homeRef?.onHome(d),
         partnerPose: (ch, code, dt) => homeRef?.partnerPose(ch, code, dt),
         placesPartner: true, // uyda mezbon va mehmon joyi alohida (home/life.js)

@@ -41,7 +41,8 @@ try{
   }));
   const shot=async name=>{await page.waitForTimeout(450);await page.screenshot({path:out+'/'+name+'.jpg',quality:89})};
   const go=async(x,z,yaw,y=12)=>page.evaluate(([x,z,yaw,y])=>__sevgi.interiors.teleportLocal({x,z,yaw,y}),[x,z,yaw,y]);
-  const walk=async(...points)=>console.log('walk',await page.evaluate(points=>{
+  let floorY=12;
+  const walk=async(...points)=>console.log('walk',await page.evaluate(([points,floorY])=>{
     const {player,physics,interiors}=__sevgi,p=player.state.position;
     const steps=(x,z)=>{player.setInput({move:{x:-x,y:z},run:false},0);physics.step(1/60);player.interpolate(1)};
     const path=[];
@@ -53,16 +54,17 @@ try{
       }
       for(let i=0;i<22;i++)steps(0,0);
       const a=p.x-6000,b=p.z-6000;
-      if(Math.hypot(x-a,z-b)>.22||Math.abs(p.y-12)>.14)throw Error('Blocked '+JSON.stringify({x,z,a,b,y:p.y}));
+      if(Math.hypot(x-a,z-b)>.22||Math.abs(p.y-floorY)>.14)throw Error('Blocked '+JSON.stringify({x,z,a,b,y:p.y}));
       if(room && interiors.ctxOf('home').home.roomAt(a,b)!==room)throw Error(room);
       path.push(room||[a.toFixed(1),b.toFixed(1)]);
     }return path;
-  },points));
+  },[points,floorY]));
   const use=async id=>{
     await page.waitForFunction(id=>__sevgi.interact.options.some(o=>o.id===id),id,{timeout:4000});
     await page.evaluate(id=>__sevgi.interact.options.find(o=>o.id===id).run(),id);
     await page.waitForTimeout(1950);
   };
+  if(!process.env.LIFT_ONLY){
   await shot('01-living');
   await walk([10.5,-.9,'living'],[10.5,-3],[7.5,-3,'hall']);
   await walk([7.5,-1.8]);
@@ -93,6 +95,34 @@ try{
   await shot('06-landing');
   await use('door-apt');
   await walk([7.52,-3,'hall']);
+  }
+  await go(0,-6.91,Math.PI);
+  await use('lift-call');
+  await shot('07-lift');
+  await walk([0,-7.24],[0,-9.18]);
+  await page.evaluate(()=>__sevgi.followCam.setBehind(1.93,.19));
+  await shot('08-cabin');
+  const trip=async(n,keyboard)=>{
+    await page.waitForFunction(()=>__sevgi.interact.options.some(a=>a.id==='lift-panel'));
+    await page.keyboard.press('KeyE');
+    await page.waitForSelector('.menu-items',{timeout:3000});
+    if(keyboard)await page.keyboard.press('Digit'+n);
+    else await page.click('.menu-item[data-i="'+(n-1)+'"]');
+    await page.waitForFunction(()=>__sevgi.interiors.lift.riding,null,{timeout:4300});
+    await page.waitForTimeout(2350);
+    const mid=await page.evaluate(()=>__sevgi.player.state.position.y);
+    assert.ok(mid>0.2&&mid<11.8,'intermediate height '+mid);
+    await page.waitForFunction(n=>__sevgi.interiors.lift.state.floor===n&&__sevgi.interiors.lift.state.open>.98&&!__sevgi.interiors.lift.riding,n,{timeout:8500});
+    floorY=(n-1)*3;
+    console.log('arrived',n,'intermediate y',mid);
+  };
+  await trip(1,true);
+  await walk([0,-6.86]);
+  await page.evaluate(()=>__sevgi.followCam.setBehind(0,.17));
+  await shot('09-lobby');
+  await walk([0,-9.1]);
+  await trip(5,false);
+  await walk([0,-6.65]);
   const fps=await page.evaluate(async()=>{const start=performance.now();let n=0;do{await new Promise(requestAnimationFrame);n++}while(performance.now()-start<2000);return Math.round(n*10000/(performance.now()-start))/10});
   console.log({fps,errors});
   assert.deepEqual(errors,[]);

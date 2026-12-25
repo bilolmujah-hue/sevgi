@@ -203,3 +203,6 @@ Dahliz va hammom qayta jihozlandi. Teshiklar 1.04 m, yo'laklar mebel izi bo'yich
 
 ### 2 · Eshiklar
 18-xonadon odatda qulflangan. Tutqich, kalit, qo'l IK va avtomatik yopilish bor. Hammom, yotoqxona va balkon tabaqalari suriladi. Holat uy kanali orqali yuboriladi. Past 720p lokal qayta sinovda uchala ichki eshikdan o'tildi, kvartiradan chiqib qayta kirildi, konsol xatosi 0. 06-landing kadrida oflayn paytda noto'g'ri savdo taklifi topildi, olib tashlandi. Ikki sahifada, sherik bilan qisilib qolmaslik va kalit ovozi sinalmagan. Sound WAV va davom faylini lokal saqlash imkoni bo'lmadi.
+
+### 4 · Lift mantiqi
+Uyda 12 ta, Navro'z va ofisda 2 tadan bekat. Ikki tabaqa, tablo, tutqich, tugmalar va uzluksiz ko'tarilish. WS orqali xonaga tegishli buyruqlar va qayta ulanish holati, mustaqil o'yinda lokal vaqt. `tests/test_lift.py` 3/3. AMD Past 720p uyda 5 → 1 → 5, klaviatura va sichqoncha, kirish-chiqish piyoda. Safar orasida Y 7.85 va 4.18 m, konsol xatosi yo'q. Kabina ko'zgusi statik. Savdo markazi, ofis va ikki sahifa hali sinalmagan.

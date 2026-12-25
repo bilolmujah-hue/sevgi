@@ -1,3 +1,4 @@
+import { createLift, LIFTS } from './lift.js';
 import { apartmentDoors } from './doors.js';
 import { shaharTayyor, shaharYuklandi } from '../core/navbat.js';
 import { chiqishgaTayyorla } from '../core/isitish.js';
@@ -22,9 +23,10 @@ const DEFS = {
 const IDS = Object.keys(DEFS);
 const originOf = (id) => new THREE.Vector3(6000 + IDS.indexOf(id) * 400, 0, 6000);
 
-export function createInteriors({ physics, world, player, followCam, postfx, tod, hud, makeNpc, getAvatar, getPartnerRoot, getPartner, quality, actions = {} }) {
+export function createInteriors({ physics, world, player, followCam, postfx, tod, hud, makeNpc, getAvatar, getPartnerRoot, getPartner, getCoop, quality, actions = {} }) {
   const doors = world.city.doors;
   const built = new Map();
+  const trips = new Map();
   const fade = createFade();
   let inside = null; // {id, def, scene, origin, door}
   let seated = null; // {seat, idx}
@@ -63,6 +65,10 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     }
     const it = { id, def, scene, content, origin, ctx };
     if (id === 'home') it.doors = apartmentDoors(it, player, getAvatar, getPartner, () => aptAccess, (s,ms) => hud.toast(s,ms));
+    if (LIFTS[id]) {
+      it.lift = createLift(it,player,getAvatar,getCoop,hud);
+      if (trips.has(id)) it.lift.receive(trips.get(id));
+    }
     built.set(id, it);
     console.info(`[interyer] ${id}: ${Math.round(performance.now() - t0)} ms`);
     return it;
@@ -154,23 +160,6 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     busy = false;
   }
 
-  /** Lift: qavat tanlash oynasi */
-  async function lift(floors, posOf, current) {
-    const v = await showMenu({
-      title: 'Lift',
-      note: `Hozir: ${current}-qavat`,
-      columns: 3,
-      items: Array.from({ length: floors }, (_, i) => ({ label: `${i + 1}`, value: i + 1, active: i + 1 === current, disabled: i + 1 === current })),
-    });
-    if (!v || !inside) return;
-    busy = true;
-    await fade.out(250);
-    teleportLocal(inside, posOf(v));
-    await fade.in(250);
-    busy = false;
-    hud.toast(`${v}-qavat`, 1200);
-  }
-
   async function teleport(p) {
     if (!inside) return;
     busy = true;
@@ -228,7 +217,6 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
   // ---------------------------------------------------------------- o'zaro ta'sir
   const api = {
     exit,
-    lift,
     teleport,
     openWardrobe: () => actions.openWardrobe?.(),
     openMenu: (kind) => actions.openMenu?.(kind),
@@ -254,6 +242,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     const seatOpts = [];
     const list = extra();
     const local = _v.copy(p).sub(inside.origin);
+    if (inside.lift) list.unshift(...inside.lift.interactions(local));
     if (inside.doors) list.unshift(...inside.doors.interactions(local));
     for (const s of inside.def.spots) {
       if (s.kind === 'menu' && !actions.openMenu) continue;
@@ -291,6 +280,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     const cam = _c.copy(world.camera.position).sub(inside.origin);
     inside.def.update?.(dt, local, { tod, cam, ...updateExtra });
     inside.doors?.update(dt, local);
+    inside.lift?.update(dt, local);
   }
   const updateExtra = {};
   const _c = new THREE.Vector3();
@@ -334,7 +324,14 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     toWorld: (id, p) => toWorld(build(id), p),
     exit,
     teleportLocal: (p) => inside && teleportLocal(inside, p),
-    doorInput: () => inside?.doors?.approach(),
+    onServer(m) {
+      if (m.t !== 'lift' || !Object.hasOwn(LIFTS,m.building)) return false;
+      trips.set(m.building,m);
+      built.get(m.building)?.lift?.receive(m);
+      return true;
+    },
+    get lift(){return inside?.lift},
+    doorInput: () => inside?.doors?.approach() ?? inside?.lift?.approach(),
     updateExtra,
     FLOOR_H,
     fade,

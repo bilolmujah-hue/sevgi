@@ -174,5 +174,13 @@ export function createPlayerController(physics, spawn = { x: 0, y: 0, z: 0 }) {
     state.moving = false;
   }
 
-  return { state, collider, setInput, interpolate, teleport, setYaw, setEnabled, get enabled() { return enabled; } };
+  // Kabina ichida X/Z saqlanadi. Kabina balandligi vaqt bo'yicha uzluksiz.
+  function ride(y) {
+    curr.y = y + FOOT_OFFSET + .022;
+    prev.copy(curr);
+    body.setTranslation(curr, true);
+    body.setNextKinematicTranslation(curr);
+    interpolate(1);
+  }
+  return { ride, state, collider, setInput, interpolate, teleport, setYaw, setEnabled, get enabled() { return enabled; } };
 }

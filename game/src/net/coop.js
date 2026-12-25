@@ -517,6 +517,7 @@ export function createCoop(deps) {
     defineAction: (name, def) => custom.set(name, def),
     labelOf: (name) => defOf(name)?.label || name,
     /** Uy holatini sherikka yuborish (oxirgisi yutadi) */
+    sendLift: (building,op,floor) => send({t:'lift',building,op,floor}),
     sendHome: (d) => send({ t: 'act', k: 'home', d }),
     inputLocked,
     ask: (text, cb) => ui.ask(text, 40, cb),

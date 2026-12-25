@@ -38,7 +38,7 @@ export function buildApartmentBuilding(scene, b, ctx) {
   const seats = [];
   const spots = [];
   // ---------------- 1-qavat: podyezd (x -3..3, z -8..0)
-  b.room(-3, 3, -8, 0, { h: FLOOR_H, floor: m.tileDark, wall: m.wallGreen, holes: [{ side: 'n', at: 3, w: 1.4, h: 2.2 }] });
+  b.room(-3, 3, -8, 0, { h: FLOOR_H, floor: m.tileDark, wall: m.wallGreen, holes: [{side:'s',at:3,w:1.5,h:2.4},{ side: 'n', at: 3, w: 1.4, h: 2.2 }] });
   // pochta qutilari va zinapoya (yarim qavatgacha, deraza oldida maydoncha)
   b.box(m.darkMetal, -2.9, 1.0, -2, 0.12, 0.9, 2.2);
   for (let i = 0; i < 8; i++) b.box(m.tileWhite, 2.3, i * 0.18, -2.4 - i * 0.3, 1.2, 0.18, 0.3, { solid: true });
@@ -55,9 +55,9 @@ export function buildApartmentBuilding(scene, b, ctx) {
   // lift eshigi (har qavatda bir xil joyda: x 0, z -8)
   const liftZ = -7.95;
   // ---------------- 2..9 qavat: yo'laklar
-  for (let f = 2; f <= 9; f++) {
+  for (let f = 2; f <= 12; f++) {
     const y = (f - 1) * FLOOR_H;
-    b.room(-6, 6, -8, 0, { y0: y, h: FLOOR_H, floor: m.tileWhite, wall: m.wallPaint, holes: f === APT_FLOOR ? [{ side: 'e', at: 5, w: 1.0, h: 2.15 }] : [] });
+    b.room(-6, 6, -8, 0, { y0: y, h: FLOOR_H, floor: m.tileWhite, wall: m.wallPaint, holes: [{side:'s',at:6,w:1.5,h:2.4},...(f === APT_FLOOR ? [{ side: 'e', at: 5, w: 1.0, h: 2.15 }] : [])] });
     // kvartira eshiklari (o'yinchinikidan boshqalari yopiq)
     for (const [dx, dz, rot] of [[-5.94, -2, 1], [-5.94, -5.5, 1], [5.94, -5.5, 1], [-3, -0.06, 0], [3, -0.06, 0]]) door(b, dx, dz, rot, y);
     if (f !== APT_FLOOR) door(b, 5.94, -3, 1, y);
@@ -65,12 +65,6 @@ export function buildApartmentBuilding(scene, b, ctx) {
     sign.position.set(-1.6, y + 2.2, liftZ + 0.07);
     scene.add(sign);
     ceilingLamp(b, 0, -4, y + FLOOR_H);
-  }
-  // lift eshiklari (metall), har qavatda
-  for (let f = 1; f <= 9; f++) {
-    const y = (f - 1) * FLOOR_H;
-    b.box(m.metal, 0, y, liftZ + 0.03, 1.2, 2.2, 0.05);
-    b.box(m.black, 0, y, liftZ + 0.06, 0.02, 2.2, 0.02);
   }
   // ---------------- kvartira (5-qavat, 18-xonadon): home/ modulida (mebel serverdan, bezash rejimi)
   const ay = (APT_FLOOR - 1) * FLOOR_H;
@@ -94,7 +88,6 @@ export function buildApartmentBuilding(scene, b, ctx) {
 
   spots.push(
     { x: 0, y: 0, z: -0.6, r: 1.1, label: () => 'Chiqish', run: (api) => api.exit() },
-    ...Array.from({ length: 9 }, (_, i) => ({ x: 0, y: i * FLOOR_H, z: -7.2, r: 1.4, label: () => 'Lift', run: (api) => api.lift(9, (f) => ({ x: 0, y: (f - 1) * FLOOR_H, z: -7.0, yaw: 0 }), i + 1) })),
   );
   ctx.aptDoor = { x: 6, y: ay, z: -3, inside: { x: 7.2, z: -3 }, outside: { x: 5.2, z: -3 } };
 
@@ -109,7 +102,7 @@ export function buildApartmentBuilding(scene, b, ctx) {
     castShadows: true,
     update(dt, local, extra) {
       // qavat chiroqlari: o'yinchi qavati va pastki/ustki qavat
-      const f = Math.max(0, Math.min(8, Math.round(local.y / FLOOR_H)));
+      const f = Math.max(0, Math.min(11, Math.round(local.y / FLOOR_H)));
       hallLights[0].position.set(0, f * FLOOR_H + 2.6, -4);
       const inApt = local.x > 6 && Math.abs(local.y - ay) < 1.5;
       hallLights[0].intensity = inApt ? 0 : 11;
@@ -206,7 +199,7 @@ export function buildMall(scene, b, ctx) {
   const seats = [];
   const H = 10;
   // katta zal x -20..20, z -30..0 (ikki qavat balandligida)
-  b.room(-20, 20, -30, 0, { h: H, floor: m.marble, wall: m.wallWhite, floorUV: 4, holes: [{ side: 'n', at: 20, w: 4, h: 3.2 }] });
+  b.room(-20, 20, -30, 0, { h: H, floor: m.marble, wall: m.wallWhite, floorUV: 4, holes: [{side:'s',at:12,w:1.5,h:H},{ side: 'n', at: 20, w: 4, h: 3.2 }] });
   windowPane(b, 0, 0, 0, 4, 3.2, Math.PI);
   // 2-qavat (antresol): z -30..-14, y = 5; o'rtada ochiq atrium yo'q, oldida shisha panjara
   b.box(m.marble, 0, MALL_UP - 0.25, -22, 40, 0.25, 16, { solid: true, uv: 4 });
@@ -275,10 +268,8 @@ export function buildMall(scene, b, ctx) {
   const fc = textPanel('Food court · Lavash · Shashlik · Choy', { w: 8, h: 0.7, bg: '#2a1a14', fg: '#ffcf7a' });
   fc.position.set(0, 3.6, -29.88);
   scene.add(fc);
-  // lift (ikki qavat): x -5, z -14.6 old tomoni +z
-  b.box(m.darkMetal, -5, 0, -14.5, 1.6, MALL_UP + 2.5, 0.9, { solid: true }); // lift shaxtasi
-  b.box(m.metal, -5, 0, -14.03, 1.2, 2.3, 0.05);
-  b.box(m.metal, -5, MALL_UP, -14.97, 1.2, 2.3, 0.05);
+  for (const [y,h] of [[2.4,MALL_UP-2.4],[MALL_UP+2.4,H-MALL_UP-2.4]])
+    b.box(m.wallWhite,-8,y,-30,1.5,h,.12,{solid:true});
   // o'simliklar, yoritish
   for (const [x, z] of [[-6, -1.5], [6, -1.5], [-6, -12], [6, -12]]) plant(b, x, z, 0, 1.4);
   const title = textPanel("NAVRO'Z", { w: 6, h: 1.2, bg: '#0e0b1e', fg: '#ffcf4a' });
@@ -306,8 +297,6 @@ export function buildMall(scene, b, ctx) {
     seats,
     spots: [
       { x: 0, y: 0, z: -1.0, r: 1.4, label: () => 'Chiqish', run: (api) => api.exit() },
-      { x: -5, y: 0, z: -13.4, r: 1.4, label: () => 'Lift (2-qavat)', run: (api) => api.teleport({ x: -5, y: MALL_UP, z: -15.7, yaw: Math.PI }) },
-      { x: -5, y: MALL_UP, z: -15.6, r: 1.4, label: () => 'Lift (1-qavat)', run: (api) => api.teleport({ x: -5, y: 0, z: -13.2, yaw: 0 }) },
       { x: -16, y: 0, z: -9, r: 3.2, kind: 'shop', label: () => 'Kiyim tanlash', run: (api) => api.openWardrobe() },
       { x: 0, y: 0, z: -28.2, r: 1.8, kind: 'menu', label: () => 'Food court (ovqat buyurish)', run: (api) => api.openMenu('foodcourt') },
       { x: 15, y: MALL_UP, z: -21, r: 3.2, kind: 'menu', label: () => "🌹 Gul va shokolad (sovg'a)", run: (api) => api.openMenu('gift') },
@@ -327,7 +316,7 @@ export const OFFICE_UP = 20;
 export function buildOffice(scene, b) {
   const m = materials();
   const seats = [];
-  b.room(-10, 10, -14, 0, { h: 4.5, floor: m.marble, wall: m.wallWhite, floorUV: 3, holes: [{ side: 'n', at: 10, w: 2.4, h: 2.8 }, { side: 'n', at: 4, w: 4, h: 3, y: 0.3 }, { side: 'n', at: 16, w: 4, h: 3, y: 0.3 }] });
+  b.room(-10, 10, -14, 0, { h: 4.5, floor: m.marble, wall: m.wallWhite, floorUV: 3, holes: [{side:'s',at:16.25,w:1.5,h:2.4},{ side: 'n', at: 10, w: 2.4, h: 2.8 }, { side: 'n', at: 4, w: 4, h: 3, y: 0.3 }, { side: 'n', at: 16, w: 4, h: 3, y: 0.3 }] });
   windowPane(b, -6, 0.3, 0, 4, 3, Math.PI);
   windowPane(b, 0, 0, 0, 2.4, 2.8, Math.PI);
   windowPane(b, 6, 0.3, 0, 4, 3, Math.PI);
@@ -341,9 +330,8 @@ export function buildOffice(scene, b) {
   plant(b, -9.2, -1, 0, 1.5);
   plant(b, 9.2, -1, 0, 1.5);
   // liftlar
-  for (const x of [5, 7.5]) b.box(m.metal, x, 0, -13.9, 1.4, 2.4, 0.06);
   // ofis qavati (y = 20): ochiq ofis
-  b.room(-10, 10, -14, 0, { y0: OFFICE_UP, h: 3.2, floor: m.tileDark, wall: m.wallWhite, holes: [{ side: 'n', at: 10, w: 16, h: 2.2, y: 0.6 }, { side: 'w', at: 7, w: 8, h: 2.2, y: 0.6 }] });
+  b.room(-10, 10, -14, 0, { y0: OFFICE_UP, h: 3.2, floor: m.tileDark, wall: m.wallWhite, holes: [{side:'s',at:16.25,w:1.5,h:2.4},{ side: 'n', at: 10, w: 16, h: 2.2, y: 0.6 }, { side: 'w', at: 7, w: 8, h: 2.2, y: 0.6 }] });
   windowPane(b, 0, OFFICE_UP + 0.6, 0, 16, 2.2, Math.PI);
   windowPane(b, -10, OFFICE_UP + 0.6, -7, 8, 2.2, Math.PI / 2);
   for (const x of [-6, -2, 2]) {
@@ -354,7 +342,6 @@ export function buildOffice(scene, b) {
       seats.push(chair(b, x, z + 0.65, Math.PI, OFFICE_UP, m.black));
     }
   }
-  b.box(m.metal, 6.25, OFFICE_UP, -13.9, 1.4, 2.4, 0.06);
   b.box(m.white, 7, OFFICE_UP, -5, 2.5, 0.75, 1.2, { solid: true }); // majlis stoli
   scene.add(new THREE.HemisphereLight('#ffffff', '#707880', 1.4));
   for (const [x, y, z] of [[0, 3.8, -5], [-6, 3.8, -10], [0, OFFICE_UP + 2.8, -6], [-6, OFFICE_UP + 2.8, -6]]) {
@@ -367,8 +354,6 @@ export function buildOffice(scene, b) {
     seats,
     spots: [
       { x: 0, y: 0, z: -0.8, r: 1.2, label: () => 'Chiqish', run: (api) => api.exit() },
-      { x: 6.25, y: 0, z: -13, r: 1.6, label: () => 'Lift (ofis qavati)', run: (api) => api.teleport({ x: 6.25, y: OFFICE_UP, z: -12.6, yaw: 0 }) },
-      { x: 6.25, y: OFFICE_UP, z: -13, r: 1.6, label: () => 'Lift (lobbi)', run: (api) => api.teleport({ x: 6.25, y: 0, z: -12.6, yaw: 0 }) },
     ],
     receptionist: { x: 0, z: -7.8, yaw: 0 },
     ambience: 'office',
