@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { API_URL, getSession } from './api.js';
+import { coupleLean, coupleArms, kissCheek, holdHands, GESTURES } from '../player/alive.js';
+import { API_URL, getSession, forgetRoom, sessionAlive } from './api.js';
 
 // Birga o'ynash: xona, WebSocket, sherikni ko'rsatish (interpolyatsiya) va rozilik bilan
 // juftlik harakatlari.
@@ -36,6 +37,8 @@ async function post(path, body) {
   } catch {}
   return { ok: r.ok, status: r.status, data };
 }
+
+const HOLD_SIDE = 0.56; // qo'l ushlaganda ikki tana orasi (m)
 
 /**
  * deps: { player, followCam, ui, createPartner(avatar) → {character, rig}, benches, loadDance() → Promise<gltf>,
@@ -99,8 +102,8 @@ export function createCoop(deps) {
   function connect() {
     if (!room || closedForGood) return;
     const s = getSession();
-    const url = `${API_URL.replace(/^http/, 'ws')}/api/game/ws?token=${encodeURIComponent(s.token)}&room=${encodeURIComponent(room.room_id)}`;
-    ws = new WebSocket(url);
+    const url = `${API_URL.replace(/^http/, 'ws')}/api/game/ws?room=${encodeURIComponent(room.room_id)}`;
+    ws = new WebSocket(url, ['sevgi', s.token]); // token manzilda emas: server logiga tushmasin
     ws.onopen = () => {
       retry = 0;
     };
@@ -113,9 +116,18 @@ export function createCoop(deps) {
       }
       onMessage(m);
     };
-    ws.onclose = (e) => {
+    ws.onclose = async (e) => {
       ws = null;
       setPartnerOnline(false);
+      if (closedForGood) return;
+      // seans bekor qilingan ("Bu men emas") yoki xona yopilgan: ulanish rad etilsa brauzer faqat 1006 ko'rsatadi
+      if (s.room && (e.code === 4010 || (e.code !== 4009 && (await sessionAlive()) === false))) {
+        closedForGood = true;
+        forgetRoom();
+        ui.toast(e.code === 4010 ? 'Bu qurilma o\'yindan chiqarildi' : 'Xona yopilgan: yangi taklif yuborilgan yoki muddati tugagan', 4000);
+        setTimeout(() => location.reload(), 2500);
+        return;
+      }
       if (e.code === 4001 || e.code === 4003) {
         closedForGood = true;
         ui.toast("Xona yopilgan. Yolg'iz davom etasiz", 4000);
@@ -162,11 +174,11 @@ export function createCoop(deps) {
       case 'expired':
         ui.hideWaiting();
         closedForGood = true;
-        ui.toast("Taklifga 5 daqiqada javob bo'lmadi. Yolg'iz davom etasiz", 5000);
+        ui.toast("Taklif muddati tugadi. Yolg'iz davom etasiz", 5000);
         break;
       case 's':
         if (Array.isArray(m.p) && m.p.length === 3) {
-          buffer.push({ t: clock, p: new THREE.Vector3(m.p[0], m.p[1], m.p[2]), r: +m.r || 0, v: +m.v || 0, g: m.g !== 0, a: String(m.a || '') });
+          buffer.push({ t: clock, p: new THREE.Vector3(m.p[0], m.p[1], m.p[2]), r: +m.r || 0, v: +m.v || 0, g: m.g !== 0, a: String(m.a || ''), e: Object.hasOwn(GESTURES, m.e) ? m.e : '' });
           if (buffer.length > 30) buffer.shift();
           if (!haveState) {
             haveState = true;
@@ -271,12 +283,13 @@ export function createCoop(deps) {
     const them = pState.position;
     if (name === 'hug' || name === 'kiss' || name === 'dance') {
       // Uchrashuv nuqtasi ikkala tomonda bir xil hisoblanadi (o'rtadan teng masofada)
-      const gap = name === 'dance' ? 1.1 : name === 'hug' ? 0.4 : 0.36;
+      const gap = name === 'dance' ? 1.1 : name === 'hug' ? (deps.getMyCharacter().hugGap ?? 0.28) : 0.3; // tanalar tegib turadi, kesishmaydi
       const dir = new THREE.Vector3().subVectors(them, me).setY(0);
       if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1);
       dir.normalize();
       const mid = new THREE.Vector3().addVectors(me, them).multiplyScalar(0.5);
       const target = mid.clone().addScaledVector(dir, -gap / 2);
+      if (name !== 'dance') target.add(new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(name === 'hug' && deps.getMyCharacter().hugGap ? 0.015 : (deps.getMyCharacter().hugSide ?? 0.045))); // har kim o'z o'ngiga: boshlar yonma-yon
       player.teleport({ x: target.x, y: me.y, z: target.z });
       player.setYaw(Math.atan2(dir.x, dir.z));
       if (name === 'dance') {
@@ -354,6 +367,7 @@ export function createCoop(deps) {
     pState.speed = b.v;
     pState.grounded = b.g;
     pState.a = b.a;
+    pState.e = b.e;
   }
 
   const lerpW = (w, target, dt) => {
@@ -375,7 +389,7 @@ export function createCoop(deps) {
     // qo'l ushlab yurish: ergashuvchi yetakchining o'ng yonida
     if (action?.name === 'hold' && action.role === 'follow' && haveState) {
       const r = new THREE.Vector3(-Math.cos(pState.yaw), 0, Math.sin(pState.yaw));
-      const t = pState.position.clone().addScaledVector(r, 0.62);
+      const t = pState.position.clone().addScaledVector(r, HOLD_SIDE);
       player.teleport({ x: t.x, y: pState.position.y, z: t.z });
       player.setYaw(pState.yaw);
     }
@@ -393,6 +407,8 @@ export function createCoop(deps) {
       const msg = { t: 's', p: [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)], r: +player.state.yaw.toFixed(3), v: +player.state.speed.toFixed(2), g: player.state.grounded ? 1 : 0, a: myActionCode() || deps.vehicles?.actionCode() || deps.interiors?.actionCode() || '' };
       const car = deps.vehicles?.netState();
       if (car) msg.c = car;
+      const e = deps.getMyCharacter()?.alive?.gestureName;
+      if (e) msg.e = e;
       send(msg);
     }
 
@@ -407,7 +423,7 @@ export function createCoop(deps) {
       if (seat) {
         partner.character.update(dt, { position: seat.position, yaw: seat.yaw, speed: 0, grounded: true, airborne: 0 });
         partner.character.applySit(seat.lie ? 0 : 1, seat.seatY);
-        partner.character.applyLie(seat.lie ? 1 : 0, seat.sideLie ? 1 : 0);
+        partner.character.applyLie(seat.lie ? 1 : 0, seat.sideLie, !!seat.seat?.bed);
         deps.partnerPose?.(partner.character, pa, dt);
         return;
       }
@@ -415,28 +431,93 @@ export function createCoop(deps) {
       partner.character.update(dt, pState);
       lerpW(pWeights, { hug: pa === 'hug' ? 1 : 0, kiss: pa === 'kiss' ? 1 : 0, hold: pa.startsWith('hold') ? 1 : 0, sit: pa === 'sit' ? 1 : 0 }, dt);
       partner.character.applySit(pWeights.sit);
-      partner.character.applyCouplePose({ hug: pWeights.hug, kiss: pWeights.kiss, hold: pWeights.hold, holdSide: pa === 'hold:1' ? 1 : 0 });
     }
   }
 
   /** O'yinchining o'z pozasi (avatar.update dan keyin chaqiriladi) */
   function applyMyPose(dt, character) {
     const n = action?.name;
-    lerpW(weights, { hug: n === 'hug' ? 1 : 0, kiss: n === 'kiss' ? 1 : 0, hold: n === 'hold' ? 1 : 0, sit: n === 'sit' ? 1 : 0 }, dt);
+    const hold = myActionCode().startsWith('hold');
+    lerpW(weights, { hug: n === 'hug' ? 1 : 0, kiss: n === 'kiss' ? 1 : 0, hold: hold ? 1 : 0, sit: n === 'sit' ? 1 : 0 }, dt);
     character.applySit?.(weights.sit);
-    character.applyCouplePose?.({ hug: weights.hug, kiss: weights.kiss, hold: weights.hold, holdSide: action?.role === 'lead' ? 1 : 0 });
+  }
+
+  const _head = new THREE.Vector3();
+  const _head2 = new THREE.Vector3();
+  let tall = true;
+  let lead = true;
+  let pGesture = '';
+  /**
+   * Ikkala tana joyiga qo'yilgach (kadr oxirida): quchish/o'pish/qo'l ushlash IK bilan aniq tegadi,
+   * boshlar bir-biriga qaraydi, harakatlar (ovqat, choy, qo'l silkitish, telefon).
+   */
+  function finishPoses(dt, character) {
+    const me = character.alive;
+    const pc = partner?.character;
+    const visible = !!(me && pc?.alive && pc.root.visible && partnerOnline && haveState);
+    let look = false;
+    if (visible) {
+      const other = pc.alive;
+      const d = pc.root.position.distanceTo(character.root.position);
+      if (action) lead = action.role === 'lead';
+      tall = character.gender !== pc.gender ? character.gender === 'm' : lead;
+      const near = d < 0.75;
+      const mine = { hug: near ? weights.hug : 0, kiss: near ? weights.kiss : 0 };
+      const theirs = { hug: near ? pWeights.hug : 0, kiss: near ? pWeights.kiss : 0 };
+      character.root.updateMatrixWorld(true);
+      pc.root.updateMatrixWorld(true);
+      coupleLean(me, { ...mine, tall });
+      coupleLean(other, { ...theirs, tall: !tall });
+      if (tall) kissCheek(me, other, mine.kiss);
+      else kissCheek(other, me, theirs.kiss);
+      // avval belidan quchgan, keyin ikkinchisi: kafti uning (endi joyida turgan) bilagiga qo'yiladi
+      if (!tall) coupleArms(other, me, { ...theirs, low: true });
+      coupleArms(me, other, { ...mine, low: tall });
+      if (tall) coupleArms(other, me, { ...theirs, low: false });
+      const hold = Math.min(weights.hold, pWeights.hold);
+      if (hold > 0.01) holdHands(me, other, hold, lead);
+      const faceHug = me.thick && other.thick; // yuzma-yuz quchoq: bir-biriga qarab turadi
+      look = d < 4.5 && Math.max(faceHug ? 0 : mine.hug, mine.kiss, faceHug ? 0 : theirs.hug, theirs.kiss) < 0.1 && !deps.vehicles?.occupied && !character.karavotda && !pc.karavotda;
+      if (look) {
+        other.pos('Head', _head).y += 0.06;
+        me.pos('Head', _head2).y += 0.06;
+        if (action?.name === 'selfie') { // ikkalasi ham telefon kamerasiga qaraydi: yetakchining o'ngida, 1.25 m oldinda
+          const L = lead ? character.root : pc.root;
+          const y = L.rotation.y;
+          _head.set(Math.sin(y) * 1.25 - Math.cos(y) * 0.28, 1.65, Math.cos(y) * 1.25 + Math.sin(y) * 0.28).add(L.position);
+          _head2.copy(_head);
+        }
+      }
+      const e = pState.e || '';
+      if (e !== pGesture) {
+        pGesture = e;
+        pc.gesture(e || null);
+      }
+      pc.applyGesture(dt);
+      pc.setLook(look && !e ? _head2 : null);
+    }
+    character.setLook?.(look && !me.gestureName ? _head : null);
+    character.applyGesture?.(dt);
+    stowBag(character, weights);
+    if (pc) stowBag(pc, pWeights);
+  }
+  /** Qo'l sumkasi quchoqlashda va o'ng qo'l band bo'lganda ko'rinmaydi (sherikning ichiga kirmasin) */
+  function stowBag(c, w) {
+    if (c.handbag) c.handbag.visible = !(c.alive?.gestureName || Math.abs(c.holder.quaternion.w) < 0.95 /* yotibdi */ || Math.max(w.hug, w.kiss) > 0.3 || (w.hold > 0.3 && (c === partner?.character) !== lead));
   }
 
   return {
     join,
     update,
     applyMyPose,
+    finishPoses,
     request,
     availableActions,
     stop: () => stopAction(true),
     defineAction: (name, def) => custom.set(name, def),
     labelOf: (name) => defOf(name)?.label || name,
     /** Uy holatini sherikka yuborish (oxirgisi yutadi) */
+    sendLift: (building,op,floor) => send({t:'lift',building,op,floor}),
     sendHome: (d) => send({ t: 'act', k: 'home', d }),
     inputLocked,
     ask: (text, cb) => ui.ask(text, 40, cb),

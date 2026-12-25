@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createPostFx as low } from './low.js';
 import { atLeastHigh } from './quality.js';
 import {
   EffectComposer,
@@ -24,23 +25,7 @@ import { N8AOPostPass } from 'n8ao';
 // Tone mapping AgX: ACES'dan tabiiyroq (yorug' ranglar "kuymaydi", oq balans buzilmaydi).
 
 export function createPostFx(renderer, scene, camera, quality) {
-  if (!quality.postprocessing) {
-    renderer.toneMapping = THREE.AgXToneMapping;
-    return {
-      enabled: false,
-      render: () => renderer.render(scene, camera),
-      setSize() {},
-      setBloom() {},
-      setFocus() {},
-      shed: () => false,
-      setScene(sc) {
-        scene = sc;
-      },
-      setCamera(c) {
-        camera = c;
-      },
-    };
-  }
+  if (!quality.postprocessing) return low(renderer,scene,camera);
 
   // Tone mapping oxirgi effektda qilinadi, renderer o'zi qilmaydi
   renderer.toneMapping = THREE.NoToneMapping;
@@ -55,7 +40,7 @@ export function createPostFx(renderer, scene, camera, quality) {
   composer.addPass(renderPass);
 
   const high = atLeastHigh(quality);
-  const ultra = quality.id === 'ultra';
+  const ultra = quality.rank >= 3;
 
   // ---------------- AO (Yuqori/Ultra)
   let ao = null;
@@ -69,6 +54,9 @@ export function createPostFx(renderer, scene, camera, quality) {
     c.gammaCorrection = false; // keyingi EffectPass sRGB ga o'tkazadi
     ao.setQualityMode('Performance');
     c.halfRes = true;
+    // shaffof narsalarni (barg, oyna) ikkinchi marta chizmaydi: o'rnatilgan grafikada ~5 ms
+    ao.autoDetectTransparency = false;
+    c.transparencyAware = false;
     c.aoSamples = ultra ? 10 : 8; // byudjet: AO ≤ ~2 ms (RTX 3050 da o'lchangan)
     c.denoiseSamples = 4;
     c.denoiseRadius = 8;
@@ -140,7 +128,13 @@ export function createPostFx(renderer, scene, camera, quality) {
     setScene(sc) {
       renderPass.mainScene = sc;
       effectPass.mainScene = sc;
-      if (ao) ao.scene = sc;
+      if (ao) {
+        ao.scene = sc;
+        // interyerda chuqurlikni yorug'lik hajmi beradi: ekran AO faqat mayda tegish joylarini to'ldiradi
+        const ichki = sc !== scene, c = ao.configuration;
+        c.aoRadius = ichki ? 0.35 : ultra ? 1.6 : 2.6;
+        c.intensity = ichki ? 1.1 : ultra ? 2.6 : 2.2;
+      }
     },
   };
 }
@@ -156,19 +150,19 @@ function makeGradeLut(size = 32) {
     let r = d[i];
     let g = d[i + 1];
     let b = d[i + 2];
-    const s = (x) => x + (x * x * (3 - 2 * x) - x) * 0.28; // S-egri
+    const s = (x) => x + (x * x * (3 - 2 * x) - x) * 0.45; // S-egri
     r = s(r);
     g = s(g);
     b = s(b);
     const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    r = l + (r - l) * 1.1;
-    g = l + (g - l) * 1.1;
-    b = l + (b - l) * 1.1;
+    r = l + (r - l) * 1.18;
+    g = l + (g - l) * 1.18;
+    b = l + (b - l) * 1.18;
     const sh = (1 - l) ** 2;
     const hi = l * l;
-    r += -0.012 * sh + 0.022 * hi;
+    r += -0.004 * sh + 0.022 * hi;
     g += 0.004 * sh + 0.008 * hi;
-    b += 0.018 * sh - 0.016 * hi;
+    b += 0.006 * sh - 0.016 * hi;
     d[i] = Math.min(1, Math.max(0, r));
     d[i + 1] = Math.min(1, Math.max(0, g));
     d[i + 2] = Math.min(1, Math.max(0, b));

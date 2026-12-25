@@ -11,23 +11,29 @@ import { createInput } from './core/input.js';
 import { createPhysics } from './core/physics.js';
 import { createPostFx } from './core/postfx.js';
 import { createAdaptiveQuality } from './core/adaptive.js';
-import { createLoadingScreen } from './ui/loading.js';
+import { foto4k, yukla } from './core/foto4k.js';
+import { fonniOch, shaharTayyor } from './core/navbat.js';
+import { isit, isitXona } from './core/isitish.js';
 import { createHud } from './ui/hud.js';
 import { createTimeOfDay } from './world/timeOfDay.js';
 import { createCityWorld } from './world/cityWorld.js';
+import { loadCarModels } from './vehicles/models.js';
 import { createPlayerController } from './player/controller.js';
 import { createFollowCamera } from './player/camera.js';
 import { createPlaceholderAvatar } from './player/placeholder.js';
 import { createCharacter } from './player/character.js';
 import { createAvatarRig } from './player/avatar/apply.js';
+import { loadRocketbox, createRocketboxCharacter } from './player/avatar/rocketbox.js';
+import { createAvatarLibrary } from './player/avatar/library.js';
 import { randomAvatar } from './player/avatar/random.js';
-import { normalizeAvatar } from './player/avatar/options.js';
+import { normalizeAvatar, juftlik } from './player/avatar/options.js';
 import { createAssetLoader } from './core/assets.js';
 import { startSession, saveAvatar } from './net/api.js';
 import { createCreator } from './ui/creator.js';
 import { createSettings } from './ui/settings.js';
 import { createCoop } from './net/coop.js';
 import { createCoopUi } from './ui/coop.js';
+import { createGestureUi } from './ui/gesture.js';
 import { createInteract } from './ui/interact.js';
 import { createVehicles } from './vehicles/index.js';
 import { createInteriors } from './interiors/index.js';
@@ -35,10 +41,12 @@ import { createEconomy } from './economy/index.js';
 import { createLife } from './economy/life.js';
 import { createHomeLife } from './home/life.js';
 import { createAmbience } from './audio/ambience.js';
+import { tovushYangila, tovushHolati } from './audio/tovush.js';
 
 installHeightFog(); // materiallar kompilyatsiya qilinishidan oldin
 
-const loading = createLoadingScreen();
+const loading = window.__yuklash;
+const kochada = new URLSearchParams(location.search).has('street'); // test: ko'chada boshlash
 
 async function boot() {
   const quality = resolveQuality();
@@ -54,39 +62,42 @@ async function boot() {
     loading.progress(0.15 + p * 0.45);
   });
   const sessionP = startSession();
+  // Juftlik: fotorealistik modellar (A5). Yuklanmasa oldingi modellar bilan davom etadi (?eski — sinov uchun)
+  const rbP = new URLSearchParams(location.search).has('eski')
+    ? null
+    : loadRocketbox(assets.loadGLTF, renderer, quality).catch((e) => {
+        console.warn('Juftlik modeli yuklanmadi, oldingi model ishlatiladi', e);
+        return null;
+      });
   const charP = (async () => {
     const manifest = await (await fetch('models/manifest.json')).json();
-    const genders = Object.keys(manifest.characters);
-    const [anim, ...gltfs] = await Promise.all([
-      assets.loadGLTF('models/anims/base.glb'),
-      ...genders.map((g) => assets.loadGLTF('models/' + manifest.characters[g].full)),
-      ...genders.map((g) => assets.loadGLTF('models/' + manifest.characters[g].lod)),
-    ]);
-    const full = {};
-    const lod = {};
-    const height = {};
-    genders.forEach((g, i) => {
-      full[g] = gltfs[i];
-      lod[g] = gltfs[genders.length + i];
-      height[g] = manifest.characters[g].height || (g === 'm' ? 1.78 : 1.68);
-    });
-    return { genders, anim, full, lod, height };
+    const [anim, kerak] = [assets.loadGLTF('models/anims/base.glb'), createAvatarLibrary(assets.loadGLTF, manifest, !rbP)];
+    let lib = await kerak;
+    if (rbP && !(await rbP)) lib = await createAvatarLibrary(assets.loadGLTF, manifest); // zaxira: oldingi to'liq modellar
+    return { genders: lib.genders, anim: await anim, lib };
   })().catch((e) => {
     console.warn("Personaj yuklanmadi, vaqtinchalik ko'rinish ishlatiladi", e);
     return null;
   });
+  const carP = loadCarModels().catch((e) => console.warn('Mashina modellari yuklanmadi, soddasi ishlatiladi', e));
   const physics = await createPhysics();
   const charFiles = await charP;
+  const rb = await rbP;
+  await carP;
+  juftlik.on = !!rb;
   const session = await sessionP;
   loading.progress(0.6);
 
   const tod = createTimeOfDay();
   const world = createCityWorld(physics, quality, renderer, tod, {
-    npcModels: charFiles ? Object.fromEntries(charFiles.genders.map((g) => [g, { gltf: charFiles.lod[g], height: charFiles.height[g] }])) : null,
+    avatarLib: charFiles?.lib ?? null,
     animGltf: charFiles?.anim ?? null,
     npcGenders: charFiles ? charFiles.genders : ['f'],
   });
-  await world.ready; // daraxtlar (Web Worker) tayyor bo'lsin
+  if (kochada) {
+    fonniOch();
+    await world.ready; // daraxtlar (Web Worker) tayyor bo'lsin
+  }
   loading.progress(0.75);
   const sp = world.spawn;
   const player = createPlayerController(physics, sp);
@@ -97,8 +108,15 @@ async function boot() {
   let myAvatar = null;
   if (charFiles) {
     for (const g of charFiles.genders) {
-      const character = createCharacter(charFiles.full[g], [charFiles.anim], { height: charFiles.height[g] });
-      const rig = createAvatarRig(character); // animatsiyadan oldin
+      if (rb) {
+        models[g] = createRocketboxCharacter(rb, g);
+        models[g].character.root.visible = false;
+        world.scene.add(models[g].character.root);
+        continue;
+      }
+      const c = charFiles.lib.chars[g];
+      const character = createCharacter(c.full, [charFiles.anim], { model: cloneSkinned(c.full.scene), height: c.meta.height, modelHeight: c.meta.modelHeight });
+      const rig = createAvatarRig(character, { lib: charFiles.lib, gender: g });
       character.root.visible = false;
       world.scene.add(character.root);
       models[g] = { character, rig };
@@ -141,10 +159,10 @@ async function boot() {
   // Interyerlardagi NPC'lar (ofitsiant, qabulxona): piyodalar modeli + noyob ko'rinish
   const makeNpc = (seed, patch = {}) => {
     if (!charFiles) return null;
-    const g = patch.gender && charFiles.lod[patch.gender] ? patch.gender : charFiles.genders[0];
-    const gl = charFiles.lod[g];
-    const ch = createCharacter(gl, [charFiles.anim], { model: cloneSkinned(gl.scene), height: charFiles.height[g] - 0.02 });
-    createAvatarRig(ch, { castShadow: false }).apply({ ...randomAvatar(seed, [g]), ...patch, gender: g });
+    const g = charFiles.lib.chars[patch.gender] ? patch.gender : charFiles.genders[0];
+    const c = charFiles.lib.chars[g];
+    const ch = createCharacter(c.lod, [charFiles.anim], { model: cloneSkinned(c.lod.scene), height: c.meta.height - 0.02, modelHeight: c.meta.modelHeight });
+    createAvatarRig(ch, { lib: charFiles.lib, gender: g, lod: true, castShadow: false }).apply({ ...randomAvatar(seed, [g]), ...patch, gender: g });
     return ch;
   };
   let coopRef = null;
@@ -155,11 +173,14 @@ async function boot() {
     physics, world, player, followCam, postfx, tod, hud, makeNpc, quality,
     getAvatar: () => avatar,
     getPartnerRoot: () => coopRef?.partner?.character.root,
+    getCoop: () => coopRef,
+    getPartner: () => coopRef?.partnerOnline ? coopRef.partner?.character : null,
     actions: {
       openWardrobe: () => openCreator(false, { shop: true, price: economy.state.online ? (o, n) => economy.clothCost(o, n) : null }),
-      openMenu: (kind) => (kind === 'gift' ? homeRef?.giftShop() : lifeRef?.openMenu(kind)),
+      openMenu: (kind,target) => /^(goods:|furniture:|checkout$)/.test(kind) ? homeRef?.store(kind,target) : (kind === 'gift' ? homeRef?.giftShop() : lifeRef?.openMenu(kind)),
     },
   });
+  canvas.addEventListener('click', e => interiors.lift?.click(e, world.camera));
   const creator = charFiles
     ? createCreator({
         renderer,
@@ -194,10 +215,23 @@ async function boot() {
     hudEl.hidden = false;
     paused = false;
   };
-  const settings = createSettings({ quality, onEditAvatar: () => openCreator(false), onOpenChange: (v) => (paused = v) });
+  const settings = createSettings({ quality, onEditAvatar: () => openCreator(false), onOpenChange: (v) => (paused = v), onFoto: async () => {
+    loop.stop(); // kadr oralig'ida o'lcham almashmasin
+    try {
+      const f = await foto4k({ gfx, camera: world.camera, postfx });
+      yukla(f.blob, `sevgi-shahri-4k-${Date.now()}.png`);
+      hud.toast(`📷 4K foto saqlandi (${f.w}×${f.h})`, 3000);
+      return f;
+    } catch (e) {
+      hud.toast(e.message, 3000);
+    } finally {
+      loop.start();
+    }
+  } });
 
   // ---------------------------------------------------------------- birga o'ynash
   const coopUi = createCoopUi(hud);
+  const gestureUi = createGestureUi((name) => avatar.gesture?.(name));
   let dancePromise = null;
   const coop = charFiles
     ? createCoop({
@@ -206,7 +240,7 @@ async function boot() {
         benches: world.city.benches,
         vehicles,
         interiors,
-        onServer: (m) => homeRef?.onServer(m) || lifeRef?.onServer(m),
+        onServer: (m) => interiors.onServer(m) || homeRef?.onServer(m) || lifeRef?.onServer(m),
         onHome: (d) => homeRef?.onHome(d),
         partnerPose: (ch, code, dt) => homeRef?.partnerPose(ch, code, dt),
         placesPartner: true, // uyda mezbon va mehmon joyi alohida (home/life.js)
@@ -219,8 +253,16 @@ async function boot() {
         createPartner: (partnerAvatar, ism) => {
           const a = partnerAvatar ? normalizeAvatar(partnerAvatar) : randomAvatar(ism.length * 7919, charFiles.genders);
           const g = models[a.gender] ? a.gender : charFiles.genders[0];
-          const character = createCharacter(charFiles.full[g], [charFiles.anim], { model: cloneSkinned(charFiles.full[g].scene), clips: models[g].character.clips, height: charFiles.height[g] });
-          const rig = createAvatarRig(character);
+          if (rb) {
+            const made = createRocketboxCharacter(rb, g);
+            made.rig.apply(a);
+            made.character.root.add(nameTag(ism));
+            world.scene.add(made.character.root);
+            return { ...made, gender: g };
+          }
+          const c = charFiles.lib.chars[g];
+          const character = createCharacter(c.full, [charFiles.anim], { model: cloneSkinned(c.full.scene), clips: models[g].character.clips, height: c.meta.height, modelHeight: c.meta.modelHeight });
+          const rig = createAvatarRig(character, { lib: charFiles.lib, gender: g });
           rig.apply({ ...a, gender: g });
           character.root.add(nameTag(ism));
           world.scene.add(character.root);
@@ -245,10 +287,12 @@ async function boot() {
   life.setHome(homeLife);
   const ambience = createAmbience();
   economy.refresh();
-  const roomId = getRoomParam(); // start_param, ?room= yoki hash (qaysi yo'l bilan ochilganidan qat'i nazar)
+  const roomId = session.room || getRoomParam(); // brauzerda parol bilan kirilgan xona; start_param, ?room= yoki hash (qaysi yo'l bilan ochilganidan qat'i nazar)
   if (session.offline && session.reason !== 'telegram') hud.toast(`${session.error}. Saqlash faqat shu qurilmada.`, 5000);
+  let oldSahna = null;
   const adaptive = createAdaptiveQuality({
     quality,
+    mobile: isMobile,
     applyScale: (s) => gfx.setScale(s),
     onTierDrop: (tier) => hud.toast(`Grafika keyingi safar "${QUALITY[tier].label}" rejimda ochiladi`),
     shed: () => postfx.shed(),
@@ -273,6 +317,26 @@ async function boot() {
   document.addEventListener('contextmenu', (e) => e.preventDefault());
 
   let frameDt = 0;
+  // Kamera turi almashganda (yotish, turish, ko'zgu, mashina) kadr sakramaydi: 0.55 s silliq o'tadi
+  const kam = { tur: '', q: 1, p: new THREE.Vector3(), r: new THREE.Quaternion(), op: new THREE.Vector3(), or: new THREE.Quaternion(), sahna: null };
+  function kamOtish(dt, tur) {
+    const c = world.camera;
+    if (tur !== kam.tur || interiors.inside !== kam.sahna) {
+      const yaqinmi = kam.sahna === interiors.inside && kam.op.distanceTo(c.position) < 6;
+      if (yaqinmi && kam.tur) { kam.p.copy(kam.op); kam.r.copy(kam.or); kam.q = 0; } else kam.q = 1;
+      kam.tur = tur;
+      kam.sahna = interiors.inside;
+    }
+    if (kam.q < 1) {
+      kam.q = Math.min(1, kam.q + dt / 0.55);
+      const k = kam.q * kam.q * (3 - 2 * kam.q);
+      c.position.lerpVectors(kam.p, c.position, k);
+      c.quaternion.slerpQuaternions(kam.r, c.quaternion, k);
+      c.updateMatrixWorld();
+    }
+    kam.op.copy(c.position);
+    kam.or.copy(c.quaternion);
+  }
   const camDir = new THREE.Vector3();
   const loop = createLoop(renderer, {
     update(dt, t) {
@@ -284,9 +348,12 @@ async function boot() {
       if (paused) return;
       const inp = input.poll();
       const inCar = vehicles.occupied;
+      const handYaw=homeLife.hands.approach(!!(inp.move.x || inp.move.y || inp.jump));
+      const doorYaw = !inp.move.x && !inp.move.y ? handYaw ?? interiors.doorInput() : null;
       if (coop?.inputLocked() || inCar || interiors.seated || interiors.busy || homeLife.decorActive) {
         player.setInput({ ...inp, move: { x: 0, y: 0 }, jump: false, run: false }, followCam.forwardYaw());
-      } else player.setInput(inp, followCam.forwardYaw());
+      } else if (doorYaw != null) player.setInput({move:{x:0,y:1},run:false}, doorYaw);
+      else player.setInput(inp, followCam.forwardYaw());
       const alpha = physics.step(dt);
       player.interpolate(alpha);
       vehicles.update(dt, alpha);
@@ -304,27 +371,37 @@ async function boot() {
       coop?.applyMyPose(dt, avatar);
       if (seat) {
         avatar.applySit?.(seat.lie ? 0 : 1, seat.seatY);
-        avatar.applyLie?.(seat.lie ? 1 : 0, seat.sideLie ? 1 : 0);
+        avatar.applyLie?.(seat.lie ? 1 : 0, seat.sideLie, !!seat.seat?.bed);
       } else avatar.applyLie?.(0);
       homeLife.applyMyPose(avatar, dt);
+      if (inCar || (avatar.alive?.gestureName === 'wave' && !player.state.grounded)) avatar.gesture?.(null);
+      if (coop) coop.finishPoses(dt, avatar);
+      else avatar.applyGesture?.(dt);
+      gestureUi.update(avatar.alive?.gestureName);
       coopUi.update();
-      if (!vehicles.updateCamera(dt) && !homeLife.updateCamera(dt, world.camera)) followCam.update(dt, player.state, inp);
+      followCam.setLying(seat?.lie ? seat : null);
+      const kamTur = vehicles.updateCamera(dt) ? 'mashina' : homeLife.updateCamera(dt, world.camera) ? 'uy' : (followCam.update(dt, player.state, inp), seat?.lie ? 'yot' : seat ? 'otir' : 'yur');
+      kamOtish(dt, kamTur);
       if (avatar.root) avatar.root.visible = !vehicles.hideSelf;
       interiors.update(dt);
       world.camera.getWorldDirection(camDir);
       life.update(dt, Math.atan2(camDir.x, camDir.z));
       homeLife.update(dt);
+      tovushYangila(dt, { camera: world.camera, avatar, sherik: coop?.partnerOnline ? coop.partner?.character : null, joy: interiors.inside, origin: interiors.origin, home: interiors.uy, liftda: interiors.liftda, jim: inCar || !!seat });
       ambience.update(dt, { isInside: !!interiors.inside, openAir: homeLife.openAir(), n: tod.state.night });
-      interact.set(homeLife.decorActive ? [] : interiors.inside ? interiors.interactions() : [...vehicles.interactions(), ...interiors.interactions()]);
+      interact.set(homeLife.decorActive || homeLife.hands.active ? [] : interiors.inside ? interiors.interactions() : [...vehicles.interactions(), ...interiors.interactions()],world.camera,homeLife.cameraBusy);
 
       tod.update(dt);
       world.update(dt, t, interiors.outsideFocus ?? vehicles.focus ?? player.state.position);
-      renderer.toneMappingExposure = tod.state.exposure;
+      renderer.toneMappingExposure = tod.state.exposure * (interiors.inside ? 1 + 0.08 * tod.state.night : 1); // kechqurun xonada ko'z moslashadi
       postfx.setBloom(tod.state.bloom, 0.9 - tod.state.night * 0.25);
       postfx.setFocus(world.camera.position.distanceTo(avatar.root?.position ?? player.state.position) + 0.2);
       hud.setClock(tod.clock, tod.state.label);
 
       stats.update(dt);
+      if (!window.__shaharIsidi && !noHome) adaptive.kut(3); // shahar hali fonda tayyorlanyapti
+      if (oldSahna !== interiors.inside) adaptive.kut(4);
+      oldSahna = interiors.inside;
       adaptive.update(dt);
       input.endFrame();
     },
@@ -337,18 +414,43 @@ async function boot() {
   onActiveChange((active) => (active ? loop.start() : loop.stop()));
 
   // Test va debug uchun (?debug bilan Playwright skriptlari ishlatadi)
-  window.__sevgi = { player, physics, input, tod, world, renderer, followCam, vehicles, interact, interiors, economy, life, homeLife, get avatar() { return avatar; }, models, creator, session, coop, get myAvatar() { return myAvatar; } };
+  window.__sevgi = { tovushHolati, postfx, gfx, quality, player, physics, input, tod, world, renderer, followCam, vehicles, interact, interiors, economy, life, homeLife, get avatar() { return avatar; }, models, creator, session, coop, get myAvatar() { return myAvatar; } };
 
-  renderer.compile(world.scene, world.camera);
+  if (kochada) renderer.compile(world.scene, world.camera);
   // o'yin uyda boshlanadi: avval mezbon joyida (taklif qilingan bo'lsa — xonaga kirgach mehmon joyi)
-  const noHome = new URLSearchParams(location.search).has('street'); // test: ko'chada boshlash
+  const noHome = kochada;
   if (!noHome) await homeLife.spawn('inviter');
+  // uy teksturalari: chiziq bilan kutamiz (sekin internetda ko'pi bilan 8 s, qolgani o'yin ichida keladi)
+  const M = THREE.DefaultLoadingManager;
+  const uyTayyor = new Promise((ok) => {
+    let [n, k] = [1, 0];
+    M.onProgress = (_, a, b) => {
+      [k, n] = [a, b];
+      loading.progress(0.85 + 0.15 * (k / n));
+    };
+    M.onLoad = ok;
+    M.itemStart('uy'); // hozir hech narsa yuklanmayotgan bo'lsa ham onLoad kelsin
+    M.itemEnd('uy');
+  });
+  // kiyimsiz (faqat bosh va qo'l) ko'rinmasin: kiyim albatta kutiladi
+  await Promise.race([models[myAvatar?.gender]?.rig.dressed, new Promise((r) => setTimeout(r, 30000))]);
+  if (!noHome) await Promise.race([uyTayyor, new Promise((r) => setTimeout(r, 8000))]);
   loop.start();
   requestAnimationFrame(() => loading.done());
+  const isitUy = () => isitXona(renderer, interiors.sceneOf('home'), world.camera, postfx.composer);
+  interiors.setIsitgich((sahna) => isitXona(renderer, sahna, world.camera, postfx.composer, 4000));
+  // shahar endi, fonda; tayyor bo'lgach shaderlari oldindan tuziladi (ko'chaga chiqqanda tutilmasin)
+  Promise.race([uyTayyor, new Promise((r) => setTimeout(r, 12000))])
+    .then(() => noHome || isitUy())
+    .then(() => shaharTayyor())
+    .then(() => noHome || isit(renderer, world.scene, world.camera, postfx.composer, { teksturalar: !quality.integr }))
+    .then(() => noHome || isitUy()) // shu orada yuklangan jihozlar
+    .then(() => (window.__shaharIsidi = true))
+    .catch((e) => console.warn('[fon]', e));
   if (needCreator) await openCreator(true);
   let role = 'inviter';
   if (roomId && coop) {
-    if (session.offline) hud.toast("Birga o'ynash uchun o'yinni botdagi \"🎮 O'yinga kirish\" tugmasidan oching", 6000);
+    if (session.offline) hud.toast("Yolg'iz o'ynayapsiz. Birga o'ynash uchun havolani qayta ochib, parolni kiriting", 6000);
     else if (await coop.join(roomId)) {
       role = coop.room.role;
       economy.refresh(); // sherigingiz mulki (birga kirish uchun)

@@ -5,6 +5,7 @@ import { createCharacter } from '../../player/character.js';
 import { createAvatarRig } from '../../player/avatar/apply.js';
 import { uniqueAvatars, randomAvatar } from '../../player/avatar/random.js';
 import { avatarKey, CLOTH } from '../../player/avatar/options.js';
+import { qiyofalar, qadamUla } from './qiyofa.js';
 import { createRng } from '../city/rng.js';
 import { CURB_H } from '../city/layout.js';
 import { GROUP, groups } from '../../core/physics.js';
@@ -21,8 +22,8 @@ const PATH_INSET = 3.6; // bordyurdan (m): chiroq/daraxtlardan ichkarida, fasadd
 const NEAR_R = 48; // shu masofagacha skinned
 const FAR_R = 140; // shu masofagacha siluet
 
-/** models: { m: {gltf, height}, f: {gltf, height} } — piyodalar uchun yengil (LOD) modellar */
-export function createPeople(scene, { physics, quality, blocks, benches, models, animGltf, getPlayer, getCars = () => [], camera, genders = ['f'] }) {
+/** lib: createAvatarLibrary() — piyodalar uning yengil (LOD) variantini ishlatadi, har biri 1 draw call */
+export function createPeople(scene, { physics, quality, blocks, benches, lib, animGltf, getPlayer, getCars = () => [], camera, genders = ['f'] }) {
   const rng = createRng(31337);
   const total = quality.pedsNear + quality.pedsFar;
 
@@ -115,23 +116,19 @@ export function createPeople(scene, { physics, quality, blocks, benches, models,
   // ---------------------------------------------------------------- skinned pool
   // Har jins uchun alohida pool (har xil skelet/model): yaqin piyoda o'z jinsidagi bo'sh modelni oladi
   const pool = [];
-  const modelGenders = models ? genders.filter((g) => models[g]) : [];
+  const modelGenders = lib ? genders.filter((g) => lib.chars[g]) : [];
   if (modelGenders.length && quality.pedsNear > 0) {
     const perGender = Math.max(1, Math.ceil(quality.pedsNear / modelGenders.length));
     for (const g of modelGenders) {
-      const { gltf, height } = models[g];
+      const { lod: gltf, meta } = lib.chars[g];
       let clips = null;
       for (let i = 0; i < perGender; i++) {
         const model = cloneSkinned(gltf.scene);
-        const av = createCharacter(gltf, [animGltf], { model, clips, height: height - 0.02 });
+        const av = createCharacter(gltf, [animGltf], { model, clips, height: meta.height - 0.02, modelHeight: meta.modelHeight });
         clips = av.clips;
         av.gender = g;
-        av.rig = createAvatarRig(av, { castShadow: false }); // animatsiyadan oldin (bind poza)
+        av.rig = createAvatarRig(av, { lib, gender: g, lod: true, castShadow: false });
         av.root.visible = false;
-        // Soya chizmaydi: har skinned piyoda soya xaritasida yana bir marta render bo'lardi
-        av.root.traverse((o) => {
-          if (o.isMesh) o.castShadow = false;
-        });
         scene.add(av.root);
         // o'yinchi ichidan o'tib ketmasin
         av.body = physics.world.createRigidBody(physics.RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -60, 0));
@@ -146,23 +143,27 @@ export function createPeople(scene, { physics, quality, blocks, benches, models,
   }
 
   // ---------------------------------------------------------------- uzoq siluetlar
-  const figGeo = (() => {
-    const body = new THREE.CapsuleGeometry(0.2, 0.95, 2, 6);
-    body.translate(0, 0.86, 0);
-    const head = new THREE.SphereGeometry(0.12, 6, 4);
-    head.translate(0, 1.58, 0);
-    const legs = new THREE.BoxGeometry(0.3, 0.5, 0.18);
-    legs.translate(0, 0.25, 0);
-    return mergeGeometries([body.toNonIndexed(), head.toNonIndexed(), legs.toNonIndexed()]);
-  })();
+  // Sakkiz xil qiyofa (qiyofa.js): kiyim — instance rangi, teri/soch/shim — nuqta rangidan
   const figMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85 });
-  const figures = new THREE.InstancedMesh(figGeo, figMat, Math.max(1, total));
-  figures.frustumCulled = false;
-  figures.castShadow = false;
-  figures.receiveShadow = true;
-  figures.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  for (let i = 0; i < total; i++) figures.setColorAt(i, peds[i].cloth);
-  scene.add(figures);
+  figMat.onBeforeCompile = (sh) => {
+    qadamUla(sh);
+    sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = mix(vColor.rgb, aRang.rgb, aRang.a) * aSoya;');
+  };
+  const figures = qiyofalar().map((g) => {
+    const f = new THREE.InstancedMesh(g, figMat, Math.max(1, total));
+    f.frustumCulled = false;
+    f.castShadow = false;
+    f.receiveShadow = true;
+    f.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    f.count = 0;
+    f.setColorAt(0, new THREE.Color('#ffffff')); // rang buferi doim bo'lsin: shader vColor ga tayanadi
+    scene.add(f);
+    return f;
+  });
+  peds.forEach((p, i) => {
+    const ayol = [1, 3, 4, 7], erkak = [0, 2, 5, 6];
+    p.qiyofa = (p.look.gender === 'f' ? ayol : p.look.gender === 'm' ? erkak : i % 2 ? ayol : erkak)[(i * 7 + (i >> 2)) % 4];
+  });
 
   // ---------------------------------------------------------------- yangilash
   const m4 = new THREE.Matrix4();
@@ -296,23 +297,24 @@ export function createPeople(scene, { physics, quality, blocks, benches, models,
     }
 
     // 4) uzoq siluetlar (skinned bo'lmaganlar)
-    let n = 0;
+    for (const f of figures) f.count = 0;
     for (let i = 0; i < peds.length; i++) {
       const p = peds[i];
       if (p.avatar || p.dist > FAR_R) continue;
-      const bob = p.kind === 'walk' && p.pause <= 0 ? Math.abs(Math.sin((time + p.phase) * p.speed * 3.2)) * 0.05 : 0;
+      const bob = 0; // qadam va tebranish shaderda
       const sit = p.kind === 'sit';
       v.set(p.x, p.y + bob - (sit ? 0.42 : 0), p.z);
       q.setFromAxisAngle(UP, p.yaw);
       sc.set(p.scale, p.scale * (sit ? 0.82 : 1), p.scale);
       m4.compose(v, q, sc);
-      figures.setMatrixAt(n, m4);
-      figures.setColorAt(n, p.cloth);
-      n++;
+      const f = figures[p.qiyofa];
+      f.setMatrixAt(f.count, m4);
+      f.setColorAt(f.count++, p.cloth);
     }
-    figures.count = n;
-    figures.instanceMatrix.needsUpdate = true;
-    if (figures.instanceColor) figures.instanceColor.needsUpdate = true;
+    for (const f of figures) {
+      f.visible = f.count > 0;
+      f.instanceMatrix.needsUpdate = f.instanceColor.needsUpdate = true;
+    }
   }
 
   /** O'yinchi(lar) ko'rinishiga o'xshagan piyodani boshqa ko'rinishga almashtiradi */

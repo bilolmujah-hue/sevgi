@@ -340,6 +340,11 @@ body.dark .reaction-item { background: var(--bg-2); }
 .settings-item .toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%; background: white; transition: transform 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
 .settings-item .toggle.on { background: var(--primary); }
 .settings-item .toggle.on::after { transform: translateX(20px); }
+.game-kirish:empty { display: none; }
+.game-kirish { margin-top: 14px; display: grid; gap: 8px; }
+.gk-link { font-size: 12px; word-break: break-all; opacity: .75; user-select: text; -webkit-user-select: text; }
+.gk-parol { font: 700 24px ui-monospace, Consolas, monospace; letter-spacing: 4px; padding: 10px; border-radius: 12px; background: rgba(127,127,127,.15); user-select: text; -webkit-user-select: text; }
+.gk-copy { width: 100%; }
 </style>
 </head>
 <body>
@@ -571,9 +576,24 @@ body.dark .reaction-item { background: var(--bg-2); }
         <div class="icon" style="font-size:34px;">💌</div>
         <h3 id="game-invite-title">O'yinga taklif</h3>
         <div class="subtitle">Sevgi Shahri — birga o'ynash</div>
+        <div class="game-kirish" id="game-invite-info"></div>
         <div class="modal-buttons" style="margin-top:16px;">
             <button class="btn-cancel" onclick="declineGameInvite()">Rad etish</button>
             <button class="btn-primary" onclick="acceptGameInvite()">Qabul qilish</button>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== O'YIN XONASI TAYYOR (taklif qilganga) ==================== -->
+<div id="game-room-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="game-room-title">
+    <div class="modal-box">
+        <div class="icon" style="font-size:34px;">🏠</div>
+        <h3 id="game-room-title">Xona tayyor</h3>
+        <div class="subtitle">Taklif yuborildi. Ikkalangiz shu havola va parol bilan kirasiz (24 soat)</div>
+        <div class="game-kirish" id="game-room-info"></div>
+        <div class="modal-buttons" style="margin-top:16px;">
+            <button class="btn-cancel" onclick="closeGameRoom()">Yopish</button>
+            <button class="btn-primary" onclick="openGameRoom()">🎮 O'yinni ochish</button>
         </div>
     </div>
 </div>
@@ -1345,14 +1365,39 @@ async function inviteToGame() {
     btn.disabled = false;
     if (!res || !(res.link || res.web_url)) { toast(res?.detail || "Taklif yuborildi, lekin o'yin manzili sozlanmagan"); return; }
     closeUserProfile();
-    const how = openGame(res);
-    toast(how === 'browser' ? "Taklif yuborildi 💌 O'yinni botdagi \"🎮 Xonaga kirish\" tugmasidan oching" : "Taklif yuborildi 💌 O'yin ochilmoqda…");
+    _gameRoom = res;
+    renderGameKirish('game-room-info', res);
+    document.getElementById('game-room-modal').classList.add('active');
+}
+let _gameRoom = null;
+function closeGameRoom() { document.getElementById('game-room-modal').classList.remove('active'); _gameRoom = null; }
+function openGameRoom() { const d = _gameRoom; closeGameRoom(); if (d) openGame(d); }
+// Havola, parol va "Nusxalash"
+function renderGameKirish(id, d) {
+    const box = document.getElementById(id);
+    box.innerHTML = '';
+    if (!d.web_url || !d.parol) return;
+    const link = document.createElement('div'); link.className = 'gk-link'; link.textContent = d.web_url;
+    const parol = document.createElement('div'); parol.className = 'gk-parol'; parol.textContent = d.parol;
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn-cancel gk-copy'; btn.textContent = '📋 Nusxalash';
+    btn.onclick = async () => {
+        const text = `Sevgi Shahri: ${d.web_url}\nParol: ${d.parol}`;
+        let ok = false;
+        try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+            const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select();
+            try { ok = document.execCommand('copy'); } catch (e2) {}
+            t.remove();
+        }
+        toast(ok ? 'Nusxalandi' : "Nusxalab bo'lmadi: matnni belgilab oling");
+    };
+    box.append(link, parol, btn);
 }
 let _gameInvite = null;
 let _gameInviteTimer = null;
 function showGameInvite(data) {
     _gameInvite = data;
     document.getElementById('game-invite-title').textContent = `${data.from_ism || "Do'stingiz"} sizni o'yinga taklif qilmoqda 💌`;
+    renderGameKirish('game-invite-info', data);
     document.getElementById('game-invite-modal').classList.add('active');
     clearTimeout(_gameInviteTimer);
     _gameInviteTimer = setTimeout(hideGameInvite, (data.ttl || 300) * 1000);

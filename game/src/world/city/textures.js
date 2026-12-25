@@ -119,13 +119,13 @@ export function makeGroundTextures() {
 
 export const FACADES = {
   // Shisha devor (Toshkent Siti minoralari): mullionlar, oraliq panellar
-  glass: { wall: '#c8d4de', win: ['#9fb4c8', '#4a6078', '#1e2a38'], frame: '#8a96a0', mull: 2, winW: 0.92, winH: 0.78, lit: 0.42, litColors: ['#d6ecff', '#fff3dc', '#cfe0ff'] },
+  glass: { wall: '#c8d4de', win: ['#75889a', '#5b6f82', '#46586a'], frame: '#8a96a0', mull: 2, winW: 0.92, winH: 0.78, lit: 0.42, litColors: ['#d6ecff', '#fff3dc', '#cfe0ff'] },
   // Oq tosh mehmonxona: chuqur to'rtburchak derazalar
   stone: { wall: '#e8e0d2', win: ['#7d8ea0', '#38485a', '#1a222c'], frame: '#f6f2ea', mull: 3, winW: 0.52, winH: 0.6, lit: 0.55, litColors: ['#ffd9a0', '#ffe8c4'] },
   // Ofis: lenta derazalar
-  office: { wall: '#b9c0c6', win: ['#8aa0b4', '#3c5064', '#1c2834'], frame: '#9aa2a8', mull: 1, winW: 0.98, winH: 0.55, lit: 0.38, litColors: ['#e6f2ff', '#d8ecff'] },
+  office: { wall: '#b9c0c6', win: ['#64788a', '#4a5d70', '#364656'], frame: '#9aa2a8', mull: 1, winW: 0.98, winH: 0.55, lit: 0.38, litColors: ['#e6f2ff', '#d8ecff'] },
   // 9 qavatli panel uy (balkonli)
-  panel: { wall: '#ddd4c2', win: ['#8fa6bd', '#3c4d60', '#1d2734'], frame: '#f4f2ec', mull: 3, winW: 0.5, winH: 0.5, lit: 0.5, litColors: ['#ffd89a', '#ffeccc', '#ffc890'], balcony: true },
+  panel: { wall: '#f7f7f2', win: ['#8fa6bd', '#3c4d60', '#1d2734'], frame: '#f4f2ec', mull: 3, winW: 0.5, winH: 0.5, lit: 0.5, litColors: ['#ffd89a', '#ffeccc', '#ffc890', '#b9dbff'], balcony: true },
   // G'isht (kafe kvartali)
   brick: { wall: '#b98a64', win: ['#7a8c9c', '#34424e', '#1a2028'], frame: '#efe6d8', mull: 3, winW: 0.5, winH: 0.56, lit: 0.55, litColors: ['#ffcf8a', '#ffe0b0'], brick: true },
 };

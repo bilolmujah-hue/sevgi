@@ -18,6 +18,8 @@ export const NEON = {
 
 // [matn, uslub]. Uslub: 'sans' | 'serif' | 'script' | 'wide'. vertical: pichoq vivesk uchun
 export const SIGNS = {
+  market: ['SUPERMARKET', 'wide'],
+  uy18: ['CHINOR  •  1', 'wide'],
   lazzat: ['Lazzat kafe', 'script'],
   oqshom: ['Oqshom', 'script'],
   navroz: ["NAVRO'Z", 'wide'],

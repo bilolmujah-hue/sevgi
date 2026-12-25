@@ -1,3 +1,4 @@
+import { kechTex } from '../../core/navbat.js';
 import * as THREE from 'three';
 import { SPECIES, VARIANTS_PER_SPECIES } from './species.js';
 import { bakeImpostors, createImpostorMesh } from './impostors.js';
@@ -10,7 +11,6 @@ import { bakeImpostors, createImpostorMesh } from './impostors.js';
 
 const TEX = 'textures/trees/';
 
-const loader = new THREE.TextureLoader();
 const texCache = new Map();
 const texPromises = [];
 function tex(name, { srgb = true, repeat = [1, 1] } = {}) {
@@ -18,7 +18,7 @@ function tex(name, { srgb = true, repeat = [1, 1] } = {}) {
   if (texCache.has(key)) return texCache.get(key);
   let done;
   texPromises.push(new Promise((r) => (done = r)));
-  const t = loader.load(TEX + name, done, undefined, done);
+  const t = kechTex(name.startsWith('a5/') ? `textures/${name}` : TEX + name, done, done);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(repeat[0], repeat[1]);
@@ -40,13 +40,14 @@ function addWind(mat, { leaf }) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared);
     sh.vertexShader = sh.vertexShader
-      .replace('void main() {', 'uniform float uTime;\nuniform float uWind;\nvoid main() {')
+      .replace('void main() {', 'uniform float uTime;\nuniform float uWind;\nvarying float vH;\nvoid main() {')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         {
           // geometriya balandligi 1 ga normallangan: tepasi ko'proq tebranadi
           float h = clamp(position.y, 0.0, 1.0);
+          vH = h;
           #ifdef USE_BATCHING
             vec3 tPos = batchingMatrix[3].xyz;
           #else
@@ -54,30 +55,49 @@ function addWind(mat, { leaf }) {
           #endif
           float ph = dot(tPos.xz, vec2(0.13, 0.17));
           float sway = sin(uTime * 1.3 + ph) * 0.6 + sin(uTime * 2.3 + ph * 1.7) * 0.4;
-          transformed.x += sway * uWind * h * h * 0.012;
-          transformed.z += cos(uTime * 1.05 + ph) * uWind * h * h * 0.008;
-          ${leaf ? 'transformed += normal * sin(uTime * 5.5 + dot(position, vec3(37.0, 17.0, 23.0))) * 0.0025 * uWind;' : ''}
+          transformed.x += sway * uWind * h * h * 0.017;
+          transformed.z += cos(uTime * 1.05 + ph) * uWind * h * h * 0.012;
+          ${leaf ? 'transformed += normal * sin(uTime * 5.5 + dot(position, vec3(37.0, 17.0, 23.0))) * 0.0036 * uWind;' : ''}
         }`,
       );
     if (leaf) {
       sh.fragmentShader = sh.fragmentShader
-        .replace('void main() {', 'uniform vec3 uSunDirView;\nuniform vec3 uSunColor;\nuniform float uTrans;\nvoid main() {')
+        // Uzoqda mip alfani yoyib barglarni dumaloq dog'ga aylantiradi: qoplam mip darajasiga qarab tiklanadi
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          {
+            vec2 tx = vMapUv * vec2(textureSize(map, 0));
+            float lod = 0.5 * log2(max(dot(dFdx(tx), dFdx(tx)), dot(dFdy(tx), dFdy(tx))));
+            diffuseColor.a *= 1.0 + max(0.0, lod) * 0.22;
+          }`)
+        // barg osmonni aks ettirmaydi (kameradan teskari normalda Fresnel 100% bo'lib oqarib ketardi)
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor = vec3(0.0); material.specularF90 = 0.0;')
+        // toj normali ikki tomonda ham bir xil (DoubleSide uni teskari qilmasin)
+        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);')
+        .replace('void main() {', 'varying float vH;\nuniform vec3 uSunDirView;\nuniform vec3 uSunColor;\nuniform float uTrans;\nvoid main() {')
         .replace(
           '#include <opaque_fragment>',
           `{
             // Quyosh barglar ortida bo'lsa, ular yorishib turadi (subsurface o'rniga arzon usul)
             float back = pow(max(dot(-normalize(vViewPosition), uSunDirView), 0.0), 3.0);
             outgoingLight += diffuseColor.rgb * uSunColor * back * uTrans;
+            outgoingLight *= mix(0.6, 1.22, smoothstep(0.32, 0.95, vH)); // toj pasti va ichi to'qroq: hajm
           }
           #include <opaque_fragment>`,
         );
     }
   };
-  mat.customProgramCacheKey = () => (leaf ? 'tree-leaf-v1' : 'tree-bark-v1');
+  mat.customProgramCacheKey = () => (leaf ? 'tree-leaf-v4' : 'tree-bark-v2');
   return mat;
 }
 
-function barkMaterial(kind) {
+function barkMaterial(kind, yuqori) {
+  if (kind === 'chinor') {
+    // A5 namunasi (16-bark): ola-bula chinor po'stlog'i
+    const o = { repeat: [2, 1] }; // tana 7 bo'lakli: bo'lak ~1.4 m, aylana ~2.4 m
+    const s = yuqori ? 'asl' : 'yengil';
+    const arm = tex(`a5/postloq_arm_${s}.webp`, { ...o, srgb: false });
+    return addWind(new THREE.MeshStandardMaterial({ map: tex(`a5/postloq_diff_${s}.webp`, o), normalMap: tex(`a5/postloq_nor_${s}.webp`, { ...o, srgb: false }), roughnessMap: arm, aoMap: arm, roughness: 1, color: '#c4beb2' }), { leaf: false });
+  }
   return addWind(
     new THREE.MeshStandardMaterial({
       map: tex(`bark_${kind}_color.webp`, { repeat: [1, 4] }),
@@ -90,15 +110,15 @@ function barkMaterial(kind) {
   );
 }
 
-function leafMaterial(kind, tint) {
+function leafMaterial(kind, tint, yuqori) {
   return addWind(
     new THREE.MeshStandardMaterial({
-      map: tex(`${kind}_leaves.webp`),
+      map: tex(kind === 'chinor' ? `a5/barg_${yuqori ? 'asl' : 'yengil'}.webp` : `${kind}_leaves.webp`),
       color: tint,
       vertexColors: true,
       alphaTest: 0.5,
       side: THREE.DoubleSide,
-      roughness: 0.82,
+      roughness: 1,
       metalness: 0,
     }),
     { leaf: true },
@@ -141,6 +161,16 @@ function generateAll(speciesIds, variants) {
   ).then(() => ({ results, ms: performance.now() - t0, workers }));
 }
 
+/** Hovli uchun namuna daraxtlar: yengil (LOD1) geometriya va teksturalar, balandligi 1 ga normallangan */
+export async function daraxtNamuna(turlar, variant, quality) {
+  const { results } = await generateAll(turlar, variant);
+  const y = (quality?.rank ?? 0) >= 2;
+  return results.sort((a, b) => a.seed - b.seed).map((r) => {
+    const sp = SPECIES[r.speciesId];
+    return { tana: geometry(r.branches, r.branches.idx1), barg: geometry(y ? r.leaves : r.leaves1), tanaTex: barkMaterial(sp.bark, y).map, bargTex: leafMaterial(sp.leaves, sp.leafTint, y).map, tint: sp.leafTint };
+  });
+}
+
 /**
  * list: [{x, y, z, species, scale}] (props.tree dan). Qaytaradi: { ready: Promise, update(dt, camera, tod) }
  */
@@ -166,8 +196,8 @@ export function createTrees(scene, { physics, quality, list, renderer }) {
       const sp = SPECIES[id];
       (barkGroups[sp.bark] ??= []).push(...bySpecies[id]);
       (leafGroups[`${sp.leaves}`] ??= []).push(...bySpecies[id]);
-      barkMats[sp.bark] ??= barkMaterial(sp.bark);
-      leafMats[sp.leaves] ??= leafMaterial(sp.leaves, sp.leafTint);
+      barkMats[sp.bark] ??= barkMaterial(sp.bark, (quality.rank ?? 0) >= 2);
+      leafMats[sp.leaves] ??= leafMaterial(sp.leaves, sp.leafTint, (quality.rank ?? 0) >= 2);
     }
 
     const instancesPerSpecies = {};
@@ -222,6 +252,7 @@ export function createTrees(scene, { physics, quality, list, renderer }) {
         const sp = SPECIES[r.speciesId];
         return { meshes: [new THREE.Mesh(geometry(r.branches), barkMats[sp.bark]), new THREE.Mesh(geometry(r.leaves), leafMats[sp.leaves])] };
       }),
+      { tile: (quality.rank ?? 0) >= 2 ? 224 : 112 },
     );
     const bakeMs = Math.round(performance.now() - tBake);
     shared.uWind.value = 1;
@@ -311,7 +342,7 @@ export function createTrees(scene, { physics, quality, list, renderer }) {
         sunView.copy(tod.state.sunDir).transformDirection(camera.matrixWorldInverse);
         shared.uSunDirView.value.copy(sunView);
         shared.uSunColor.value.copy(tod.state.sunColor);
-        shared.uTrans.value = Math.max(0, tod.state.sunIntensity) * 0.28;
+        shared.uTrans.value = Math.max(0, tod.state.sunIntensity) * 0.1;
         // impostor yorug'ligi: pishirilgan (kunduzgi) yorug'likka nisbatan
         const f = (tod.state.hemiIntensity * 0.45 + tod.state.sunIntensity * 0.3) / (1.9 * 0.45 + 2.4 * 0.3);
         impostors.material.uniforms.uLight.value.copy(tod.state.hemiSky).lerp(new THREE.Color(1, 1, 1), 0.6).multiplyScalar(Math.min(1.1, f));

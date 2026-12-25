@@ -1,9 +1,12 @@
 """Testlar va lokal dev server uchun xotiradagi soxta baza (database.Database bilan bir xil metodlar)."""
 
 import json
+import secrets
+import time
 from datetime import datetime, timedelta
 
 import database
+import home_radio
 
 
 class FakeDB:
@@ -12,11 +15,14 @@ class FakeDB:
         self.players = {}
         self.rooms = {}
         self.invites = []
+        self.sessions = {}
         self.blocks = set()
         self.transactions = []
         self.jobs = []
         self.properties = []
         self.vehicles = []
+        self.radio_songs = []
+        self.radio_state = {}
 
     # ---- foydalanuvchi / o'yinchi
     async def get_user(self, chat_id):
@@ -42,18 +48,48 @@ class FakeDB:
         return (chat_id, blocked_chat) in self.blocks
 
     # ---- xonalar va takliflar
-    async def create_room_invite(self, room_id, from_chat, to_chat, ttl_seconds=300):
+    async def create_room_invite(self, room_id, from_chat, to_chat, ttl_seconds=300, parol_hash=None):
+        pair = {from_chat, to_chat}
+        old = [r["id"] for r in self.rooms.values() if {r["player_a"], r["player_b"]} == pair and r["status"] != "closed"]
+        for rid in old:
+            self.rooms[rid]["status"] = "closed"
+        for s in self.sessions.values():
+            if s["room_id"] in old:
+                s["revoked"] = True
         for inv in self.invites:
-            if inv["from_chat"] == from_chat and inv["to_chat"] == to_chat and inv["status"] == "pending":
+            if {inv["from_chat"], inv["to_chat"]} == pair and inv["status"] == "pending":
                 inv["status"] = "cancelled"
-        self.rooms[room_id] = {"id": room_id, "player_a": from_chat, "player_b": to_chat, "status": "waiting"}
+        self.rooms[room_id] = {"id": room_id, "player_a": from_chat, "player_b": to_chat, "status": "waiting", "parol_hash": parol_hash, "expires_at": datetime.now() + timedelta(seconds=ttl_seconds)}
         now = datetime.now()
         inv = {"id": len(self.invites) + 1, "from_chat": from_chat, "to_chat": to_chat, "room_id": room_id, "status": "pending", "created_at": now, "expires_at": now + timedelta(seconds=ttl_seconds)}
         self.invites.append(inv)
-        return inv
+        return old
 
     async def get_room(self, room_id):
-        return self.rooms.get(room_id)
+        r = self.rooms.get(room_id)
+        if not r:
+            return None
+        exp = r.get("expires_at")
+        return {"parol_hash": None, **r, "qoldi": (exp - datetime.now()).total_seconds() if exp else None}
+
+    async def create_game_session(self, sid, room_id, chat_id):
+        if any(s["room_id"] == room_id and s["chat_id"] == chat_id and not s["revoked"] for s in self.sessions.values()):
+            return False
+        self.sessions[sid] = {"id": sid, "room_id": room_id, "chat_id": chat_id, "revoked": False}
+        return True
+
+    async def get_game_session(self, sid):
+        return self.sessions.get(sid)
+
+    async def busy_game_names(self, room_id):
+        return {s["chat_id"] for s in self.sessions.values() if s["room_id"] == room_id and not s["revoked"]}
+
+    async def revoke_game_session(self, sid, chat_id):
+        s = self.sessions.get(sid)
+        if not s or s["chat_id"] != chat_id:
+            return None
+        s["revoked"] = True
+        return s["room_id"]
 
     async def get_invite(self, room_id):
         for inv in reversed(self.invites):
@@ -132,6 +168,16 @@ class FakeDB:
         (await self.get_property(prop_id))["furniture_json"] = json.dumps(furniture)
         return money
 
+    async def change_pantry(self, prop_id, user, modify):
+        from home_food import pantry
+        row = await self.get_property(prop_id)
+        state = pantry(row.get("pantry_json"))
+        amount = modify(state)
+        if amount:
+            await self.change_money(user, -amount, "supermarket")
+        row["pantry_json"] = json.dumps(state)
+        return state, self.players[user]["money"]
+
     async def save_photos(self, prop_id, photos):
         (await self.get_property(prop_id))["photos_json"] = json.dumps(photos)
 
@@ -173,3 +219,22 @@ class FakeDB:
     async def jobs_done_since(self, chat_id, seconds):
         lim = datetime.now() - timedelta(seconds=seconds)
         return sum(1 for j in self.jobs if j["chat_id"] == chat_id and j["status"] == "done" and j["finished_at"] > lim)
+
+    # ---- uy radiosi (qoidalar home_radio.py da, bu yerda faqat xotira)
+    async def radio_control(self, owner, action="state", uid=None):
+        mine = [s for s in self.radio_songs if s["owner"] == owner]
+        state, removed = home_radio.step(owner, [{"uid": s["uid"], "title": s["title"]} for s in mine], self.radio_state.get(owner), action, uid, time.time())
+        self.radio_songs = [s for s in self.radio_songs if s["uid"] != removed]
+        if action != "state":
+            self.radio_state[owner] = state
+        return state
+
+    async def radio_add(self, owner, title, mime, data):
+        mine = [s for s in self.radio_songs if s["owner"] == owner]
+        home_radio.check_space(len(mine), sum(len(s["data"]) for s in mine), len(data))
+        uid = secrets.token_hex(16)
+        self.radio_songs.append({"owner": owner, "uid": uid, "title": title, "mime": mime, "data": data})
+        return uid
+
+    async def radio_read(self, owner, uid):
+        return next((s for s in self.radio_songs if s["owner"] == owner and s["uid"] == uid), None)

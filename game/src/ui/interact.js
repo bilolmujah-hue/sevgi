@@ -19,7 +19,7 @@ export function createInteract() {
     current[Number(b.dataset.i)]?.run();
   });
   addEventListener('keydown', (e) => {
-    if (e.repeat || e.target?.matches?.('input, textarea')) return;
+    if (document.querySelector('.menu-modal') || e.repeat || box.hidden || e.target?.matches?.('input, textarea')) return;
     const i = KEYS.indexOf(e.code);
     if (i >= 0 && current[i]) {
       e.preventDefault();
@@ -29,7 +29,15 @@ export function createInteract() {
 
   return {
     /** list: [{id, label, run}] — har kadr chaqiriladi, o'zgarganda qayta chiziladi */
-    set(list) {
+    set(list,camera,hidden=false) {
+      box.hidden=hidden;
+      const point=list.length===1&&(list[0].point||list[0].anchor);
+      const v=point && camera ? point.clone().project(camera) : null;
+      if(v && v.z>0 && v.z<1 && Math.abs(v.x)<1 && Math.abs(v.y)<1){
+        box.style.left=Math.max(10,Math.min(innerWidth-230,(1+v.x)*innerWidth/2-85))+'px';
+        box.style.top=Math.max(70,Math.min(innerHeight-140,(1-v.y)*innerHeight/2-64))+'px';
+        box.style.right=box.style.bottom='auto';
+      }else if(box.style.top)box.removeAttribute('style');
       const s = list.map((o) => o.id + o.label).join('|');
       current = list.slice(0, 4);
       if (s === sig) return;

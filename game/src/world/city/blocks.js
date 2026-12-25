@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { createRng } from './rng.js';
 import { box, groundQuad, facadeBox, facadeCylinder, tint } from './geometry.js';
 import { NEON } from './signs.js';
@@ -24,7 +25,8 @@ export function buildBlocks(blocks, ctx) {
   function building(x, z, w, d, h, style, { y0 = CURB_H, floorH = 3.5, crown = null, beacon = false } = {}) {
     const ox = rng.int(0, 7);
     const oy = rng.int(0, 7);
-    buckets.add(style, facadeBox(x, y0, z, w, h, d, { floorH, ox, oy }), x, z);
+    const variant=Math.abs(Math.floor(x/47)+Math.floor(z/21))%3;
+    buckets.add(style==='panel'?['panel','panelSky','panelPearl'][variant]:style, facadeBox(x, y0, z, w, h, d, { floorH, ox, oy }), x, z);
     buckets.add('roof', box(x, y0 + h, z, w + 0.5, 0.6, d + 0.5, 6), x, z);
     architecture(x, z, w, d, h, y0, style, floorH, ox, oy);
     // tomdagi texnik qutilar
@@ -72,22 +74,85 @@ export function buildBlocks(blocks, ctx) {
       ];
       for (const [sx, sz, dx, dz, nx, nz, len] of sides) {
         const bays = Math.floor(len / bayW);
+        // tepa friz, tarnov quvurlari, deraza yonidagi konditsionerlar
+        buckets.add('ornament', box(sx + (dx * len) / 2 + nx * 0.05, y0 + h - 1.25, sz + nz * 0.05, len, 0.62, 0.1, 0.62), x, z);
+        for (let k = 0; k <= bays; k += 6) buckets.add('trim', box(sx + dx * Math.min(k * bayW + 0.12, len - 0.12) + nx * 0.1, y0, sz + nz * 0.1, 0.11, h - 0.5, 0.11), x, z);
         for (let k = 0; k < bays; k++) {
-          if (((k + ox) % 8) % 3 !== 1) continue;
-          const cx = sx + dx * (k + 0.5) * bayW;
-          const cz = sz + dz * (k + 0.5) * bayW;
+          if (((k + ox) % 8) % 3 === 1) continue;
+          for (let f = 0; f < floors; f++) {
+            if (!rng.chance(0.13)) continue;
+            const [ax, ay, az] = [sx + dx * (k + 0.5) * bayW + dx * 0.9, y0 + f * floorH + 0.28, sz + nz * 0.2];
+            buckets.add('konditsioner', box(ax, ay, az, 0.78, 0.52, 0.3), x, z);
+            buckets.add('konditsioner', tint(new THREE.CircleGeometry(0.2, 14).rotateY(nz > 0 ? 0 : Math.PI).translate(ax - 0.12, ay + 0.26, az + nz * 0.156), 0.06, 0.065, 0.07), x, z);
+          }
+        }
+        const tur = Math.abs(Math.floor(x / 47) + Math.floor(z / 21)) % 3; // 0 krem suvoq (51), 1 g'isht, 2 zamonaviy
+        const rangli = (a, y, c, wA, hh, wC, rgb) => buckets.add('konditsioner', tint(box(sx + dx * a + nx * c, y, sz + dz * a + nz * c, nz ? wA : wC, hh, nz ? wC : wA), ...rgb), x, z);
+        const OQ = [0.8, 0.77, 0.7], QORA = [0.028, 0.032, 0.036], YOGOCH = [0.36, 0.2, 0.1], KREM = [0.78, 0.64, 0.45];
+        const loggiya = (k) => ((k + ox) % 8) % 3 === 1;
+        // qavat belbog'lari, ustunlar va yog'och panellar: har turning o'z ritmi
+        if (tur === 1) for (let f = 1; f < floors; f++) rangli(len / 2, y0 + f * floorH - 0.09, 0.05, len, 0.16, 0.12, OQ);
+        for (let k = 0; k < bays; k++) {
+          const o = (k + 0.5) * bayW;
+          if (!loggiya(k)) {
+            // deraza hoshiyasi: tokcha va tepa peshtoq bo'rtib turadi
+            const ww = bayW * (tur === 2 ? 0.66 : 0.5);
+            for (let f = 0; f < floors; f++) {
+              const past = y0 + (f + 0.82 - (tur === 2 ? 0.62 : tur === 1 ? 0.58 : 0.5)) * floorH, tepa = y0 + (f + 0.82) * floorH;
+              rangli(o, past - 0.09, 0.09, ww + 0.22, 0.08, 0.2, tur === 2 ? QORA : OQ);
+              if (tur === 1) rangli(o, tepa, 0.05, ww + 0.3, 0.17, 0.12, OQ);
+              if (tur === 0) for (const e of [-1, 1]) rangli(o + e * (ww / 2 + 0.07), past, 0.03, 0.11, tepa - past, 0.07, OQ);
+              if (tur === 2 && (k + f) % 2 === 0) for (let u = 0; u < 4; u++) rangli(o + ww / 2 + 0.1 + u * 0.11, past, 0.05, 0.07, tepa - past, 0.09, YOGOCH);
+            }
+          }
+          if (tur === 1 && loggiya(k)) for (const e of [-1, 1]) rangli(o + e * bayW * 0.5, y0, 0.08, 0.34, h - 0.5, 0.2, OQ);
+        }
+        for (let k = 0; k < bays; k++) {
+          if (!loggiya(k)) continue;
+          const o = (k + 0.5) * bayW, cx = sx + dx * o, cz = sz + dz * o;
           for (let f = 1; f < floors; f++) {
             if (((f + oy) % 8) % 4 === 3) continue; // ba'zi qavatlarda balkon yo'q (xilma-xillik)
             const fy = y0 + f * floorH;
-            const bw = bayW * 0.86;
-            const bd = 1.1;
-            buckets.add('trim', box(cx + nx * (bd / 2), fy, cz + nz * (bd / 2), nz ? bw : bd, 0.14, nz ? bd : bw), x, z);
-            buckets.add('trim', box(cx + nx * (bd - 0.05), fy + 0.14, cz + nz * (bd - 0.05), nz ? bw : 0.08, 1.0, nz ? 0.08 : bw), x, z);
-            for (const sd of [-1, 1])
-              buckets.add('trim', box(cx + nx * (bd / 2) + (nz ? sd * (bw / 2 - 0.04) : 0), fy + 0.14, cz + nz * (bd / 2) + (nz ? 0 : sd * (bw / 2 - 0.04)), nz ? 0.08 : bd, 1.0, nz ? bd : 0.08), x, z);
+            const bw = bayW * 0.94;
+            const bd = [1.35, 1.2, 1.5][tur];
+            const yon = tur === 2 && f % 2 ? 0.3 : 0; // zamonaviy uyda balkonlar navbat bilan siljiydi
+            const B = (key, a, y, c, wA, hh, wC, uv) => buckets.add(key, box(cx + dx * a + nx * c, y, cz + dz * a + nz * c, nz ? wA : wC, hh, nz ? wC : wA, uv), x, z);
+            const R = (a, y, c, wA, hh, wC, rgb) => rangli(o + yon + a, y, c, wA, hh, wC, rgb);
+            // ichkari devor soyasi va balkon eshigi: chuqurlik ko'rinadi
+            R(0.62, fy + 0.06, 0.025, 0.86, 2.2, 0.03, tur === 0 ? OQ : QORA);
+            R(0.62, fy + 0.5, 0.045, 0.66, 1.62, 0.02, [0.1, 0.15, 0.19]);
+            const slab = tur === 0 ? KREM : tur === 1 ? OQ : QORA;
+            R(0, fy - 0.1, bd / 2, bw, 0.18, bd, slab);
+            if (!(f + 1 < floors) || ((f + 1 + oy) % 8) % 4 === 3) R(0, fy + floorH - 0.16, bd / 2, bw, 0.14, bd, slab); // tepasi yopiq
+            if (tur === 0) {
+              B('ornament', 0, fy + 0.18, bd - 0.05, bw - 0.24, 0.72, 0.07, 0.72);
+              R(0, fy + 0.9, bd - 0.05, bw, 0.1, 0.17, OQ);
+              R(0, fy + 0.08, bd - 0.05, bw, 0.1, 0.14, OQ);
+              for (const e of [-1, 1]) R(e * (bw / 2 - 0.07), fy + 0.08, bd / 2, 0.14, floorH - 0.18, bd, KREM);
+            } else {
+              B('shelterGlass', yon, fy + 0.12, bd - 0.04, bw - 0.1, 0.86, 0.03);
+              R(0, fy + 0.98, bd - 0.04, bw, 0.05, 0.07, QORA);
+              const n = tur === 1 ? 6 : 3;
+              for (let u = 0; u <= n; u++) R(-bw / 2 + 0.04 + ((bw - 0.08) * u) / n, fy + 0.08, bd - 0.04, 0.035, 0.92, 0.045, QORA);
+              if (tur === 1) for (let u = 0; u < 3; u++) R(0, fy + 0.3 + u * 0.22, bd + 0.0, bw - 0.1, 0.022, 0.03, QORA); // naqshli panjara
+              for (const e of [-1, 1]) for (let u = 0; u < 3; u++) R(e * (bw / 2 - 0.03), fy + 0.3 + u * 0.32, bd / 2, 0.03, 0.03, bd, QORA);
+              if (tur === 2) for (let u = 0; u < 6; u++) R(-bw / 2 + 0.06 + u * 0.1, fy + 0.08, bd - 0.12, 0.055, floorH - 0.2, 0.07, YOGOCH); // reykali to'siq
+            }
+            const q = rng.range(0, 1);
+            if (q < 0.4) {
+              B('konditsioner', -0.95 + yon, fy + 1.85, 0.2, 0.8, 0.55, 0.3);
+              buckets.add('konditsioner', tint(new THREE.CircleGeometry(0.2, 14).rotateY(nz > 0 ? 0 : Math.PI).translate(cx + dx * (yon - 1.05), fy + 2.12, cz + nz * 0.356), 0.06, 0.065, 0.07), x, z);
+            } else if (q < 0.75) for (let u = 0; u < 3; u++) { // guldonlar
+              const a = -0.8 + u * 0.55, r = rng.range(0.17, 0.25), yashil = rng.range(0.18, 0.26);
+              const [gx, gz] = [cx + dx * (a + yon) + nx * (bd - 0.05), cz + dz * (a + yon) + nz * (bd - 0.05)];
+              buckets.add('konditsioner', tint(box(gx, fy + 1.02, gz, 0.4, 0.16, 0.2), 0.42, 0.16, 0.08), x, z);
+              for (let g = 0; g < 4; g++) buckets.add('konditsioner', tint(new THREE.IcosahedronGeometry(r * 0.62, 0).rotateY(g + u).translate(gx + Math.sin(g * 1.7) * 0.15, fy + 1.24 + (g % 2) * 0.08, gz + Math.cos(g * 2.3) * 0.07), 0.09, yashil, 0.05), x, z);
+              for (let g = 0; g < 4; g++) buckets.add('konditsioner', tint(new THREE.OctahedronGeometry(0.055).translate(gx - 0.15 + g * 0.1, fy + 1.36 + (g % 2) * 0.06, gz + nz * 0.1), ...[[0.75, 0.1, 0.12], [0.85, 0.42, 0.08], [0.8, 0.3, 0.5]][(k + f) % 3]), x, z);
+            }
           }
         }
       }
+      ctx.uylar.push({ x, z, w, d, y0, h, nz: 1, tur: Math.abs(Math.floor(x / 47) + Math.floor(z / 21)) % 3 });
     }
   }
 
@@ -123,9 +188,19 @@ export function buildBlocks(blocks, ctx) {
       buckets.add('lightStrip', tint(g, ...color), x, z);
   }
 
+  /** Vitrinalar yorug'i: har oyna markazi, devordan 0.4 m oldinda (holYer.js) */
+  function vitrinaYorug(x, z, w, d) {
+    const B = SHOP_OPTS.bayW;
+    for (const s of [1, -1]) {
+      for (let a = B / 2; a < w; a += B) ctx.vitrinalar.push([x - s * (w / 2 - a), CURB_H + 1.9, z + s * (d / 2 + 0.4)]);
+      for (let a = B / 2; a < d; a += B) ctx.vitrinalar.push([x + s * (w / 2 + 0.4), CURB_H + 1.9, z + s * (d / 2 - a)]);
+    }
+  }
+
   /** Podium: do'kon vitrinali 2 qavatli asos (to'liq yoki qisman) */
   function podium(x, z, w, d, h = PODIUM_H) {
     buckets.add('shop', facadeBox(x, CURB_H, z, w, h, d, { ...SHOP_OPTS, ox: rng.int(0, 3) }), x, z);
+    vitrinaYorug(x, z, w, d);
     buckets.add('roof', box(x, CURB_H + h, z, w + 0.4, 0.5, d + 0.4, 6), x, z);
     collider(x, CURB_H, z, w, h, d);
     return CURB_H + h + 0.5;
@@ -160,6 +235,18 @@ export function buildBlocks(blocks, ctx) {
     buckets.add('awning', box(fx, CURB_H, fz, alongX ? w + 0.3 : 0.14, 2.65, alongX ? 0.14 : w + 0.3), x, z);
     buckets.add('shelterGlass', box(fx + nx * 0.06, CURB_H, fz + nz * 0.06, alongX ? w : 0.04, 2.4, alongX ? 0.04 : w), x, z);
     buckets.add('doorLight', box(fx + nx * 0.25, CURB_H + 2.7, fz + nz * 0.25, alongX ? w * 0.7 : 0.4, 0.06, alongX ? 0.4 : w * 0.7), x, z);
+    if (id === 'home') { // podyezd peshtoqi: granit ustunlar, yog'och hoshiya, devor chiroqlari, gul tuvaklari
+      const K = (a, y, c, wA, hh, wC, rgb) => buckets.add('konditsioner', tint(box(x + (alongX ? a : nx * c), y, z + (alongX ? nz * c : a), alongX ? wA : wC, hh, alongX ? wC : wA), ...rgb), x, z);
+      for (const s of [-1, 1]) {
+        K(s * (w / 2 + 0.52), CURB_H, 0.2, 0.5, 2.95, 0.36, [0.3, 0.2, 0.17]);
+        K(s * (w / 2 + 0.52), CURB_H, 0.24, 0.58, 0.3, 0.44, [0.2, 0.13, 0.11]);
+        K(s * (w / 2 + 0.52), CURB_H + 1.75, 0.42, 0.13, 0.42, 0.08, [0.03, 0.03, 0.035]);
+        buckets.add('doorLight', box(x + (alongX ? s * (w / 2 + 0.52) : nx * 0.48), CURB_H + 1.8, z + (alongX ? nz * 0.48 : s * (w / 2 + 0.52)), 0.09, 0.32, 0.09), x, z);
+        K(s * (w / 2 + 1.15), CURB_H, 0.42, 0.52, 0.5, 0.52, [0.68, 0.62, 0.52]);
+        for (let g = 0; g < 9; g++) buckets.add('konditsioner', tint(new THREE.IcosahedronGeometry(0.17, 0).rotateY(g).translate(x + (alongX ? s * (w / 2 + 1.15) : nx * 0.42) + Math.sin(g * 2.4) * 0.17, CURB_H + 0.62 + (g % 3) * 0.14, z + (alongX ? nz * 0.42 : s * (w / 2 + 1.15)) + Math.cos(g * 2.4) * 0.17), 0.08, 0.2 + (g % 3) * 0.04, 0.05), x, z);
+      }
+      for (let u = 0; u < 9; u++) K(-w / 2 - 0.1 + (u * (w + 0.2)) / 8, CURB_H + 2.62, 0.16, 0.12, 0.34, 0.1, [0.36, 0.2, 0.1]);
+    }
     // soyabon (kozirek): beton plita + ikki yon tirgak
     const cw = w + 1.6;
     const cd = 1.5;
@@ -201,8 +288,15 @@ export function buildBlocks(blocks, ctx) {
           props.tree(px, pz, 0.85, CURB_H, STREET_TREES[(b.i * 3 + b.j) % STREET_TREES.length]);
           // daraxt tagida tuproq va temir panjara chetligi
           buckets.add('soil', groundQuad(px, CURB_H + 0.012, pz, 1.5, 1.5, 1.5), px, pz);
-          for (const [dx, dz, w, d] of [[0, 0.75, 1.6, 0.06], [0, -0.75, 1.6, 0.06], [0.75, 0, 0.06, 1.6], [-0.75, 0, 0.06, 1.6]]) {
-            buckets.add('awning', box(px + dx, CURB_H, pz + dz, w, 0.03, d), px, pz);
+          props.grate(px, pz);
+        }
+        // bordyur bo'ylab buta to'siq: fonarlar orasida, o'tish joylari ochiq (26)
+        if (i < n - 1) {
+          const [hx, hz] = pointOnFace(f, ((i + 1) / n) * 2 - 1);
+          const oraliq = Math.floor((f.len / n - 7) / 2 / 1.6);
+          for (const s of [-1, 1]) {
+            const t = s * (1.7 + oraliq * 0.8);
+            props.hedge(hx - f.nx * 0.75 + (f.along === 'x' ? t : 0), hz - f.nz * 0.75 + (f.along === 'z' ? t : 0), f.along === 'x' ? 0 : Math.PI / 2, oraliq);
           }
         }
         if (rng.chance(0.35)) props.bin(x - f.nx * 0.8 + (f.along === 'x' ? 1.2 : 0), z - f.nz * 0.8 + (f.along === 'z' ? 1.2 : 0), CURB_H, f.along === 'x' ? 0 : Math.PI / 2);
@@ -276,6 +370,9 @@ export function buildBlocks(blocks, ctx) {
       const h = 26;
       building(b.cx, mz, iw, id - plaza, h, 'glassGold', { floorH: 4.3 });
       const faceZ = mz + f.nz * ((id - plaza) / 2);
+      // birinchi qavat: vitrinalar qatori (bo'sh qora oyna emas)
+      buckets.add('shop', facadeBox(b.cx, CURB_H, mz, iw + 0.08, SHOP_FLOOR, id - plaza + 0.08, { ...SHOP_OPTS, ox: 1 }), b.cx, mz);
+      vitrinaYorug(b.cx, mz, iw, id - plaza);
       // LED ekran (animatsiyali shader, alohida mesh)
       leds.push({ x: b.cx, y: CURB_H + 13.5, z: faceZ + f.nz * 0.12, w: 30, h: 10, nx: f.nx, nz: f.nz });
       signs.add('navroz', b.cx, CURB_H + h - 3.2, faceZ + f.nz * 0.1, f.nx, f.nz, 4.0, NEON.gold, { intensity: 1.15 });
@@ -300,10 +397,17 @@ export function buildBlocks(blocks, ctx) {
       const pz = f.z - f.nz * 7;
       const restX = b.cx - 18;
       const clubX = b.cx + 18;
-      podium(restX, pz, 18, 12, 7);
-      buckets.add('awning', box(restX, CURB_H + 3.6, pz + f.nz * 7, 18, 0.2, 2.4), restX, pz);
-      signs.add('oqshom', restX, CURB_H + 5.4, pz + f.nz * 6.1, f.nx, f.nz, 2.0, NEON.gold, { reflect: true, intensity: 1.2 });
-      entrance('cafe', '"Oqshom" kafesi', restX, pz + f.nz * 6, f.nx, f.nz);
+      // kafe (A5 24): g'isht fasad, yoysimon oynalar, ichida stollar — haqiqiy geometriya (binolar.js)
+      const kz = pz + f.nz * 6;
+      ctx.kafeJoy.push({ x: restX, z: kz, nx: f.nx, nz: f.nz });
+      collider(restX, CURB_H, pz, 18, 5.3, 12);
+      ctx.doors.push({ id: 'cafe', label: '"Oqshom" kafesi', x: restX, z: kz + f.nz * 1.1, nx: f.nx, nz: f.nz, faceX: restX, faceZ: kz });
+      signs.add('oqshom', restX, CURB_H + 6.05, kz + f.nz * 0.1, f.nx, f.nz, 1.15, NEON.gold, { reflect: false, intensity: 1.0 });
+      for (const s of [-1, 1]) {
+        for (const e of [8.42, 2.12]) props.wallLamp(restX + s * e, CURB_H + 3.0, kz + f.nz * (e > 5 ? 0.27 : 0.18), Math.atan2(f.nx, f.nz));
+        for (const e of [8.42, 2.75]) props.planter(restX + s * e, kz + f.nz * 0.72, 0);
+        for (const e of [4, 6.6]) ctx.vitrinalar.push([restX + s * e, CURB_H + 2, kz + f.nz * 0.4]);
+      }
       building(clubX, pz, 16, 12, 8, 'brick', { floorH: 4 });
       signs.add('neon', clubX, CURB_H + 5.6, pz + f.nz * 6.1, f.nx, f.nz, 2.2, NEON.pink, { reflect: true, flicker: true, intensity: 1.3 });
       signs.add('bar', clubX + 7.4, CURB_H + 4.5, pz + f.nz * 6.1, f.nx, f.nz, 0.9, NEON.cyan, { reflect: true });
@@ -414,8 +518,16 @@ export function buildBlocks(blocks, ctx) {
         podium(b.cx, z, iw - 6, 12, SHOP_FLOOR);
         building(b.cx, z, iw - 6, 12, 27, 'panel', { y0: CURB_H + SHOP_FLOOR + 0.5, floorH: 3 });
         const nz = r === 0 ? -1 : 1;
-        if (r === 1 && Math.abs(b.cz) < 60 && !ctx.doors.some((d) => d.id === 'home')) entrance('home', 'Turar-joy binosi (podyezd)', b.cx + 6, z + 6 * nz, 0, nz, 1.4);
-        if (rng.chance(0.7)) shopSign(rng.pick(SHOP_KEYS), b.cx + rng.range(-15, 15), z + nz * 6, 0, nz, rng.pick(COLORS));
+        if (r === 1 && Math.abs(b.cz) < 60 && !ctx.doors.some((d) => d.id === 'home')) {
+          entrance('market', 'Supermarket', b.cx - 6, z + 6 * nz, 0, nz, 2.1);
+          shopSign('market', b.cx - 6, z + 6 * nz, 0, nz, NEON.green);
+          shopSign('uy18', b.cx+6, z+6*nz,0,nz,NEON.gold,{h:.88});
+          entrance('home', 'Turar-joy binosi (podyezd)', b.cx + 6, z + 6 * nz, 0, nz, 1.4);
+        }
+        if(rng.chance(.7)){
+          const key=rng.pick(SHOP_KEYS),sx=b.cx+rng.range(-15,15),color=rng.pick(COLORS);
+          if(!ctx.doors.some(d=>d.id==='market'&&Math.abs(d.faceZ-z-nz*6)<.1&&Math.abs(d.faceX-sx)<20))shopSign(key,sx,z+nz*6,0,nz,color);
+        }
       }
       for (let i = 0; i < 8; i++) props.tree(b.cx + rng.range(-iw / 2 + 4, iw / 2 - 4), b.cz + rng.range(-6, 6), 0.9, CURB_H, i % 3 ? 'terak' : 'akatsiya');
       for (let i = 0; i < 3; i++) props.bench(b.cx - 12 + i * 12, b.cz, 0);

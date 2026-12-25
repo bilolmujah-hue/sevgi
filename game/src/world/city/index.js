@@ -1,3 +1,5 @@
+import { detal } from '../../core/detal.js';
+import { keyin, kechTex } from '../../core/navbat.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Buckets, box, facadeBox, wallQuad } from './geometry.js';
@@ -9,6 +11,9 @@ import { buildBlocks } from './blocks.js';
 import { buildRoads, makeRoadMaterials } from './roads.js';
 import { createSignSystem } from './signs.js';
 import { createProps } from './props.js';
+import { createHolYer } from './holYer.js';
+import { createBinolar } from './binolarQur.js';
+import { ornamentTex } from './jihoz.js';
 import { createRng } from './rng.js';
 import { createTrees } from '../trees/index.js';
 import { createGroundCover } from '../trees/ground.js';
@@ -17,9 +22,8 @@ import { CURB_H } from './layout.js';
 
 // Toshkent Siti: shaharni yig'adi va har kadr tun/kun bo'yicha yorug'liklarni yangilaydi.
 
-const groundLoader = new THREE.TextureLoader();
 function groundTex(name, srgb = true) {
-  const t = groundLoader.load(`textures/ground/${name}.webp`);
+  const t = kechTex(`textures/ground/${name}.webp`);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 4;
@@ -38,11 +42,14 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
   const leds = [];
 
   const blocks = planBlocks();
+  const vitrinalar = []; // yorug' vitrina markazlari (tungi aks uchun)
+  const kafeJoy = []; // A5 24 kafe fasadlari
   const grassRegions = [];
   const flowerBeds = [];
+  const uylar = []; // turar joy uylari (uch xil fasad)
   const doors = []; // ichkarisi bor binolarning eshiklari (interiors)
   buildRoads({ buckets, physics, props, grassRegions });
-  buildBlocks(blocks, { buckets, physics, props, signs, leds, grassRegions, flowerBeds, doors });
+  buildBlocks(blocks, { buckets, physics, props, signs, leds, grassRegions, flowerBeds, doors, vitrinalar, kafeJoy, uylar });
   buildSkyline(buckets);
   buildBusStops(buckets, physics, props);
   // spawn va eshiklar oldida jihoz bo'lmasin (o'yinchi ichida paydo bo'lmasin, kirish to'silmasin)
@@ -87,14 +94,19 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
   const materials = {
     glassBlue: glassMat('#8fb4d8'),
     glassTeal: glassMat('#7fd0cc'),
-    glassGold: glassMat('#e0c48a'),
+    glassGold: glassMat('#a9b4bc'),
     stone: wallMat(fac.stone),
     office: wallMat(fac.office),
-    panel: wallMat(fac.panel),
+    // uch xil turar joy uyi: krem suvoq (51), g'isht, zamonaviy oq
+    panel: wallMat(fac.panel, '#f3dfbd'),
+    panelSky: wallMat(fac.panel, '#c78a6b'),
+    panelPearl: wallMat(fac.panel, '#eef0ee'),
     brick: wallMat(fac.brick),
     shop: shopMat,
     roof: new THREE.MeshStandardMaterial({ map: tex.roof, roughness: 0.9 }),
     trim: new THREE.MeshStandardMaterial({ color: '#b9b3a8', roughness: 0.7 }),
+    ornament: new THREE.MeshStandardMaterial({ map: ornamentTex(), roughness: 0.8 }),
+    konditsioner: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }),
     awning: new THREE.MeshStandardMaterial({ color: '#2f343c', roughness: 0.5, metalness: 0.5 }),
     sidewalk: new THREE.MeshStandardMaterial({ map: tex.sidewalk, roughness: 0.85 }),
     // Yer: CC0 teksturalar (ambientCG): o't, shag'al yo'lak, daraxt tagida tuproq
@@ -115,28 +127,42 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
   // Kodda chizilgan teksturalar o'rniga Poly Haven (CC0) albedo + normal + ARM. Fasadlarda derazalar
   // naqshi eski teksturadan, devor esa PBR'dan (facade.js: chuqur derazalar, tokchalar).
   setPbrAnisotropy(renderer.capabilities.getMaxAnisotropy());
-  const usePbrFacade = quality.rank >= 1;
+  // Past rejimda faqat telefonda eski tekis fasad qoladi: kompyuterda chuqur derazalar hamma darajada
+  const usePbrFacade = quality.rank >= 1 || !matchMedia('(pointer: coarse)').matches;
   const FACADE_PBR = {
-    stone: ['white_plaster_02', { tint: '#e9e1d3', texMeters: 2.6, contrast: 0.35 }],
+    stone: ['white_plaster_02', { tint: '#e9e1d3', texMeters: 2.6, contrast: 0.35, rom: '#e9e6df' }],
     office: ['concrete_tile_facade', { tint: '#c9ced3', texMeters: 3.4, contrast: 0.7 }],
-    panel: ['concrete_wall_003', { tint: '#ddd3c0', texMeters: 3.0, contrast: 0.5 }],
-    brick: ['red_brick', { tint: '#ffffff', texMeters: 1.7 }],
+    panelSky: ['a5/gisht', { tint: '#ffffff', texMeters: 0.96, rom: '#f3efe6', winW: 0.5, winH: 0.58 }],
+    panelPearl: ['white_plaster_02', { tint: '#eceeeb', texMeters: 3.1, contrast: 0.22, rom: '#24292d', winW: 0.66, winH: 0.62 }],
+    panel: ['white_plaster_02', { tint: '#ffdca0', texMeters: 3.0, contrast: 0.3, rom: '#efede8' }],
+    brick: ['a5/gisht', { tint: '#ffffff', texMeters: 0.96, rom: '#1d1f22' }],
   };
   if (usePbrFacade) {
-    upgradeShopfront(materials.shop);
+    keyin(() => loadPbr('a5/gisht', quality)).then((gisht) => upgradeShopfront(materials.shop, { gisht }));
     for (const [key, [tex, opts]] of Object.entries(FACADE_PBR)) {
-      const f = FACADES[key];
-      loadPbr(tex, quality).then((set) => upgradeFacade(materials[key], set, { ...opts, winW: f.winW, winH: f.winH }));
+      const f = FACADES[key] || FACADES.panel;
+      keyin(() => loadPbr(tex, quality)).then((set) => (materials[key].color.set('#ffffff'), upgradeFacade)(materials[key], set, { winW: f.winW, winH: f.winH, ...opts }));
     }
   }
   // Yer va mayda qismlar (uvScale: trotuar 4 m, asfalt 7 m, bordyur 2 m, tom 6 m)
-  loadPbr('precast_stone_paving', quality).then((s) => applyPbr(materials.sidewalk, s, { repeat: 4 / 2.2, color: new THREE.Color(1.45, 1.42, 1.38) }));
-  loadPbr('asphalt_02', quality).then((s) => applyPbr(materials.asphalt, s, { repeat: 7 / 3.2, normalScale: 0.8 }));
-  loadPbr('concrete_wall_003', quality).then((s) => {
-    applyPbr(materials.curb, s, { repeat: 2 / 2.5, color: '#c9c5bc' });
-    applyPbr(materials.roof, s, { repeat: 6 / 3, color: '#a9a8a6' });
-    applyPbr(materials.trim, s, { repeat: 0.5, color: '#d6d0c4' });
+  keyin(() => loadPbr('a5/plitka', quality)).then((s) => {
+    applyPbr(materials.sidewalk, s, { repeat: 4 / 1.6, color: '#a9a8a8' });
+    if (quality.rank >= 2) detal(materials.sidewalk, { tur: 'tosh', k: 9, kuch: 0.35, rang: 0.22 });
   });
+  keyin(() => loadPbr('a5/asfalt', quality)).then((s) => {
+    applyPbr(materials.asphalt, s, { repeat: 7 / 2.4 });
+    if (quality.rank >= 2) detal(materials.asphalt, { tur: 'tosh', k: 11, kuch: 0.45, rang: 0.28 });
+  });
+  keyin(() => loadPbr('white_plaster_02', quality)).then((s) => {
+    applyPbr(materials.curb, s, { repeat: 2 / 2.5, color: '#a5a29b', yorug: 2.4 });
+    applyPbr(materials.roof, s, { repeat: 6 / 3, color: '#8b8a88', yorug: 1.8 });
+    applyPbr(materials.trim, s, { repeat: 0.5, color: '#d8cbb4', yorug: 3 });
+  });
+  const binolar = createBinolar(scene, { quality, kafeJoy });
+  const holYer = createHolYer(quality);
+  holYer.manba(props.lamps.map(([x, y, z]) => [x, y + 3.32, z]), vitrinalar);
+  holYer.qoll(materials.sidewalk, 1);
+  holYer.qoll(materials.asphalt, 0.85);
 
   const meshes = buckets.build(materials, {
     castShadow: { shelterGlass: false, shelterSign: false, doorLight: false, asphalt: false, marking: false, markingYellow: false, sidewalk: false, grass: false, path: false, soil: false, lightStrip: false, skyline: false, water: false },
@@ -160,7 +186,7 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
   console.info(`[shahar] ${buildMs} ms, ${meshes.length} mesh, ${propInfo.lampCount} chiroq, ${propInfo.treeCount} daraxt`);
 
   // ---------------------------------------------------------------- yangilash
-  function update(dt, t) {
+  function update(dt, t, camera) {
     const s = tod.state;
     const night = s.night;
     // Derazalar shomda asta yonadi
@@ -173,13 +199,15 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
     road.asphalt.roughness = 1.0 - wet * 0.35; // PBR roughnessMap bilan ko'paytiriladi: haddan silliq bo'lmasin
     signs.update(night, wet, t);
     props.update(night, t);
+    holYer.update(night, camera, t);
+    binolar.update(night, t);
     if (ledMesh) {
       ledMesh.material.uniforms.uTime.value = t;
       ledMesh.material.uniforms.uIntensity.value = 0.6 + night * 0.9;
     }
   }
 
-  return { update, spawn: SPAWN, blocks, buildMs, glow, benches: props.benches, trees, ground, doors, ready: trees.ready };
+  return { update, spawn: SPAWN, blocks, buildMs, glow, benches: props.benches, jihoz: { benches: props.benches, lamps: props.lamps, planters: props.planters }, trees, ground, doors, uylar, ready: trees.ready };
 }
 
 // ---------------------------------------------------------------- uzoqdagi shahar
@@ -191,19 +219,13 @@ function buildSkyline(buckets) {
     const r = rng.range(EXTENT + 60, 720);
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
+    if (x < 0 && Math.abs(z) < 75) { for (let k = 0; k < 6; k++) rng.range(0, 1); continue; } // bulvar oxiri ochiq: gumbaz va teleminora
     const w = rng.range(18, 40);
     const d = rng.range(18, 40);
     const h = rng.chance(0.15) ? rng.range(70, 140) : rng.range(18, 60);
     buckets.add('skyline', facadeBox(x, 0, z, w, h, d, { floorH: 3.6, bayW: 3.4, ox: rng.int(0, 7), oy: rng.int(0, 7) }), x, z);
     buckets.add('skyline', box(x, h, z, w, 0.5, d), x, z);
   }
-  // Toshkent teleminorasi silueti (shimoli-g'arbda, uzoqda) — shahar ramzi
-  const tx = -420;
-  const tz = 640;
-  buckets.add('trim', new THREE.CylinderGeometry(2.5, 11, 220, 12).translate(tx, 110, tz), tx, tz);
-  buckets.add('trim', new THREE.SphereGeometry(13, 16, 10).translate(tx, 105, tz), tx, tz);
-  buckets.add('trim', new THREE.CylinderGeometry(9, 9, 10, 16).translate(tx, 150, tz), tx, tz);
-  buckets.add('trim', new THREE.CylinderGeometry(0.8, 1.8, 90, 8).translate(tx, 265, tz), tx, tz);
 }
 
 // ---------------------------------------------------------------- LED ekran

@@ -4,7 +4,7 @@ export const API = 'http://localhost:8765';
 export const GAME = process.env.GAME || 'http://localhost:5173/';
 
 export async function launch() {
-  return chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] });
+  return chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', ...(process.env.RTX ? ['--force_high_performance_gpu'] : [])] });
 }
 
 export async function mkPage(browser, { mobile = true, w = 390, h = 844 } = {}) {

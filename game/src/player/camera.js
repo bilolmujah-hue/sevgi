@@ -19,6 +19,10 @@ const SENS_TOUCH = 0.0065;
 const SENS_MOUSE = 0.005;
 const RECENTER_DELAY = 1.6; // soniya
 
+// yon nurlar: [burilish, ko'tarilish, ta'siri]
+const YELPIGICH = [[0.1, 0, 0.92], [-0.1, 0, 0.92], [0.24, 0, 0.72], [-0.24, 0, 0.72], [0.42, 0, 0.42], [-0.42, 0, 0.42], [0, 0.12, 0.7]];
+const YON = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]].map((v) => new THREE.Vector3(...v));
+
 export function createFollowCamera(camera, physics, excludeCollider) {
   let yaw = Math.PI; // o'yinchi +Z ga qaraydi, kamera orqasida
   let pitch = 0.16;
@@ -39,6 +43,13 @@ export function createFollowCamera(camera, physics, excludeCollider) {
   const head = new THREE.Vector3();
   const los = new THREE.Vector3();
   let shoulder = SHOULDER;
+  let boy = 0; // silliqlangan balandlik
+  let tayyor = false;
+  const oyoq = new THREE.Vector3();
+  const nur = (o, d, m) => physics.raycast(o, d, m, excludeCollider) ?? m;
+  /** Yaqinlashish tez, qaytish sekin; ikkalasi ham silliq */
+  const yaqin = (hozir, kerak, dt, tez, sekin) => hozir + (kerak - hozir) * (1 - Math.exp(-dt * (kerak < hozir ? tez : sekin)));
+  let yotish = null; // yotganda: {yaw} — kamera oyoq/old tomondan qaraydi
 
   /** Kameraning yer tekisligidagi "oldinga" burchagi (o'yinchi harakati uchun) */
   const forwardYaw = () => yaw + Math.PI;
@@ -77,37 +88,72 @@ export function createFollowCamera(camera, physics, excludeCollider) {
       pitch += (0.16 - pitch) * Math.min(1, dt * 0.8);
     }
 
-    target.copy(player.position);
-    target.y += TARGET_HEIGHT;
-    right.set(-Math.cos(yaw), 0, Math.sin(yaw));
-    // yelka siljishi ham devorga kirmasin (tor yo'lak, devor yonida turganda)
-    side.copy(right).multiplyScalar(-1);
-    const sh = physics.raycast(target, side, SHOULDER + 0.3, excludeCollider);
-    const shAllowed = sh === null ? SHOULDER : Math.max(0, sh - 0.28);
-    shoulder = shAllowed < shoulder ? shAllowed : shoulder + (shAllowed - shoulder) * Math.min(1, dt * 3);
-    target.addScaledVector(right, -shoulder);
-
-    dir.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-
-    // Devor to'sib qo'ysa, kamera yaqinlashadi (darhol), keyin sekin qaytadi
-    const hit = physics.raycast(target, dir, DISTANCE + 0.3, excludeCollider);
-    // xonada kamera devorga juda yaqin kelishi mumkin (tor xona): minimal masofa kichikroq
-    const allowed = hit === null ? DISTANCE : Math.max(indoor ? 0.18 : 0.6, hit - (indoor ? 0.24 : 0.3));
-    dist = allowed < dist ? allowed : dist + (allowed - dist) * Math.min(1, dt * 3);
-
-    desired.copy(target).addScaledVector(dir, dist);
-    desired.y = Math.max(desired.y, player.position.y + 0.3);
-    if (indoor) {
-      // ikkinchi tekshiruv: personaj boshidan kameragacha (yelkasiz) — eshik kesaki, ingichka devor
-      head.copy(player.position);
-      head.y += TARGET_HEIGHT;
+    if (yotish) {
+      tayyor = false;
+      // tana markazi: ildiz oyoq tomonda, bosh orqada. Nur yuqoridan otiladi — divan suyanchig'i to'smasin
+      target.copy(player.position);
+      target.x -= Math.sin(yotish.yaw) * 0.95;
+      target.z -= Math.cos(yotish.yaw) * 0.95;
+      target.y += 0.3;
+      dir.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+      desired.copy(target).addScaledVector(dir, portrait ? 2.9 : 2.3);
+      desired.y = Math.max(desired.y, target.y + 0.45);
+      head.copy(target);
+      head.y += 0.75;
       los.subVectors(desired, head);
       const L = los.length();
-      if (L > 0.01) {
-        los.divideScalar(L);
-        const h2 = physics.raycast(head, los, L + 0.2, excludeCollider);
-        if (h2 !== null && h2 < L + 0.15) desired.copy(head).addScaledVector(los, Math.max(0.15, h2 - 0.22));
-      }
+      los.divideScalar(L);
+      const h = physics.raycast(head, los, L + 0.25, excludeCollider);
+      if (h !== null) desired.copy(head).addScaledVector(los, Math.max(0.2, h - 0.25));
+      camera.position.copy(desired);
+      camera.lookAt(target);
+      return;
+    }
+    // teleport: eski holatdan sudralib kelmasin
+    const sakradi = !tayyor || oyoq.distanceToSquared(player.position) > 2.2;
+    oyoq.copy(player.position);
+    // zinapoya va bordyur: balandlik silliq o'zgaradi
+    boy = sakradi || Math.abs(player.position.y - boy) > 0.9 ? player.position.y : boy + (player.position.y - boy) * (1 - Math.exp(-dt * 13));
+    right.set(-Math.cos(yaw), 0, Math.sin(yaw));
+    side.copy(right).multiplyScalar(-1);
+    head.set(player.position.x, boy + TARGET_HEIGHT, player.position.z);
+    // Yelka: devorgacha joy qolmasa silliq torayadi, lekin devordan hech qachon o'tmaydi
+    const sh = nur(head, side, SHOULDER + 0.45);
+    const shSilliq = THREE.MathUtils.clamp(sh - 0.34, 0, SHOULDER);
+    shoulder = sakradi ? shSilliq : yaqin(shoulder, shSilliq, dt, 11, 2.6);
+    shoulder = Math.min(shoulder, Math.max(0, sh - 0.16));
+    target.copy(head).addScaledVector(side, shoulder);
+
+    dir.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    // Devor oldindan seziladi: markaziy nur atrofidagi yelpig'ich kamera burilib yetmasdan masofani qisqartira boshlaydi
+    const zaxira = indoor ? 0.26 : 0.32;
+    const togri = nur(target, dir, DISTANCE + 0.4);
+    let sezgi = togri;
+    for (const [a, e, k] of YELPIGICH) {
+      const y2 = yaw + a, p2 = pitch + e;
+      los.set(Math.sin(y2) * Math.cos(p2), Math.sin(p2), Math.cos(y2) * Math.cos(p2));
+      sezgi = Math.min(sezgi, THREE.MathUtils.lerp(DISTANCE + 0.4, nur(target, los, DISTANCE + 0.4), k));
+    }
+    // Bosh bilan kamera orasidagi eshik kesaki, ingichka devor
+    desired.copy(target).addScaledVector(dir, Math.max(0.2, Math.min(sezgi, togri) - zaxira));
+    los.subVectors(desired, head);
+    const L = los.length();
+    if (L > 0.05) {
+      const h2 = nur(head, los.divideScalar(L), L + 0.2);
+      if (h2 < L + 0.15) sezgi = Math.min(sezgi, (Math.max(0.2, sezgi - zaxira) * Math.max(0.15, h2 - 0.2)) / L + zaxira);
+    }
+    const kerak = THREE.MathUtils.clamp(sezgi - zaxira, 0.2, DISTANCE);
+    dist = sakradi ? kerak : yaqin(dist, kerak, dt, 10, 2.4);
+    dist = Math.min(dist, Math.max(0.12, togri - 0.15)); // qattiq chegara: devor ichiga kirmaydi
+    tayyor = true;
+
+    desired.copy(target).addScaledVector(dir, dist);
+    const past = boy + 0.3;
+    if (desired.y < past) desired.y = past;
+    // yon devorlar va shift: kamera yuzaga yopishib, yaqin kesish tekisligi devorni yormasin
+    for (const v of YON) {
+      const h = nur(desired, v, 0.17);
+      if (h < 0.17) desired.addScaledVector(v, h - 0.17);
     }
     // qadam chayqalishi: yurish/yugurish ritmida yuqori-past (2×) va yon tomonga (1×)
     const sp = player.moving && player.grounded !== false ? player.speed : 0;
@@ -130,10 +176,22 @@ export function createFollowCamera(camera, physics, excludeCollider) {
     idle = 0;
   }
 
+  /** Yotish/turish: seat — {yaw, sideLie} yoki null */
+  function setLying(seat) {
+    if (!!seat === !!yotish) return;
+    yotish = seat ? { yaw: seat.yaw } : null;
+    if (!seat) return;
+    yaw = seat.yaw - (seat.sideLie && !seat.seat?.bed ? Math.PI / 2 : 0); // karavotda oyoq tomondan, divanda old tomondan
+    pitch = seat.seat?.bed ? 0.85 : 0.42; // karavotda balandroqdan: yuzlar yopinchiq ortida qolmaydi
+  }
+
   return {
     update,
+    setLying,
     forwardYaw,
     setBehind,
+    /** Sinov: kamerani burish (rad) */
+    aylantir: (v) => { yaw += v; idle = 0; },
     setIndoor: (v) => (indoor = v),
     setSensitivity: (v) => (sens = v),
   };

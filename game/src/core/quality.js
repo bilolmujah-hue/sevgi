@@ -63,6 +63,11 @@ export const QUALITY = {
     rank: 3,
   },
 };
+// 4K: chiqish doim 3840×2160 (ekran kichik bo'lsa ham kadr shu o'lchamda chiziladi). Kuchli videokarta uchun.
+QUALITY.k4 = { ...QUALITY.ultra, id: 'k4', label: '4K' };
+
+/** Protsessor ichidagi (o'rnatilgan) grafika: noutbukda brauzer ko'pincha shuni tanlaydi */
+export const integratsiya = (gpu) => /Radeon\(TM\)( Vega)?( \d+)? ?Graphics|Radeon Graphics|Intel|Iris|UHD/i.test(gpu) && !/Arc\(TM\) [AB]\d/i.test(gpu);
 
 /** Yuqori yoki undan kuchli rejimmi */
 export const atLeastHigh = (q) => (q.rank ?? 0) >= 2;
@@ -107,14 +112,18 @@ export function detectQuality() {
 }
 
 export function resolveQuality() {
-  const param = new URLSearchParams(location.search).get('q');
+  const param = import.meta.env.VITE_LOCAL_LOW ? 'low' : new URLSearchParams(location.search).get('q');
   const detected = detectQuality();
   let saved = null;
   try {
     saved = localStorage.getItem(STORAGE_KEY);
   } catch {}
   const tier = QUALITY[param] ? param : QUALITY[saved] ? saved : detected.tier;
-  const q = { ...QUALITY[tier], gpu: detected.gpu, auto: !QUALITY[param] && !QUALITY[saved] };
+  const q = { ...QUALITY[tier], gpu: detected.gpu, auto: !QUALITY[param] && !QUALITY[saved], integr: !isMobile && integratsiya(detected.gpu) };
+  // Kompyuterda Past rejimda ham ko'chada quyosh soyasi bor (telefonda yo'q)
+  if (tier === 'low' && !isMobile) Object.assign(q, { shadows: true, shadowMapSize: 1024 });
+  // O'rnatilgan grafika: Yuqori ko'rinish saqlanadi, og'ir joylari yengilroq (ko'cha 45 FPS dan tushmasin)
+  if (tier === 'high' && q.integr) Object.assign(q, { shadowMapSize: 1536, nearShadow: 1024, cars: 28, pedsNear: 8, pedsFar: 130, treeLod: [16, 40] });
   // Sozlash/sinov uchun: ?cars=20&pedsNear=6&pedsFar=80
   const params = new URLSearchParams(location.search);
   for (const k of ['cars', 'pedsNear', 'pedsFar']) {

@@ -16,6 +16,7 @@ from urllib.parse import urlencode
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tests"))  # fake_db: `python -m unittest` bilan ham topilsin
 # config.py majburiy kalitlarsiz to'xtaydi: test qiymatlari
 os.environ.update({"BOT_TOKEN": "123:TEST", "ADMIN_ID": "1", "DATABASE_URL": "postgresql://x/y", "JWT_SECRET": "test-secret"})
 
@@ -79,7 +80,7 @@ class AvatarTests(unittest.TestCase):
 
 class TokenTests(unittest.TestCase):
     def test_game_token_roundtrip(self):
-        self.assertEqual(auth.verify_game_token(auth.create_game_token(42)), 42)
+        self.assertEqual(auth.verify_game_token(auth.create_game_token(42))["chat_id"], 42)
 
     def test_game_token_rejected_by_messenger(self):
         # Parolsiz olingan o'yin tokeni messenjerga kirita olmasligi shart
@@ -202,7 +203,7 @@ class RoomTests(unittest.TestCase):
         return r.json()
 
     def test_invite_web_app_fallback_without_mini_app(self):
-        """Mini App (BotFather) sozlanmagan: t.me havola YO'Q, ikkala tomonga web_app tugmali xabar"""
+        """Mini App (BotFather) sozlanmagan: t.me havola YO'Q, ikkala tomonga bir xil havola (url) va zaxira web_app"""
         j = self.invite()
         self.assertIsNone(j["link"])
         self.assertEqual(j["web_url"], f"https://game.example/?room={j['room_id']}")
@@ -211,17 +212,18 @@ class RoomTests(unittest.TestCase):
         self.assertEqual(set(to), {42, 43})
         for cid in (42, 43):
             rows = to[cid].inline_keyboard
-            self.assertEqual(len(rows), 1)
-            self.assertEqual(rows[0][0].web_app.url, j["web_url"])
-            self.assertIsNone(rows[0][0].url)
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(rows[0][0].url, j["web_url"])
+            self.assertIsNone(rows[0][0].web_app)
+            self.assertEqual(rows[1][0].web_app.url, j["web_url"])
 
     def test_invite_mini_app_link_when_configured(self):
         game_api.GAME_APP_SHORT_NAME = "shahar"
         j = self.invite()
         self.assertEqual(j["link"], f"https://t.me/test_bot/shahar?startapp=room_{j['room_id']}")
         rows = {cid: m for cid, _, m in self.bot_msgs}[43].inline_keyboard
-        self.assertEqual(rows[0][0].web_app.url, j["web_url"])  # web_app tugmasi baribir birinchi
-        self.assertEqual(rows[1][0].url, j["link"])
+        self.assertEqual(rows[0][0].url, j["web_url"])  # brauzer havolasi birinchi
+        self.assertEqual(rows[2][0].url, j["link"])
 
     def test_invite_no_tme_when_get_me_fails(self):
         game_api.GAME_APP_SHORT_NAME = "shahar"
@@ -313,10 +315,6 @@ class RoomTests(unittest.TestCase):
             self.assertEqual(self.c.post("/api/game/room/join", headers=hb, json={"room_id": room}).status_code, 410)
         finally:
             game_api.INVITE_TTL = 300
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 @unittest.skipUnless(HAVE_API, "fastapi yo'q")
@@ -415,3 +413,7 @@ class EconomyTests(unittest.TestCase):
         self.assertEqual(r.json()["money"], m - r.json()["cost"])
         # do'konda soch/yuz o'zgarmaydi
         self.assertEqual(self.c.post("/api/game/shop/clothes", headers=h, json={"avatar": valid_avatar(hairColor=1, top=9, shoes=3)}).status_code, 400)
+
+
+if __name__ == "__main__":
+    unittest.main()

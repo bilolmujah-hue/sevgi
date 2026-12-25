@@ -11,7 +11,10 @@ Qoidalar (GAME_SPEC 3.4): hamma narx, mukofot va ruxsat serverda.
 """
 
 import base64
+import home_radio as radio
+from fastapi import Request, Response
 import json
+from home_layout import blocks_path
 import secrets
 import time
 from typing import Any, Dict, List, Optional
@@ -20,6 +23,8 @@ from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel
 
 import database
+import home_food as food
+from pydantic import StrictInt, Field
 import game_api
 import game_economy as eco
 from game_api import game_user, hub
@@ -44,6 +49,7 @@ FURNITURE: Dict[str, Dict[str, Any]] = {
     "rug_blue": {"label": "Gilam: ko'k", "price": 650_000, "comfort": 5, "cat": "gilam"},
     "rug_beige": {"label": "Gilam: och jigarrang", "price": 600_000, "comfort": 4, "cat": "gilam"},
     "plant": {"label": "Gul (tuvakda)", "price": 180_000, "comfort": 3, "cat": "gul"},
+    "suzani": {"label": "So'zana (qo'lda tikilgan)", "price": 550_000, "comfort": 4, "cat": "rasm"},
     "painting_registon": {"label": "Rasm: Registon", "price": 350_000, "comfort": 3, "cat": "rasm"},
     "painting_chorvoq": {"label": "Rasm: Chorvoq", "price": 350_000, "comfort": 3, "cat": "rasm"},
     "painting_lola": {"label": "Rasm: Lolaqizg'aldoq", "price": 300_000, "comfort": 3, "cat": "rasm"},
@@ -73,7 +79,8 @@ STARTER_ITEMS = [
     {"kind": "boombox", "x": 10.0, "z": 1.55, "r": 4},
     {"kind": "plant", "x": 17.2, "z": 1.2, "r": 0},
     {"kind": "lamp", "x": 9.8, "z": -4.2, "r": 0},
-    {"kind": "painting_registon", "x": 13.0, "z": -4.93, "r": 0},
+    {"kind": "painting_registon", "x": 15.6, "z": 1.93, "r": 4},
+    {"kind": "suzani", "x": 13.0, "z": -4.93, "r": 0},
 ]
 
 GIFTS = {
@@ -106,11 +113,13 @@ MAX_PHOTOS = 6
 
 # Kiyim shkafi: boshlang'ich kiyimlar (bepul) — joriy kiyimga qo'shiladi
 STARTER_WARDROBE = {
-    "top": [0, 1, 4, 5, 13], "bottom": [1, 2, 4], "bottomType": ["shim", "yubka"], "shoes": [0, 1, 2],
+    "top": [0, 1, 4, 5, 13], "bottom": [1, 2, 4], "bottomType": ["shim", "yubka", "koylak"], "shoes": [0, 1, 2],
+    "topStyle": [0, 1], "bottomStyle": [0], "shoeStyle": [0],
     "outer": [0, 1], "outerColor": [1, 4, 14], "glasses": [0], "watch": [0], "bag": [0], "doppi": [0], "romol": [0],
+    "obraz": [1, 2, 3],  # tayyor obrazlar (haqiqiy 3D kiyim): uchalasi shkafda bor
 }
 WARDROBE_FIELDS = list(game_api.CLOTH_FIELDS)
-MIRROR_FIELDS = ["hairStyle", "hairColor"]  # ko'zgu oldida bepul
+MIRROR_FIELDS = ["hairStyle", "hairColor", "moylov"]  # ko'zgu oldida bepul
 
 
 # ---------------------------------------------------------------- yordamchilar
@@ -139,6 +148,16 @@ def _furniture(prop) -> dict:
         f = {"items": [{"id": i + 1, "paid": False, **it} for i, it in enumerate(STARTER_ITEMS)], "gifts": [], "next": len(STARTER_ITEMS) + 1}
     f.setdefault("gifts", [])
     f.setdefault("next", max([it["id"] for it in f["items"]] + [0]) + 1)
+    # Eski uylar: divan ustidagi bepul rasm joyidan qimirlamagan bo'lsa, so'zana qo'shiladi, rasm qarshi
+    # devorga o'tadi. Hech narsa o'chmaydi; ro'yxat keyingi saqlashda yoziladi, ungacha natija bir xil.
+    if not any(it["kind"] == "suzani" for it in f["items"]) and not f.get("suzani"):
+        for it in f["items"]:
+            if it["kind"] == "painting_registon" and not it.get("paid") and abs(it["x"] - 13.0) < 0.01 and abs(it["z"] + 4.93) < 0.01:
+                it.update(x=15.6, z=1.93, r=4)
+                f["items"].append({"id": f["next"], "paid": False, "kind": "suzani", "x": 13.0, "z": -4.93, "r": 0})
+                f["next"] += 1
+                break
+    f["suzani"] = True
     return f
 
 
@@ -156,9 +175,10 @@ def _inside(x, z):
 
 async def _room_info(me: int, room_id: Optional[str]):
     """(host, partner): birga o'ynaganda uy egasi — taklif qilgan (player_a). Aks holda o'zi"""
+    game_api.check_token_room(room_id)
     if room_id:
         r = await _db().get_room(room_id)
-        if r and me in (r["player_a"], r["player_b"]) and r["status"] != "closed":
+        if game_api.room_alive(r) and me in (r["player_a"], r["player_b"]):
             partner = r["player_b"] if r["player_a"] == me else r["player_a"]
             return (r["player_a"] if r["status"] == "active" else me), partner
     return me, None
@@ -205,6 +225,8 @@ async def _home_out(home, me, host, partner):
         "mine": me in owners,
         "editable": me in owners or (partner is not None and partner in owners),
         "items": f["items"],
+        "stock": food.pantry(_field(home, "pantry_json"))["stock"],
+        "bag": food.pantry(_field(home, "pantry_json"))["bags"].get(str(me), {}),
         "gifts": f["gifts"],
         "photos": _photos(home),
         "comfort": comfort,
@@ -264,7 +286,8 @@ async def get_home(room: str = "", authorization: Optional[str] = Header(None)):
         "catalog": {
             "furniture": FURNITURE,
             "gifts": {k: {"label": v["label"], "price": v["price"]} for k, v in GIFTS.items()},
-            "dishes": {k: {"label": v["label"], "cost": v["cost"]} for k, v in DISHES.items()},
+            "products": {k: {"label": v[0], "price": v[1]} for k,v in food.PRODUCTS.items()},
+            "dishes": {k: {"label": v["label"], "recipe": food.RECIPES[k]} for k, v in DISHES.items()},
             "cloth": eco.CLOTH_PRICES,
         },
     }
@@ -298,6 +321,9 @@ async def save_layout(data: LayoutRequest, authorization: Optional[str] = Header
             raise HTTPException(status_code=400, detail="Bunday mebel uyda yo'q")
         if not _inside(it.x, it.z):
             raise HTTPException(status_code=400, detail="Mebel xona tashqarisida")
+        if blocks_path(cur["kind"], round(it.x, 2), round(it.z, 2), it.r):
+            raise HTTPException(status_code=400, detail="Mebel eshik yo'lini to'smoqda. Boshqa joy tanlang.")
+        cur.pop("stored", None)
         cur.update(x=round(it.x, 2), z=round(it.z, 2), r=int(it.r) % 8)
     await _db().save_furniture(home["id"], f)
     await _notify_partner(me, data.room_id, {"t": "home", "ev": "layout", "items": f["items"]})
@@ -307,8 +333,10 @@ async def save_layout(data: LayoutRequest, authorization: Optional[str] = Header
 class BuyFurniture(BaseModel):
     home_id: int
     kind: str
+    delivery: bool = False
     x: float = 13.0
     z: float = -1.0
+    r: int = 0
     room_id: Optional[str] = None
 
 
@@ -324,7 +352,11 @@ async def buy_furniture(data: BuyFurniture, authorization: Optional[str] = Heade
     if len(f["items"]) >= MAX_ITEMS:
         raise HTTPException(status_code=409, detail="Uyda joy qolmadi")
     x, z = (data.x, data.z) if _inside(data.x, data.z) else (13.0, -1.0)
-    item = {"id": f["next"], "kind": data.kind, "x": round(x, 2), "z": round(z, 2), "r": 0, "paid": True}
+    item = {"id": f["next"], "kind": data.kind, "x": round(x, 2), "z": round(z, 2), "r": data.r % 8, "paid": True}
+    if data.delivery:
+        item["stored"] = True
+    elif blocks_path(item["kind"], item["x"], item["z"], item["r"]):
+        raise HTTPException(status_code=400, detail="Mebel eshik yo'lini to'smoqda")
     f["next"] += 1
     f["items"].append(item)
     try:
@@ -403,6 +435,50 @@ _dishes: Dict[int, Dict[str, Any]] = {}  # uy id → stoldagi ovqat (xotirada)
 _cooking: Dict[int, Dict[str, Any]] = {}  # o'yinchi → pishirilayotgan ovqat
 
 
+class BagRequest(BaseModel):
+    home_id: int
+    room_id: Optional[str] = None
+
+
+class CheckoutRequest(BagRequest):
+    order: str = Field(min_length=12, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    cart: Dict[str, StrictInt]
+
+
+async def _shop_home(me, data):
+    home, _, partner = await _host_home(me, data.room_id)
+    if data.home_id != home["id"] or (data.room_id and not partner):
+        raise HTTPException(status_code=403, detail="Xonadonga kirish huquqi yo'q")
+    await eco._player(me)
+    return home
+
+
+async def _change_stock(me, home, room_id, modify):
+    try:
+        state, money = await _db().change_pantry(home["id"], me, modify)
+    except database.NotEnoughMoney:
+        raise HTTPException(status_code=402, detail="Pul yetarli emas")
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    bag = state["bags"].get(str(me), {})
+    await _notify_partner(me, room_id, {"t": "home", "ev": "stock", "stock": state["stock"], "carrying": bool(bag)})
+    return {"money": money, "stock": state["stock"], "bag": bag}
+
+
+@router.post("/shop/checkout")
+async def pay_cart(data: CheckoutRequest, authorization: Optional[str] = Header(None)):
+    me = await game_user(authorization)
+    home = await _shop_home(me, data)
+    return await _change_stock(me, home, data.room_id, lambda s: food.checkout(s, me, data.order, data.cart))
+
+
+@router.post("/home/unpack")
+async def unpack(data: BagRequest, authorization: Optional[str] = Header(None)):
+    me = await game_user(authorization)
+    home = await _shop_home(me, data)
+    return await _change_stock(me, home, data.room_id, lambda s: food.unpack(s, me))
+
+
 class CookStart(BaseModel):
     dish: str
     room_id: Optional[str] = None
@@ -410,17 +486,18 @@ class CookStart(BaseModel):
 
 @router.post("/home/cook/start")
 async def cook_start(data: CookStart, authorization: Optional[str] = Header(None)):
-    """Muzlatgichdan masalliq olinadi (pul yechiladi), pishirish boshlanadi"""
+    """Tayyorlanadigan taom uchun uydagi masalliqlarni tekshiramiz."""
     me = await game_user(authorization)
     d = DISHES.get(data.dish)
     if not d:
         raise HTTPException(status_code=400, detail="Bunday taom yo'q")
     home, _, _ = await _host_home(me, data.room_id)
-    await eco._player(me)
+    p = await eco._player(me)
+    money = p["money"]
     try:
-        money = await _db().change_money(me, -d["cost"], f"masalliq:{data.dish}")
-    except database.NotEnoughMoney:
-        raise HTTPException(status_code=402, detail="Masalliq uchun pul yetarli emas")
+        food.consume(food.pantry(_field(home, "pantry_json")), data.dish)
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
     _cooking[me] = {"dish": data.dish, "t": time.time(), "home": home["id"]}
     return {"money": money, "dish": data.dish, "label": d["label"]}
 
@@ -440,14 +517,18 @@ async def cook_finish(data: CookFinish, authorization: Optional[str] = Header(No
     d = DISHES[c["dish"]]
     if time.time() - c["t"] < d["min_time"]:
         raise HTTPException(status_code=422, detail="Juda tez: ovqat xom qoldi")  # masalliq yo'qolmaydi
+    home, _, partner = await _host_home(me, data.room_id)
+    if home["id"] != c["home"] or _cooking.get(me) is not c:
+        raise HTTPException(status_code=409, detail="Pishirish boshqa xonadonda boshlangan")
     _cooking.pop(me, None)
+    result = await _change_stock(me, home, data.room_id, lambda s: food.consume(s, c["dish"]))
     q = max(0.0, min(1.0, float(data.quality)))
-    if data.together:
+    if data.together and partner:
         q = min(1.0, q + 0.15)  # birga pishirilsa mazaliroq
     dish = {"dish": c["dish"], "label": d["label"], "quality": round(q, 2), "portions": PORTIONS, "by": me}
     _dishes[c["home"]] = dish
     await _notify_partner(me, data.room_id, {"t": "home", "ev": "dish", "dish": dish})
-    return {"dish": dish}
+    return {"dish": dish, **result}
 
 
 class EatRequest(BaseModel):
@@ -605,3 +686,68 @@ async def get_photos(room: str = "", authorization: Optional[str] = Header(None)
     me = await game_user(authorization)
     home, _, _ = await _host_home(me, room)
     return {"photos": _photos(home)}
+
+
+# Private media is never mounted as a static directory.
+async def _radio_owner(authorization, room, home_id):
+    me = await game_user(authorization)
+    game_api.check_token_room(room)
+    if game_api._token_room.get() and not room:
+        raise HTTPException(403, "Xona kerak")
+    if room:
+        r = await _db().get_room(room)
+        if not game_api.room_alive(r) or me not in ((r["player_a"], r["player_b"]) if r["status"] == "active" else (r["player_a"],)):
+            raise HTTPException(403, "Xona yopiq")
+    home, owner, _ = await _host_home(me, room)
+    if home["id"] != home_id:
+        raise HTTPException(403, "Boshqa xonadon")
+    return me, owner
+
+
+async def _radio_call(fn, *args):
+    try:
+        return await fn(_db(), *args)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+async def _radio_notify(me, owner, room, action='state', uid=None):
+    state = await _radio_call(radio.home_control, owner, action, uid)
+    await _notify_partner(me, room, {"t":"home", "ev":"radio"})
+    return state
+
+
+@router.get("/home/radio")
+async def radio_get(home_id:int, room:str='', authorization:Optional[str]=Header(None)):
+    _, owner = await _radio_owner(authorization, room, home_id)
+    return await _radio_call(radio.home_control, owner)
+
+
+@router.post("/home/radio")
+async def radio_set(home_id:int, action:str, room:str='', uid:str='', authorization:Optional[str]=Header(None)):
+    me,owner = await _radio_owner(authorization, room, home_id)
+    if action=='remove' and me!=owner:
+        raise HTTPException(403, "Faqat uy egasi o‘chira oladi")
+    return await _radio_notify(me,owner,room,action,uid)
+
+
+@router.post("/home/radio/file")
+async def radio_add(request:Request, home_id:int, name:str, room:str='', authorization:Optional[str]=Header(None)):
+    me,owner = await _radio_owner(authorization, room, home_id)
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data)+len(chunk)>radio.LIMIT:
+            raise HTTPException(413, "15 MB chegara")
+        data.extend(chunk)
+    await _radio_call(radio.home_add,owner,name[:256],bytes(data))
+    return await _radio_notify(me,owner,room)
+
+
+@router.get("/home/radio/file")
+async def radio_file(home_id:int, uid:str, room:str='', authorization:Optional[str]=Header(None)):
+    _,owner = await _radio_owner(authorization,room,home_id)
+    song = await _radio_call(radio.home_read,owner,uid)
+    if not song:
+        raise HTTPException(404, "Qo‘shiq topilmadi")
+    return Response(song['data'], media_type=song['mime'],
+                    headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'})

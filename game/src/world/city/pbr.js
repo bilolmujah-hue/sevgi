@@ -1,9 +1,9 @@
 import * as THREE from 'three';
+import { sifatliTex } from '../../core/navbat.js';
 
 // Fotosurat asosidagi PBR teksturalar (Poly Haven, CC0): albedo + normal + ARM (AO, roughness, metall).
 // Telefon (Past/O'rta) 1K, Yuqori/Ultra 2K. Fonda yuklanadi: tayyor bo'lguncha eski material ko'rinadi.
 
-const loader = new THREE.TextureLoader();
 const cache = new Map();
 let maxAniso = 8;
 export const setPbrAnisotropy = (a) => (maxAniso = Math.min(8, a));
@@ -12,11 +12,13 @@ export const pbrSize = (quality) => ((quality.rank ?? 0) >= 2 ? '2k' : '1k');
 
 /** name: public/textures/pbr/<name>_*.webp; resolves {map, normalMap, armMap} */
 export function loadPbr(name, quality) {
-  const size = pbrSize(quality);
+  // a5/...: A5 namunalaridan (scripts/kocha_tex.mjs), o'lchami namunaning haqiqiy piksellari
+  const a5 = name.startsWith('a5/');
+  const size = a5 ? ((quality.rank ?? 0) >= 2 ? 'asl' : 'yengil') : pbrSize(quality);
   const key = `${name}_${size}`;
   if (cache.has(key)) return cache.get(key);
   const one = (map, srgb) =>
-    loader.loadAsync(`textures/pbr/${name}_${map}_${size}.webp`).then((t) => {
+    sifatliTex(...[size, a5 ? 'yengil' : '1k'].map((s) => `textures/${a5 ? '' : 'pbr/'}${name}_${map}_${s}.webp`)).then((t) => {
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = maxAniso;
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
@@ -28,10 +30,10 @@ export function loadPbr(name, quality) {
 }
 
 /** Oddiy (UV metrda) material uchun: repeat = 1 / tekstura qoplagan metr (uvScale hisobga olingan) */
-export function applyPbr(material, set, { repeat = 1, normalScale = 1, aoIntensity = 1, color = null } = {}) {
+export function applyPbr(material, set, { repeat = 1, normalScale = 1, aoIntensity = 1, color = null, yorug = 1 } = {}) {
   const clone = (t) => {
     const c = t.clone();
-    c.repeat.set(repeat, repeat);
+    c.repeat.set(...(Array.isArray(repeat) ? repeat : [repeat, repeat]));
     c.needsUpdate = true;
     return c;
   };
@@ -43,7 +45,8 @@ export function applyPbr(material, set, { repeat = 1, normalScale = 1, aoIntensi
   material.aoMap = arm;
   material.aoMapIntensity = aoIntensity;
   if (set.metal) material.metalnessMap = arm;
-  if (color) material.color.set(color);
+  // yorug: to'q teksturani o'rtacha yorqinligiga bo'lish (aks holda rang ikki marta qorayadi)
+  if (color) material.color.set(color).multiplyScalar(yorug);
   material.needsUpdate = true;
   return material;
 }

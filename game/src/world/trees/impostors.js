@@ -35,6 +35,8 @@ export function bakeImpostors(renderer, variants, { tile = 64 } = {}) {
   renderer.setRenderTarget(rt);
   renderer.setClearColor(0x000000, 0);
   renderer.clear(true, true, false);
+  const prevVp = renderer.getViewport(new THREE.Vector4());
+  const prevSc = renderer.getScissor(new THREE.Vector4());
   renderer.setScissorTest(true);
 
   const sizes = [];
@@ -69,6 +71,8 @@ export function bakeImpostors(renderer, variants, { tile = 64 } = {}) {
   });
 
   renderer.setScissorTest(false);
+  renderer.setViewport(prevVp); // aks holda keyingi kadrlar ekranning bir burchagiga chiziladi
+  renderer.setScissor(prevSc);
   renderer.setRenderTarget(prevTarget);
   renderer.setClearColor(prevClear, prevAlpha);
   renderer.toneMapping = prevTone;

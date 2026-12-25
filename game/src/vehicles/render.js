@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SPECS, MODEL_IDS } from './specs.js';
 import { partsFor, wheelGeometries } from './geometry.js';
+import { carModels, atlasCell, loadCarAtlas, carBodyMaterial, carLightMaterial, mashinaKelganda } from './models.js';
 
 // Hamma mashinalar (yo'l harakati, to'xtab turganlar, o'yinchi va sherik mashinalari) bitta
 // chizish tizimida: kuzov, oyna, chiroqlar — har biri bitta BatchedMesh (har xil modellar bitta
@@ -15,44 +16,88 @@ const _c = new THREE.Color();
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const AXIS_Y = new THREE.Vector3(0, 1, 0);
 
-export function createCarRenderer(scene, { maxCars, glowTex, shadows = true }) {
-  const parts = Object.fromEntries(MODEL_IDS.map((m) => [m, partsFor(m)]));
-  const vcount = (k) => MODEL_IDS.reduce((a, m) => a + (parts[m][k]?.attributes.position.count || 0), 0);
-  const vlights = MODEL_IDS.reduce((a, m) => a + ['front', 'rear', 'sign'].reduce((b, k) => b + (parts[m][k]?.attributes.position.count || 0), 0), 0);
+const LOD_M = 26; // shu masofadan uzoqda yengil geometriya
+const sedanCell = atlasCell('sedan');
 
-  const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.45, roughness: 0.34, envMapIntensity: 1.25 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: '#0d151d', metalness: 0.55, roughness: 0.05, transparent: true, opacity: 0.6, envMapIntensity: 1.7 });
-  const lightMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+/** Protsedural (indekssiz) geometriyani yangi kuzovlar bilan bir batchga moslash */
+function eski(p, u, v) {
+  const idx = (g) => g && g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));
+  const qosh = (g, x) => {
+    if (!g) return;
+    const n = g.attributes.position.count;
+    const uv = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) uv.set([x, v], i * 2);
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('aUv2', new THREE.BufferAttribute(uv.slice(), 2));
+    g.setAttribute('aYon', new THREE.BufferAttribute(new Float32Array(n), 1));
+    if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+  };
+  if (!p.body.attributes.uv) {
+    qosh(p.body, u);
+    for (const g of [p.front, p.rear, p.sign]) qosh(g, u + 108 / 4080); // "xrom" namunasi: tekis yorug'
+    for (const g of [p.body, p.glass, p.front, p.rear, p.sign]) idx(g);
+  }
+  return p;
+}
 
-  const mkBatch = (verts, mat, n) => {
-    const b = new THREE.BatchedMesh(n, verts + 16, verts * 2 + 16, mat);
+export function createCarRenderer(scene, { maxCars, glowTex, shadows = true, quality = {} }) {
+  // Yangi modellar (A5) yoki protsedural geometriya (yuk mashinasi, Damas): atributlari bir xil qilinadi
+  const [oqU, oqV] = atlasCell('taksi').map((v, i) => v + (i ? (1360 - 234) / 2720 : 306 / 4080)); // atlasdagi "bo'yoq" namunasi
+  const parts = Object.fromEntries(MODEL_IDS.map((m) => [m, carModels.get(m) || eski(partsFor(m), oqU, oqV)]));
+  const all = (p, k) => (Array.isArray(p[k]) ? p[k] : p[k] ? [p[k]] : []);
+  const uniq = (k) => [...new Set(MODEL_IDS.flatMap((m) => all(parts[m], k)))];
+  const cnt = (k, f) => uniq(k).reduce((a, g) => a + f(g), 0);
+  const vcount = (k) => cnt(k, (g) => g.attributes.position.count);
+  const icount = (k) => cnt(k, (g) => g.index.count);
+  const lk = ['front', 'rear', 'sign'];
+
+  const atlas = loadCarAtlas(quality);
+  const bodyMat = carBodyMaterial(atlas, quality);
+  const glassMat = new THREE.MeshStandardMaterial({ color: '#0b1114', metalness: 0.4, roughness: 0.04, transparent: true, opacity: 0.42, envMapIntensity: 1.5, depthWrite: false });
+  // chiroq yorug'i kuzovdagi haqiqiy chiroq ustiga qo'shiladi: o'chiq bo'lsa hech narsa ko'rinmaydi
+  const lightMat = carLightMaterial(atlas);
+
+  const mkBatch = (verts, idx, mat, n) => {
+    const b = new THREE.BatchedMesh(n, verts + 16, idx + 16, mat);
     b.frustumCulled = false;
     b.perObjectFrustumCulled = true;
     scene.add(b);
     return b;
   };
-  const body = mkBatch(vcount('body'), bodyMat, maxCars);
+  const body = mkBatch(vcount('body'), icount('body'), bodyMat, maxCars);
   body.castShadow = shadows;
   body.receiveShadow = true;
-  const glass = mkBatch(vcount('glass'), glassMat, maxCars);
+  const glass = mkBatch(vcount('glass'), icount('glass'), glassMat, maxCars);
   glass.renderOrder = 2;
-  const lights = mkBatch(vlights, lightMat, maxCars * 3);
+  const lights = mkBatch(lk.reduce((a, k) => a + vcount(k), 0), lk.reduce((a, k) => a + icount(k), 0), lightMat, maxCars * 3);
 
   const geoIds = {};
+  const seen = new Map();
+  const put = (mesh, g) => {
+    if (!seen.has(g)) seen.set(g, { mesh, id: mesh.addGeometry(g) });
+    return seen.get(g).id;
+  };
+  mashinaKelganda(() => {
+    for (const [g, { mesh, id }] of seen) mesh.setGeometryAt(id, g);
+  });
   for (const m of MODEL_IDS) {
     const p = parts[m];
     geoIds[m] = {
-      body: body.addGeometry(p.body),
-      glass: glass.addGeometry(p.glass),
-      front: lights.addGeometry(p.front),
-      rear: lights.addGeometry(p.rear),
-      sign: p.sign ? lights.addGeometry(p.sign) : -1,
+      body: all(p, 'body').map((g) => put(body, g)),
+      glass: all(p, 'glass').map((g) => put(glass, g)),
+      front: put(lights, p.front),
+      rear: put(lights, p.rear),
+      sign: p.sign ? put(lights, p.sign) : -1,
     };
   }
 
   const wg = wheelGeometries();
   const tireMat = new THREE.MeshStandardMaterial({ color: '#141414', roughness: 0.92 });
-  const rimMat = new THREE.MeshStandardMaterial({ color: '#c3c7cc', metalness: 0.9, roughness: 0.3 });
+  // disk: namunadagi g'ildirak yuzi (atlas), har mashinaniki o'z katagidan
+  const rimMat = new THREE.MeshStandardMaterial({ map: atlas, metalness: 0.35, roughness: 0.42 });
+  rimMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute vec2 aKatak;\nvoid main() {').replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv += aKatak;');
+  };
   const mkInst = (geo, mat) => {
     const m = new THREE.InstancedMesh(geo, mat, maxCars * 4);
     m.count = 0;
@@ -65,6 +110,8 @@ export function createCarRenderer(scene, { maxCars, glowTex, shadows = true }) {
   };
   const tires = mkInst(wg.tire, tireMat);
   const rims = mkInst(wg.rim, rimMat);
+  const aKatak = new THREE.InstancedBufferAttribute(new Float32Array(maxCars * 8), 2).setUsage(THREE.DynamicDrawUsage);
+  wg.rim.setAttribute('aKatak', aKatak);
 
   // Tungi fara nuri yerda (additive kvadrat): instansiyalangan
   const beamGeo = new THREE.PlaneGeometry(2.6, 9);
@@ -95,8 +142,9 @@ export function createCarRenderer(scene, { maxCars, glowTex, shadows = true }) {
       headlights: null, // null = avtomatik (tunda yonadi), true/false = qo'lda
       braking: false,
       visible: true,
-      iBody: body.addInstance(ids.body),
-      iGlass: glass.addInstance(ids.glass),
+      lod: 0,
+      iBody: body.addInstance(ids.body[0]),
+      iGlass: glass.addInstance(ids.glass[0]),
       iFront: lights.addInstance(ids.front),
       iRear: lights.addInstance(ids.rear),
       iSign: ids.sign >= 0 ? lights.addInstance(ids.sign) : -1,
@@ -132,7 +180,7 @@ export function createCarRenderer(scene, { maxCars, glowTex, shadows = true }) {
   }
 
   /** Har kadr: hamma mashinalar matritsalari, g'ildiraklar va chiroqlar */
-  function update(nightLevel) {
+  function update(nightLevel, cam) {
     night = nightLevel;
     let w = 0;
     let nb = 0;
@@ -144,10 +192,21 @@ export function createCarRenderer(scene, { maxCars, glowTex, shadows = true }) {
       lights.setMatrixAt(h.iFront, _m);
       lights.setMatrixAt(h.iRear, _m);
       if (h.iSign >= 0) lights.setMatrixAt(h.iSign, _m);
+      const ids = geoIds[h.model];
+      const yangi = carModels.get(h.model);
+      if (ids.body[1] !== undefined && cam) {
+        const d = cam.distanceTo(h.position);
+        const lod = d > (h.lod ? LOD_M - 3 : LOD_M) ? 1 : 0;
+        if (lod !== h.lod) {
+          h.lod = lod;
+          body.setGeometryIdAt(h.iBody, ids.body[lod]);
+          glass.setGeometryIdAt(h.iGlass, ids.glass[lod]);
+        }
+      }
       const on = h.headlights ?? night > 0.25;
-      lights.setColorAt(h.iFront, _c.setRGB(1, 0.95, 0.85).multiplyScalar(on ? 2.2 + night * 3 : 0.55));
-      lights.setColorAt(h.iRear, _c.setRGB(1, 0.07, 0.04).multiplyScalar(h.braking ? 3.6 : on ? 1.7 : 0.6));
-      if (h.iSign >= 0) lights.setColorAt(h.iSign, h.spec.kind === 'bus' ? _c.setRGB(1, 0.55, 0.08).multiplyScalar(1 + night * 2) : _c.setRGB(1, 0.86, 0.35).multiplyScalar(0.9 + night * 2.2));
+      lights.setColorAt(h.iFront, _c.setRGB(1, 0.95, 0.85).multiplyScalar(on ? 1.6 + night * 2.6 : yangi ? 0 : 0.55));
+      lights.setColorAt(h.iRear, _c.setRGB(1, 0.07, 0.04).multiplyScalar(h.braking ? 2.6 : on ? 0.9 : yangi ? 0 : 0.6));
+      if (h.iSign >= 0) lights.setColorAt(h.iSign, h.spec.kind === 'bus' ? _c.setRGB(1, 0.5, 0.08).multiplyScalar(0.12 + night * 0.3) : _c.setRGB(1, 0.8, 0.3).multiplyScalar(night * 1.3));
       if (on && night > 0.05 && nb < beams.instanceMatrix.count) beams.setMatrixAt(nb++, _m);
       // g'ildiraklar: [old chap, old o'ng, orqa chap, orqa o'ng]
       const s = h.spec;
@@ -161,7 +220,10 @@ export function createCarRenderer(scene, { maxCars, glowTex, shadows = true }) {
           _q.multiply(_q2.setFromAxisAngle(AXIS_X, h.spin));
           _m.compose(_p, _q, _s.set(1, r, r));
           tires.setMatrixAt(w, _m);
-          rims.setMatrixAt(w, _m);
+          const rd = r * (yangi ? yangi.disk : 0.68);
+          rims.setMatrixAt(w, _m.compose(_p, _q, _s.set(1, rd, rd)));
+          const cl = yangi ? yangi.cell : sedanCell;
+          aKatak.setXY(w, cl[0], cl[1]);
           w++;
           k++;
         }
@@ -169,6 +231,7 @@ export function createCarRenderer(scene, { maxCars, glowTex, shadows = true }) {
     }
     tires.count = rims.count = w;
     tires.instanceMatrix.needsUpdate = rims.instanceMatrix.needsUpdate = true;
+    aKatak.needsUpdate = true;
     beams.count = nb;
     beams.instanceMatrix.needsUpdate = true;
     beamMat.opacity = night * 0.22;

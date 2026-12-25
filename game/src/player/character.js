@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { boneMap, makeIdleClip, groundClip, FINGER } from './motion.js';
+import { createAlive } from './alive.js';
 
 // Mixamo personaji: model + boshqa fayldagi animatsiyalarni shu skeletga moslash (retarget)
 // va harakat holatiga qarab animatsiyalarni silliq almashtirish.
@@ -23,78 +25,48 @@ export function findBone(root, name) {
 
 /**
  * gltf: personaj (three GLTF natijasi), animGltfs: animatsiya fayllari ro'yxati
- * height: personaj bo'yi (m)
+ * height: personaj bo'yi (m), modelHeight: modelning o'z bo'yi (manifest.json). Materiallar — avatar/apply.js da.
  */
-export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = null, model: givenModel = null, clips: givenClips = null, materialTint = null } = {}) {
-  // yawOffset: o'yin +Z ni "oldinga" deb hisoblaydi; berilmasa Idle'dagi haqiqiy yo'nalishdan o'lchanadi
+export function createCharacter(gltf, animGltfs, { height = 1.68, modelHeight = 1.68, model: givenModel = null, clips: givenClips = null, lively = true, native = null } = {}) {
+  // o'yin +Z ni "oldinga" deb hisoblaydi; kliplar ham +Z ga keltiriladi (motion.js)
   const model = givenModel || gltf.scene;
-  model.traverse((o) => {
-    if (o.isMesh) {
-      o.castShadow = true;
-      o.receiveShadow = true;
-      o.frustumCulled = false; // skinned mesh bounding box animatsiyada noto'g'ri bo'ladi
-      // MeshPhysicalMaterial (specular/ior, ikki tomonlama) → MeshStandardMaterial.
-      // Physical material postprocessing bilan kadrni oq qilib qo'ydi (sinab ko'rildi),
-      // mobil uchun ham qimmat.
-      const toStd = (m) =>
-        new THREE.MeshStandardMaterial({
-          name: m.name,
-          color: m.color,
-          map: m.map,
-          normalMap: m.normalMap,
-          roughnessMap: m.roughnessMap,
-          metalnessMap: m.metalnessMap,
-          roughness: Math.max(m.roughness ?? 1, 0.45),
-          metalness: Math.min(m.metalness ?? 0, 0.2),
-          envMapIntensity: 1.0,
-          side: THREE.FrontSide,
-        });
-      o.material = Array.isArray(o.material) ? o.material.map(toStd) : toStd(o.material);
-      // Piyodalar xilma-xilligi: har biriga o'z rang ko'paytmasi (yangi material nusxasi)
-      if (materialTint) {
-        const tint = (m) => Object.assign(m, { color: new THREE.Color(materialTint) });
-        if (Array.isArray(o.material)) o.material.forEach(tint);
-        else tint(o.material);
-      }
-    }
-  });
-
   const root = new THREE.Group(); // o'yin pozitsiyasi/burilishi shu yerga
   const holder = new THREE.Group(); // protsedural pozalar (o'tirish, yotish) uchun
   holder.add(model);
   root.add(holder);
 
-  // Bo'yni o'lchab, oyoqni yerga (y=0), sonni markazga keltiramiz
-  model.updateMatrixWorld(true);
-  const head = findBone(model, 'HeadTop_End') || findBone(model, 'Head');
-  const toe = findBone(model, 'LeftToeBase') || findBone(model, 'LeftFoot');
+  // Model oyog'i y=0 da, bo'yi ma'lum: masshtab aniq. Son markazga keltiriladi
   const hips = findBone(model, 'Hips');
-  const a = new THREE.Vector3();
-  const b = new THREE.Vector3();
-  head.getWorldPosition(a);
-  toe.getWorldPosition(b);
-  model.scale.multiplyScalar(height / (a.y - b.y + 0.06));
   model.updateMatrixWorld(true);
-  toe.getWorldPosition(b);
-  hips.getWorldPosition(a);
+  model.scale.multiplyScalar(height / modelHeight);
+  model.updateMatrixWorld(true);
+  const a = hips.getWorldPosition(new THREE.Vector3());
   model.position.x -= a.x;
   model.position.z -= a.z;
-  model.position.y -= b.y - 0.03;
   model.updateMatrixWorld(true);
 
   const restSnapshot = snapshotRest(model);
+  const BM = boneMap(model);
+  const footRest = ['Left', 'Right'].map((s) => ['Foot', 'ToeBase'].map((n) => BM.get(s + n).getWorldPosition(new THREE.Vector3()).y));
+
+  const footQ = Object.fromEntries(['Left', 'Right'].map((s) => [s, BM.get(s + 'Foot').getWorldQuaternion(new THREE.Quaternion())]));
 
   // Kliplar: berilgan bo'lsa (bir xil skeletli nusxalar uchun) qayta ishlatiladi
   let clips = givenClips;
+  // native: model o'z harakatlari bilan keladi (Rocketbox) — tezlik va balandlik oldindan o'lchangan
+  if (native) {
+    clips = gltf.animations.map((c) => {
+      const n = new THREE.AnimationClip(c.name, c.duration, c.tracks.filter((t) => !FINGER.test(t.name)));
+      n.speed = (native.clips[c.name]?.speed || 0) * (height / modelHeight);
+      return n;
+    });
+  }
   if (!clips) {
     clips = [];
+    clips.push(groundClip(makeIdleClip(model, BM), model, BM, footRest));
     for (const ag of animGltfs) {
       const rt = createRetargeter(ag.scene, model);
-      for (const clip of ag.animations) clips.push(rt(clip));
-    }
-    if (gltf.animations?.length) {
-      const rt = createRetargeter(gltf.scene, model);
-      for (const clip of gltf.animations) clips.push(rt(clip));
+      for (const clip of ag.animations) if (clip.name !== 'Idle') clips.push(groundClip(rt(clip), model, BM, footRest));
     }
   }
 
@@ -103,44 +75,67 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = nu
   for (const c of clips) actions[c.name] = mixer.clipAction(c);
   let current = 'Idle';
   actions.Idle?.play();
-  if (yawOffset == null) yawOffset = measureYawOffset(model, mixer);
+  const speedOf = (n) => (actions[n]?.getClip().speed || 0) * (holder.scale.y || 1);
+  const alive = createAlive(model, () => curYaw);
 
+  let spd = 0; // silliqlangan tezlik
+  let gaitPhase = 0; // oxirgi qadam fazasi: qisqa to'xtalishdan keyin yurish shu joydan davom etadi
+  let gaitAge = 9;
   function play(name, timeScale = 1) {
     const next = actions[name];
     if (!next) return;
     next.timeScale = timeScale;
     if (current === name) return;
     const prev = actions[current];
+    next.enabled = true;
+    // Yurish ↔ yugurish: qadam fazasi saqlanadi (oyoqlar almashib ketmaydi)
+    const gait = (n) => n === 'Walk' || n === 'Run';
+    const phase = gait(name) ? (gait(current) ? prev.time / prev.getClip().duration : gaitAge < 0.4 ? gaitPhase : null) : null;
     next.reset().setEffectiveWeight(1).play();
-    if (prev) next.crossFadeFrom(prev, FADE, true);
+    next.timeScale = timeScale;
+    if (phase !== null) next.time = phase * next.getClip().duration;
+    if (prev) next.crossFadeFrom(prev, name === 'Idle' ? 0.38 : Math.max(FADE, 0.26), false);
     current = name;
   }
 
   let curYaw = 0;
+  let sitting = false; // applySit so'ragan: 'Sit' klipi bor modelda o'sha chalinadi
   let forced = null; // tashqaridan majburlangan animatsiya (masalan raqs)
 
   /** Har kadr: harakat holati bo'yicha animatsiya tanlash */
   function update(dt, s) {
     root.position.copy(s.position);
-    root.rotation.y = s.yaw + yawOffset;
+    root.rotation.y = s.yaw;
     curYaw = s.yaw;
     if (forced && actions[forced]) {
       play(forced);
       mixer.update(dt);
+      alive.update(dt);
       return;
     }
 
+    // bir kadrlik tezlik uzilishi (bordyur, to'siq) klipni almashtirmasin
+    spd += (s.speed - spd) * Math.min(1, dt * 14);
+    if (current === 'Walk' || current === 'Run') {
+      gaitPhase = actions[current].time / actions[current].getClip().duration;
+      gaitAge = 0;
+    } else gaitAge += dt;
     if (!s.grounded && s.airborne > 0.15) {
       // Sakrash animatsiyasi hali yo'q (Mixamo'dan keladi): yugurishni sekinlatib ushlab turamiz
       play(actions.Jump ? 'Jump' : 'Run', actions.Jump ? 1 : 0.35);
-    } else if (s.speed < 0.25) {
-      play('Idle');
-    } else if (s.speed < 2.6) {
-      play('Walk', THREE.MathUtils.clamp(s.speed / 1.5, 0.6, 1.5));
+    } else if (spd < 0.2) {
+      play(sitting && actions.Sit ? 'Sit' : 'Idle');
+    } else if (spd < (current === 'Run' ? 2.4 : 2.8)) {
+      // qadam tezligi = tananing haqiqiy tezligi: oyoq sirpanmaydi
+      play('Walk', THREE.MathUtils.clamp(spd / (speedOf('Walk') || 1.5), 0.45, 1.9));
     } else {
-      play('Run', THREE.MathUtils.clamp(s.speed / 4.8, 0.8, 1.3));
+      play('Run', THREE.MathUtils.clamp(spd / (speedOf('Run') || 4.8), 0.6, 1.6));
     }
     mixer.update(dt);
+    if (lively) {
+      alive.update(dt);
+      alive.yurish(dt, spd);
+    }
   }
 
   // ---------------------------------------------------------------- protsedural pozalar
@@ -158,6 +153,7 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = nu
   const _q = new THREE.Quaternion();
   const _d = new THREE.Quaternion();
   const _axis = new THREE.Vector3();
+  const _q0 = new THREE.Vector3();
   function rotWorld(bone, axis, ang) {
     if (!bone || Math.abs(ang) < 1e-4) return;
     bone.parent.getWorldQuaternion(_pq);
@@ -167,90 +163,160 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = nu
     bone.updateMatrixWorld(true);
   }
 
-  /** O'tirish pozasi (0..1): son pastga, sonlar oldinga, tizza bukilgan. Mixamo "Sitting" kelguncha */
-  function applySit(w, seatHeight = 0.48) {
-    holder.position.y = -(hipsY * holder.scale.y - seatHeight - 0.06) * w; // bo'y (holder masshtabi) hisobga olinadi
+  /** Tayyor o'tirish klipi: tos o'rindiq balandligiga keltiriladi, panjalar IK bilan yerda qoladi */
+  function applySitClip(w, seatHeight) {
+    holder.position.y = 0;
     if (w < 0.01) return;
     root.updateMatrixWorld(true);
-    _axis.set(1, 0, 0).applyQuaternion(root.quaternion); // personajning yon o'qi
-    rotWorld(legs[0], _axis, -1.45 * w);
-    rotWorld(legs[1], _axis, -1.45 * w);
-    rotWorld(legs[2], _axis, 1.5 * w);
-    rotWorld(legs[3], _axis, 1.5 * w);
+    const y = hips.getWorldPosition(_r).y - root.position.y;
+    // qo'l sonda turadi: past divanda son qiyalaydi, qo'l ham u bilan birga siljiydi (kiyim ichiga kirmaydi)
+    const onThigh = (s) => {
+      const a = alive.pos(s + 'UpLeg');
+      const k = alive.pos(s + 'Leg').sub(a);
+      return { a, k };
+    };
+    const hand = ['Left', 'Right'].map((s) => {
+      const { a, k } = onThigh(s);
+      const p = alive.pos(s + 'Hand').sub(a);
+      const t = THREE.MathUtils.clamp(p.dot(k) / k.lengthSq(), 0, 1);
+      return { t: Math.max(t, 0.55), off: p.addScaledVector(k, -t) }; // kaft son o'rtasidan tizzaga yaqin
+    });
+    const feet = ['Left', 'Right'].map((s) => alive.pos(s + 'Foot'));
+    const quats = ['Left', 'Right'].map((s) => BM.get(s + 'Foot').getWorldQuaternion(new THREE.Quaternion()));
+    holder.position.y = (seatHeight + 0.1 - y) * w;
+    root.updateMatrixWorld(true);
+    ['Left', 'Right'].forEach((s, i) => {
+      _q0.set(Math.sin(curYaw), 0.6, Math.cos(curYaw));
+      alive.reach(s, feet[i], _q0, w, ['UpLeg', 'Leg', 'Foot']);
+      const ft = BM.get(s + 'Foot');
+      ft.quaternion.slerp(quats[i].premultiply(ft.parent.getWorldQuaternion(_pq).invert()), w);
+      ft.updateMatrixWorld(true);
+      const { a, k } = onThigh(s);
+      const h = hand[i];
+      const p = a.addScaledVector(k, h.t).add(h.off);
+      p.y += 0.02;
+      if (h.off.length() < 0.3) alive.reach(s, p, _q0.set(i ? -Math.cos(curYaw) : Math.cos(curYaw), -0.6, i ? Math.sin(curYaw) : -Math.sin(curYaw)), w);
+    });
+  }
+
+  /** O'tirish pozasi (0..1): son pastga, sonlar oldinga, tizza bukilgan. Mixamo "Sitting" kelguncha */
+  function applySit(w, seatHeight = 0.48) {
+    sitting = w > 0.5;
+    if (actions.Sit) return applySitClip(w, seatHeight);
+    holder.position.y = -(hipsY * holder.scale.y - seatHeight - 0.09) * w; // bo'y (holder masshtabi) hisobga olinadi
+    if (w < 0.01) return;
+    root.updateMatrixWorld(true);
+    _axis.set(-Math.cos(curYaw), 0, Math.sin(curYaw)); // personajning o'ng tomoni
+    rotWorld(legs[0], _axis, 1.45 * w);
+    rotWorld(legs[1], _axis, 1.45 * w);
+    rotWorld(legs[2], _axis, -1.5 * w);
+    rotWorld(legs[3], _axis, -1.5 * w);
+    // panjalar yerdan pastga tushmaydi: tizza ko'tariladi, panja tekis turadi
+    const fl = root.position.y + footRest[0][0] * holder.scale.y;
+    for (const s of ['Left', 'Right']) {
+      alive.pos(s + 'Foot', _r);
+      if (_r.y < fl) {
+        _r.y += (fl - _r.y) * w;
+        _q0.set(Math.sin(curYaw), 0.6, Math.cos(curYaw));
+        alive.reach(s, _r, _q0, 1, ['UpLeg', 'Leg', 'Foot']);
+      }
+      _d.setFromAxisAngle(_up, root.rotation.y).multiply(footQ[s]);
+      const ft = BM.get(s + 'Foot');
+      _d.premultiply(ft.parent.getWorldQuaternion(_pq).invert());
+      ft.quaternion.slerp(_d, w);
+      ft.updateMatrixWorld(true);
+    }
+    // kaftlar son ustida
+    for (const [s, o, up, kn] of [['Left', -1, legs[0], legs[2]], ['Right', 1, legs[1], legs[3]]]) {
+      up.getWorldPosition(_f);
+      kn.getWorldPosition(_r).lerp(_f, 0.42);
+      _r.y += 0.118 * holder.scale.y;
+      _q0.copy(_axis).multiplyScalar(o * 0.7).addScaledVector(_up, -1);
+      alive.reach(s, _r, _q0, w);
+      _r.copy(kn.getWorldPosition(_r)).sub(_f).normalize();
+      alive.orientHand(s, _r, _q0.set(0, -1, 0), w);
+    }
   }
 
   /**
    * Yotish (0..1): chalqancha, boshi orqa tomonga (karavot bosh tomoniga). Ildiz — oyoq tomonda.
-   * side (0..1): yonboshlab (o'ng yonboshga) cho'zilish — divanda; tizzalar biroz bukiladi.
+   * side (-1..1): yonboshlab — divanda yuzi xonaga, karavotda sherigiga; ishorasi — qaysi yonga. Tizzalar biroz bukiladi.
+   * karavot: uxlash pozasi — ko'z yumiq, bir kaft yostiqda, ikkinchi qo'l oldinda.
    */
   const _lieAxis = new THREE.Vector3();
   const _bodyAxis = new THREE.Vector3();
   const _qLie = new THREE.Quaternion();
   const _qRoll = new THREE.Quaternion();
-  function applyLie(w, side = 0) {
-    // ildiz yawOffset ga burilgan: "o'ng" o'qni shu burilish bo'yicha olamiz (boshi orqaga ketsin)
-    _lieAxis.set(Math.cos(yawOffset), 0, Math.sin(yawOffset));
+  function applyLie(w, side = 0, karavot = false) {
+    const ch = Math.sign(side) || 1;
+    side = Math.abs(side);
+    api.karavotda = karavot && w > 0.5;
+    api.yalang?.(w > 0.5); // yotganda poyabzal yechiladi
+    if (w > 0.9 && (karavot || side < 0.5)) alive.face.closed = 1; // uxlaganda ko'z yumiq
+    _lieAxis.set(1, 0, 0); // boshi orqaga ketadi
     _qLie.setFromAxisAngle(_lieAxis, (-Math.PI / 2) * w);
     if (side > 0.001 && w > 0.001) {
       _bodyAxis.set(0, 1, 0).applyQuaternion(_qLie).normalize(); // oyoqdan boshga (yotgandan keyin)
-      _qRoll.setFromAxisAngle(_bodyAxis, (Math.PI / 2) * side * w);
+      _qRoll.setFromAxisAngle(_bodyAxis, (-Math.PI / 2) * side * ch * w); // yuzi xonaga (televizorga) qaraydi
       holder.quaternion.copy(_qRoll).multiply(_qLie);
     } else holder.quaternion.copy(_qLie);
     if (w > 0.001) holder.position.y = (0.12 + 0.1 * side) * w;
     if (side > 0.01 && w > 0.01) {
       root.updateMatrixWorld(true);
-      _axis.set(1, 0, 0).applyQuaternion(root.quaternion).applyQuaternion(holder.quaternion);
-      rotWorld(legs[0], _axis, -0.55 * side * w);
-      rotWorld(legs[1], _axis, -0.75 * side * w);
-      rotWorld(legs[2], _axis, 0.9 * side * w);
-      rotWorld(legs[3], _axis, 1.1 * side * w);
+      _axis.set(-1, 0, 0).applyQuaternion(holder.quaternion).applyQuaternion(root.quaternion);
+      const [u, p] = ch > 0 ? [0, 1] : [1, 0]; // ustki va pastki oyoq
+      rotWorld(legs[u], _axis, -0.55 * side * w);
+      rotWorld(legs[p], _axis, -0.75 * side * w);
+      rotWorld(legs[2 + u], _axis, 0.9 * side * w);
+      rotWorld(legs[2 + p], _axis, 1.1 * side * w);
+      if (karavot) uxlashQoli(w, ch);
+    }
+    api.yubkaKut?.(false);
+    if (w > 0.5) {
+      root.updateMatrixWorld(true); // yubka tayyor pozaga ergashadi
+      api.yubkaKut?.(true);
     }
   }
+  /** Karavotda yonboshlab: pastki kaft yostiqda, yuz oldida; ustki qo'l sherik tomonga, choyshabda */
+  function uxlashQoli(w, ch) {
+    const old = new THREE.Vector3(0, 0, 1).applyQuaternion(holder.quaternion).applyQuaternion(root.quaternion);
+    const bosh = new THREE.Vector3(0, 1, 0).applyQuaternion(holder.quaternion).applyQuaternion(root.quaternion);
+    const [ust, past] = ch > 0 ? ['Left', 'Right'] : ['Right', 'Left'];
+    const y = root.position.y; // to'shak usti
+    alive.pos('Head', _r).addScaledVector(old, 0.2).addScaledVector(bosh, -0.02);
+    _r.y = y + 0.125;
+    alive.reach(past, _r, _f.copy(old).addScaledVector(bosh, -0.9), w);
+    alive.orientHand(past, _f.copy(bosh).addScaledVector(old, -0.35), _q0.set(0, -1, 0), w);
+    alive.pos(ust + 'Arm', _r).addScaledVector(old, 0.27).addScaledVector(bosh, -0.24);
+    _r.y = y + 0.07;
+    alive.reach(ust, _r, _f.copy(bosh).multiplyScalar(-1).addScaledVector(_up, 0.4), w);
+    alive.orientHand(ust, _f.copy(old).addScaledVector(bosh, 0.2), _q0.set(0, -1, 0), w);
+  }
 
-  /** Divanda bag'riga bosib o'tirish: tana sherik tomonga og'adi, bir qo'l uning yelkasida. dir: 1 o'ngga, -1 chapga */
-  function applyCuddle(w, dir = 1) {
+  /**
+   * Divanda bag'riga bosib o'tirish. dir: sherik qaysi tomonda (1 — o'ngda emas, chapda; -1 — o'ngda).
+   * Yigit bir qo'lini sherikning yelkasiga qo'yadi, qiz boshini uning yelkasiga suyaydi.
+   */
+  function applyCuddle(w, dir = 1, other = null) {
     if (w < 0.01) return;
     root.updateMatrixWorld(true);
     _f.set(Math.sin(curYaw), 0, Math.cos(curYaw));
     _r.set(-Math.cos(curYaw), 0, Math.sin(curYaw));
-    rotWorld(cb.spine2, _f, 0.22 * dir * w);
-    rotWorld(cb.head, _f, 0.32 * dir * w);
-    const arm = dir > 0 ? cb.rArm : cb.lArm;
-    const fore = dir > 0 ? cb.rFore : cb.lFore;
-    rotWorld(arm, _f, -1.15 * dir * w); // qo'l yon tomonga, yelka balandligiga
-    rotWorld(arm, _r, 0.35 * w);
-    rotWorld(fore, _up, 0.9 * dir * w);
-  }
-
-  // ---------------------------------------------------------------- juftlik pozalari
-  const cb = {
-    spine2: findBone(model, 'Spine2'), head: findBone(model, 'Head'),
-    lArm: findBone(model, 'LeftArm'), rArm: findBone(model, 'RightArm'),
-    lFore: findBone(model, 'LeftForeArm'), rFore: findBone(model, 'RightForeArm'),
-  };
-  /**
-   * Quchoqlash / yonoqdan o'pish / qo'l ushlash (0..1 og'irliklar). Prototipdagi usul: animatsiyadan
-   * keyin suyaklar dunyo o'qlari atrofida buriladi. holdSide: 1 = o'ng qo'l bilan, 0 = chap qo'l bilan.
-   */
-  function applyCouplePose({ hug = 0, kiss = 0, hold = 0, holdSide = 1, tilt = 1 } = {}) {
-    if (hug + kiss + hold < 0.01) return;
+    const side = -dir; // +1: sherik o'ngimda
+    if (native) root.position.addScaledVector(_r, side * 0.075 * w); // yelkama-yelka
     root.updateMatrixWorld(true);
-    _f.set(Math.sin(curYaw), 0, Math.cos(curYaw));
-    _r.set(-Math.cos(curYaw), 0, Math.sin(curYaw));
-    const armF = 1.25 * hug + 0.95 * kiss;
-    const armIn = 0.6 * hug + 0.45 * kiss;
-    const fore = 0.95 * hug + 0.75 * kiss;
-    rotWorld(cb.spine2, _r, 0.1 * hug + 0.18 * kiss);
-    rotWorld(cb.lArm, _r, armF);
-    rotWorld(cb.lArm, _up, -armIn);
-    rotWorld(cb.rArm, _r, armF);
-    rotWorld(cb.rArm, _up, armIn);
-    rotWorld(cb.lFore, _up, -fore);
-    rotWorld(cb.rFore, _up, fore);
-    rotWorld(cb.rArm, _f, -0.28 * hold * holdSide);
-    rotWorld(cb.lArm, _f, 0.28 * hold * (1 - holdSide));
-    rotWorld(cb.head, _r, 0.22 * kiss);
-    rotWorld(cb.head, _f, 0.28 * kiss * tilt);
+    const hugger = api.gender === 'm' || (other && other.gender === api.gender && side > 0);
+    alive.spin('Spine', _f, 0.07 * side * w);
+    alive.spin('Neck', _f, (hugger ? 0.08 : 0.16) * side * w);
+    alive.spin('Head', _f, (hugger ? 0.12 : 0.24) * side * w);
+    alive.face.smile = 0.45;
+    if (!hugger || !other) return;
+    const s = side > 0 ? 'Right' : 'Left';
+    other.alive.pos(s + 'Arm', _axis); // sherikning narigi yelkasi
+    _axis.addScaledVector(_r, side * (native ? 0.035 : 0.05)).addScaledVector(_up, native ? 0.05 : 0.035).addScaledVector(_f, -0.02);
+    const pole = new THREE.Vector3().copy(_f).multiplyScalar(-1).addScaledVector(_up, 0.3);
+    alive.reach(s, _axis, pole, w);
+    alive.orientHand(s, new THREE.Vector3().copy(_r).multiplyScalar(side).addScaledVector(_up, -0.8).addScaledVector(_f, 0.5), new THREE.Vector3().copy(_up).multiplyScalar(-1).addScaledVector(_r, -side * 0.6), w);
   }
 
   /** Keyin yuklangan animatsiyalarni (masalan raqs) qo'shish */
@@ -261,17 +327,32 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, yawOffset = nu
       // Retarget rest pozaga bog'liq: model hozir animatsiyada, shuning uchun saqlangan rest ishlatiladi
       lateRt ??= new Map();
       if (!lateRt.has(gltf)) lateRt.set(gltf, createRetargeter(gltf.scene, model, restSnapshot));
-      const c = lateRt.get(gltf)(clip);
+      const pose = [...BM.values()].map((b) => [b, b.quaternion.clone(), b.position.clone()]);
+      const c = groundClip(lateRt.get(gltf)(clip), model, BM, footRest);
+      for (const [b, q, p] of pose) {
+        b.quaternion.copy(q);
+        b.position.copy(p);
+      }
       clips.push(c);
       actions[c.name] = mixer.clipAction(c);
     }
   }
 
-  return {
-    root, holder, model, mixer, actions, clips, play, update, applySit, applyLie, applyCuddle, applyCouplePose, addAnimations,
+  const api = {
+    root, holder, model, mixer, actions, clips, play, update, applySit, applyLie, applyCuddle, addAnimations, alive, footQ,
+    hugSide: native ? 0.1 : 0.045, // quchoqlashda har kim o'z o'ngiga shuncha siljiydi
+    hugGap: native ? 0.3 : null, // yuzma-yuz quchoqda gavdalar orasi
+    gender: null, // avatar/apply.js qo'yadi
+    /** Boshni shu nuqtaga burish (Vector3) yoki null */
+    setLook: (v) => (alive.face.look = v),
+    /** 'eat' | 'tea' | 'wave' | 'phone' | null */
+    gesture: alive.gesture,
+    /** Har kadr, o'tirish/juftlik pozalaridan keyin */
+    applyGesture: alive.applyGesture,
     setForced: (name) => (forced = name),
     get current() { return current; },
   };
+  return api;
 }
 
 const boneKey = (name) => name.replace(/^mixamorig[:_]?/, '');
@@ -484,20 +565,4 @@ function bakeLimbs(srcRoot, srcClip, R, model, clip) {
   const replace = new Map(limbs.map((l) => [`${l.b.name}.quaternion`, new THREE.QuaternionKeyframeTrack(`${l.b.name}.quaternion`, times, l.vals)]));
   const tracks = clip.tracks.filter((t) => !replace.has(t.name));
   return new THREE.AnimationClip(clip.name, clip.duration, [...tracks, ...replace.values()]);
-}
-
-/** Idle'ning birinchi kadrida model qaysi tomonga qaraydi → o'yinda +Z ga qaratish uchun burilish.
- *  Suyaklar keyin rest holatiga qaytariladi (avatar qismlari bind pozada biriktiriladi). */
-function measureYawOffset(model, mixer) {
-  const bones = nodeMap(model, true);
-  const l = bones.get('LeftUpLeg');
-  const r = bones.get('RightUpLeg');
-  if (!l || !r) return Math.PI;
-  const saved = [...bones.values()].map((b) => [b, b.quaternion.clone()]);
-  mixer.update(0);
-  model.updateMatrixWorld(true);
-  const f = facingOf(l.getWorldPosition(new THREE.Vector3()), r.getWorldPosition(new THREE.Vector3()));
-  for (const [b, q] of saved) b.quaternion.copy(q);
-  model.updateMatrixWorld(true);
-  return -Math.atan2(f.x, f.z);
 }

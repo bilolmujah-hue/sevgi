@@ -84,7 +84,7 @@ export function createCoopUi(hud) {
       let left = Math.max(0, seconds | 0);
       banner.hidden = false;
       const tick = () => {
-        banner.textContent = `💌 ${name} kutilmoqda… ${fmt(left)}  (bu vaqtda yura olasiz)`;
+        banner.textContent = `💌 ${name} kutilmoqda…${left < 3600 ? ` ${fmt(left)}` : ''}  (bu vaqtda yura olasiz)`;
         if (left-- <= 0) clearInterval(waitTimer);
       };
       clearInterval(waitTimer);

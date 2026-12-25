@@ -4,6 +4,8 @@ asyncpg orqali
 """
 
 import json
+import secrets
+import time
 
 import asyncpg
 from datetime import datetime
@@ -207,6 +209,23 @@ CREATE TABLE IF NOT EXISTS invites (
 SQL_INVITES_INDEX = "CREATE INDEX IF NOT EXISTS invites_room_idx ON invites (room_id)"
 
 
+# Brauzerda birga o'ynash: xona paroli (faqat hash), 24 soatlik muddat va seanslar.
+# expires_at NULL — bu yangilanishdan oldingi xonalar: avvalgidek ishlaydi.
+SQL_GAME_PAROL = [
+    "ALTER TABLE game_rooms ADD COLUMN IF NOT EXISTS parol_hash TEXT",
+    "ALTER TABLE game_rooms ADD COLUMN IF NOT EXISTS expires_at TIMESTAMP",
+    """CREATE TABLE IF NOT EXISTS game_sessions (
+        id TEXT PRIMARY KEY,
+        room_id TEXT NOT NULL REFERENCES game_rooms(id) ON DELETE CASCADE,
+        chat_id BIGINT NOT NULL REFERENCES users(chat_id) ON DELETE CASCADE,
+        revoked BOOLEAN NOT NULL DEFAULT FALSE,
+        created_at TIMESTAMP NOT NULL DEFAULT NOW()
+    )""",
+    # bir ismga bitta qurilma: ikki kishi bir vaqtda bosganda ham faqat bittasi o'tadi
+    "CREATE UNIQUE INDEX IF NOT EXISTS game_sessions_band_uniq ON game_sessions (room_id, chat_id) WHERE NOT revoked",
+]
+
+
 # Iqtisod (GAME_SPEC 5, 8): pul faqat serverda; har o'zgarish transactions'ga yoziladi
 SQL_PLAYERS_ECON = [
     "ALTER TABLE players ADD COLUMN IF NOT EXISTS hunger INTEGER NOT NULL DEFAULT 80",
@@ -221,6 +240,30 @@ SQL_HOME = [
     "ALTER TABLE players ADD COLUMN IF NOT EXISTS wardrobe_json JSONB",
     "ALTER TABLE players ADD COLUMN IF NOT EXISTS gifts_json JSONB",
     "ALTER TABLE properties ADD COLUMN IF NOT EXISTS photos_json JSONB",
+    "ALTER TABLE properties ADD COLUMN IF NOT EXISTS pantry_json JSONB",
+]
+
+# Uy radiosi: qo'shiq fayllari va umumiy holat. SEVGI_RADIO_DIR berilmaganda ishlatiladi (home_radio.py).
+# Fayl faqat himoyalangan /api/game/home/radio/file orqali beriladi.
+SQL_HOME_RADIO = [
+    """CREATE TABLE IF NOT EXISTS home_radio_songs (
+        id BIGSERIAL PRIMARY KEY,
+        owner_chat_id BIGINT NOT NULL,
+        uid TEXT NOT NULL UNIQUE,
+        title TEXT NOT NULL,
+        mime TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        data BYTEA NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT NOW()
+    )""",
+    "CREATE INDEX IF NOT EXISTS home_radio_songs_owner_idx ON home_radio_songs (owner_chat_id, id)",
+    """CREATE TABLE IF NOT EXISTS home_radio_state (
+        owner_chat_id BIGINT PRIMARY KEY,
+        uid TEXT NOT NULL,
+        playing BOOLEAN NOT NULL,
+        start_offset DOUBLE PRECISION NOT NULL,
+        stamp DOUBLE PRECISION NOT NULL
+    )""",
 ]
 
 SQL_CREATE_TRANSACTIONS = """
@@ -315,6 +358,8 @@ class Database:
             await conn.execute(SQL_PLAYERS_SIG_INDEX)
             await conn.execute(SQL_CREATE_GAME_ROOMS)
             await conn.execute(SQL_CREATE_INVITES)
+            for q in SQL_GAME_PAROL:
+                await conn.execute(q)
             await conn.execute(SQL_INVITES_INDEX)
             for q in SQL_PLAYERS_ECON:
                 await conn.execute(q)
@@ -322,7 +367,7 @@ class Database:
             await conn.execute(SQL_CREATE_JOBS_LOG)
             await conn.execute(SQL_CREATE_PROPERTIES)
             await conn.execute(SQL_CREATE_VEHICLES)
-            for q in SQL_HOME:
+            for q in SQL_HOME + SQL_HOME_RADIO:
                 await conn.execute(q)
 
             alters = [
@@ -789,27 +834,63 @@ class Database:
             except asyncpg.UniqueViolationError as e:
                 raise AvatarTaken() from e
 
-    async def create_room_invite(self, room_id, from_chat, to_chat, ttl_seconds=300):
-        """Yangi xona + taklif. Shu juftlikdagi eski kutilayotgan takliflar bekor qilinadi."""
+    async def create_room_invite(self, room_id, from_chat, to_chat, ttl_seconds=300, parol_hash=None):
+        """Yangi xona + taklif. Shu juftlikning (kim taklif qilganidan qat'i nazar) eski xonalari, takliflari va
+        seanslari bekor qilinadi. Qaytaradi: yopilgan eski xonalar ID lari."""
+        a, b = sorted((from_chat, to_chat))
         async with self.pool.acquire() as conn:
             async with conn.transaction():
+                # ikkalasi bir vaqtda taklif qilsa ham bitta ochiq xona qolsin
+                await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", f"xona:{a}:{b}")
                 await conn.execute(
-                    "UPDATE invites SET status = 'cancelled' WHERE from_chat = $1 AND to_chat = $2 AND status = 'pending'",
-                    from_chat, to_chat,
+                    "UPDATE invites SET status = 'cancelled' WHERE LEAST(from_chat, to_chat) = $1 AND GREATEST(from_chat, to_chat) = $2 AND status = 'pending'",
+                    a, b,
+                )
+                old = [r["id"] for r in await conn.fetch(
+                    "UPDATE game_rooms SET status = 'closed' WHERE LEAST(player_a, player_b) = $1 AND GREATEST(player_a, player_b) = $2 AND status <> 'closed' RETURNING id",
+                    a, b,
+                )]
+                if old:
+                    await conn.execute("UPDATE game_sessions SET revoked = TRUE WHERE room_id = ANY($1::text[])", old)
+                await conn.execute(
+                    """INSERT INTO game_rooms (id, player_a, player_b, status, parol_hash, expires_at)
+                       VALUES ($1, $2, $3, 'waiting', $4, NOW() + make_interval(secs => $5))""",
+                    room_id, from_chat, to_chat, parol_hash, ttl_seconds,
                 )
                 await conn.execute(
-                    "INSERT INTO game_rooms (id, player_a, player_b, status) VALUES ($1, $2, $3, 'waiting')",
-                    room_id, from_chat, to_chat,
-                )
-                return await conn.fetchrow(
                     """INSERT INTO invites (from_chat, to_chat, room_id, status, expires_at)
-                       VALUES ($1, $2, $3, 'pending', NOW() + make_interval(secs => $4)) RETURNING *""",
+                       VALUES ($1, $2, $3, 'pending', NOW() + make_interval(secs => $4))""",
                     from_chat, to_chat, room_id, ttl_seconds,
                 )
+                return old
 
     async def get_room(self, room_id):
         async with self.pool.acquire() as conn:
-            return await conn.fetchrow("SELECT * FROM game_rooms WHERE id = $1", room_id)
+            # qoldi: necha soniyadan keyin eskiradi (NULL — muddatsiz eski xona)
+            return await conn.fetchrow("SELECT *, EXTRACT(EPOCH FROM expires_at - NOW())::float8 AS qoldi FROM game_rooms WHERE id = $1", room_id)
+
+    async def create_game_session(self, sid, room_id, chat_id) -> bool:
+        """Ism band bo'lsa False"""
+        async with self.pool.acquire() as conn:
+            r = await conn.fetchrow(
+                "INSERT INTO game_sessions (id, room_id, chat_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING id",
+                sid, room_id, chat_id,
+            )
+            return r is not None
+
+    async def get_game_session(self, sid):
+        async with self.pool.acquire() as conn:
+            return await conn.fetchrow("SELECT * FROM game_sessions WHERE id = $1", sid)
+
+    async def busy_game_names(self, room_id):
+        async with self.pool.acquire() as conn:
+            return {r["chat_id"] for r in await conn.fetch("SELECT chat_id FROM game_sessions WHERE room_id = $1 AND NOT revoked", room_id)}
+
+    async def revoke_game_session(self, sid, chat_id):
+        """Faqat o'z seansini bekor qiladi. Qaytaradi: xona ID si yoki None (topilmadi, boshqaniki)"""
+        async with self.pool.acquire() as conn:
+            r = await conn.fetchrow("UPDATE game_sessions SET revoked = TRUE WHERE id = $1 AND chat_id = $2 RETURNING room_id", sid, chat_id)
+            return r["room_id"] if r else None
 
     async def get_invite(self, room_id):
         async with self.pool.acquire() as conn:
@@ -909,6 +990,59 @@ class Database:
                     money = await self.change_money(chat_id, -cost, reason, conn=conn)
                 await conn.execute("UPDATE properties SET furniture_json = $2::jsonb WHERE id = $1", prop_id, json.dumps(furniture))
                 return money
+
+    async def change_pantry(self, prop_id, user, modify):
+        from home_food import pantry
+        async with self.pool.acquire() as conn, conn.transaction():
+            raw = await conn.fetchval("SELECT pantry_json FROM properties WHERE id=$1 FOR UPDATE", prop_id)
+            state = pantry(raw)
+            amount = modify(state)
+            if amount:
+                balance = await self.change_money(user, -amount, "supermarket", conn=conn)
+            else:
+                balance = await conn.fetchval("SELECT money FROM players WHERE chat_id=$1", user)
+            await conn.execute("UPDATE properties SET pantry_json=$2::jsonb WHERE id=$1", prop_id, json.dumps(state))
+            return state, balance
+
+    # ---- uy radiosi (home_radio.py)
+    async def _radio_lock(self, conn, owner):
+        # bir uyda ikki so'rov bir vaqtda kelsa ham chegara va holat buzilmaydi
+        await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", f"radio:{owner}")
+
+    async def radio_control(self, owner, action="state", uid=None):
+        from home_radio import step
+        async with self.pool.acquire() as conn, conn.transaction():
+            if action != "state":
+                await self._radio_lock(conn, owner)
+            songs = [dict(r) for r in await conn.fetch("SELECT uid, title FROM home_radio_songs WHERE owner_chat_id = $1 ORDER BY id", owner)]
+            row = await conn.fetchrow("SELECT uid, playing, start_offset AS \"offset\", stamp FROM home_radio_state WHERE owner_chat_id = $1", owner)
+            state, removed = step(owner, songs, row, action, uid, time.time())
+            if removed:
+                await conn.execute("DELETE FROM home_radio_songs WHERE owner_chat_id = $1 AND uid = $2", owner, removed)
+            if action != "state":
+                await conn.execute(
+                    """INSERT INTO home_radio_state (owner_chat_id, uid, playing, start_offset, stamp) VALUES ($1, $2, $3, $4, $5)
+                       ON CONFLICT (owner_chat_id) DO UPDATE SET uid = $2, playing = $3, start_offset = $4, stamp = $5""",
+                    owner, state["uid"], state["playing"], state["offset"], state["stamp"],
+                )
+            return state
+
+    async def radio_add(self, owner, title, mime, data):
+        from home_radio import check_space
+        async with self.pool.acquire() as conn, conn.transaction():
+            await self._radio_lock(conn, owner)
+            r = await conn.fetchrow("SELECT count(*) AS n, coalesce(sum(size), 0) AS used FROM home_radio_songs WHERE owner_chat_id = $1", owner)
+            check_space(r["n"], r["used"], len(data))
+            uid = secrets.token_hex(16)
+            await conn.execute(
+                "INSERT INTO home_radio_songs (owner_chat_id, uid, title, mime, size, data) VALUES ($1, $2, $3, $4, $5, $6)",
+                owner, uid, title, mime, len(data), data,
+            )
+            return uid
+
+    async def radio_read(self, owner, uid):
+        async with self.pool.acquire() as conn:
+            return await conn.fetchrow("SELECT mime, data FROM home_radio_songs WHERE owner_chat_id = $1 AND uid = $2", owner, uid)
 
     async def save_photos(self, prop_id, photos):
         async with self.pool.acquire() as conn:

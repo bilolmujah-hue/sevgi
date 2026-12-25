@@ -1,3 +1,5 @@
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 import { buildLanes, signal, WRAP } from './lanes.js';
 import { SPECS, TRAFFIC_MIX, pickWeighted, pickColor } from '../../vehicles/specs.js';
@@ -258,9 +260,14 @@ function buildTrafficLights(scene, physics) {
     }
   }
   const metal = new THREE.MeshStandardMaterial({ color: '#23272d', metalness: 0.6, roughness: 0.5 });
-  const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.1, 3.6, 6), metal, heads.length);
-  const box = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 1.0, 0.26), metal, heads.length);
-  const lampGeo = new THREE.CircleGeometry(0.1, 10);
+  const pole = new THREE.InstancedMesh(new THREE.LatheGeometry([[.2,-1.8],[.2,-1.58],[.14,-1.55],[.105,-1.18],[.075,-1.13],[.062,1.7]].map(v=>new THREE.Vector2(...v)),12), metal, heads.length);
+  const head=[new RoundedBoxGeometry(.37,1.04,.26,2,.045)];
+  for(const y of [.32,.01,-.30]){
+    head.push(new THREE.TorusGeometry(.123,.015,5,18).translate(0,y,.134).toNonIndexed());
+    head.push(new THREE.CylinderGeometry(.132,.132,.19,12,1,true,-1.75,3.5).rotateX(-Math.PI/2).translate(0,y,.217).toNonIndexed());
+  }
+  const box = new THREE.InstancedMesh(mergeGeometries(head,false), metal, heads.length);
+  const lampGeo = new THREE.CircleGeometry(0.111, 20);
   const lampMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
   const lamps = new THREE.InstancedMesh(lampGeo, lampMat, heads.length * 3);
   const o = new THREE.Object3D();

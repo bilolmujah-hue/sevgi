@@ -60,6 +60,69 @@ class HomeTests(unittest.TestCase):
         self.fake.rooms["R1"] = {"id": "R1", "player_a": 42, "player_b": 43, "status": "active"}
         return "R1"
 
+    def test_radio_room_permissions(self):
+        import tempfile
+        from unittest.mock import patch
+        from home_radio import control
+        room = self.active_room()
+        hm = self.home(42,room)["home"]
+        path = f"/api/game/home/radio?home_id={hm['id']}&room={room}"
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, SEVGI_RADIO_DIR=tmp):
+            self.assertEqual(self.c.get(path).status_code,401)
+            self.assertEqual(self.c.get(path,headers=self.h(44)).status_code,403)
+            r=self.c.post(path+"&action=play&uid=1",headers=self.h(43))
+            self.assertEqual(r.status_code,200,r.text)
+            self.assertEqual(self.c.get(path,headers=self.h(42)).json()["stamp"],control(42)["stamp"])
+            upload=path.replace("radio?","radio/file?")+"&name=a.mp3"
+            self.assertEqual(self.c.post(upload,content=b"invalid",headers=self.h(43)).status_code,400)
+            self.assertEqual(self.c.post(upload,content=b"invalid",headers=self.h(44)).status_code,403)
+            self.assertEqual(self.c.post(path+"&action=remove&uid=2",headers=self.h(43)).status_code,403)
+            # sherik hali kirmagan: uy egasi radiosini ishlatadi, taklif qilingan odam esa kirgach
+            self.fake.rooms[room]["status"]="waiting"
+            self.assertEqual(self.c.get(path,headers=self.h(42)).status_code,200)
+            self.assertEqual(self.c.get(path,headers=self.h(43)).status_code,403)
+            self.fake.rooms[room]["status"]="closed"
+            self.assertEqual(self.c.get(path,headers=self.h(42)).status_code,403)
+            self.assertEqual(self.c.get(path,headers=self.h(43)).status_code,403)
+
+    def test_radio_without_folder_uses_database(self):
+        from unittest.mock import patch
+        room = self.active_room()
+        hm = self.home(42, room)["home"]
+        q = f"home_id={hm['id']}&room={room}"
+        path, file = f"/api/game/home/radio?{q}", f"/api/game/home/radio/file?{q}"
+        # haqiqiy MP3 freymlari (128 kbit/s, 44.1 kHz): tekshiruv ham ishlaydi
+        song = (b"\xff\xfb\x90\x00" + bytes(413)) * 4
+        env = {k: v for k, v in os.environ.items() if k != "SEVGI_RADIO_DIR"}
+        for extra in ({}, {"SEVGI_RADIO_DIR": ""}):
+            with patch.dict(os.environ, {**env, **extra}, clear=True):
+                self.assertEqual(self.c.get(path, headers=self.h(42)).status_code, 200)
+        with patch.dict(os.environ, env, clear=True):
+            r = self.c.post(file + "&name=qoshiq.mp3", content=song, headers=self.h(43))
+            self.assertEqual(r.status_code, 200, r.text)
+            uid = r.json()["songs"][0]["uid"]
+            self.assertEqual(r.json()["songs"][0]["title"], "qoshiq")
+            self.assertEqual(len(self.fake.radio_songs), 1)
+            for uid_ in (42, 43):
+                got = self.c.get(file + "&uid=" + uid, headers=self.h(uid_))
+                self.assertEqual((got.status_code, got.content, got.headers["content-type"]), (200, song, "audio/mpeg"))
+                self.assertEqual(got.headers["cache-control"], "private, no-store")
+            self.assertEqual(self.c.get(file + "&uid=" + uid).status_code, 401)
+            self.assertEqual(self.c.get(file + "&uid=" + uid, headers=self.h(44)).status_code, 403)
+            # begona o'z uyi orqali ham birovning qo'shig'ini ololmaydi
+            begona = self.home(44)["home"]["id"]
+            self.assertEqual(self.c.get(f"/api/game/home/radio/file?home_id={begona}&uid={uid}", headers=self.h(44)).status_code, 404)
+            self.assertEqual(self.c.post(file + "&name=a.mp3", content=b"invalid", headers=self.h(43)).status_code, 400)
+            with patch("home_radio.HOME_LIMIT", len(song) * 2 - 1):
+                r = self.c.post(file + "&name=b.mp3", content=song, headers=self.h(42))
+                self.assertEqual(r.status_code, 400)
+                self.assertIn("100 MB", r.json()["detail"])
+            self.assertEqual(self.c.post(path + "&action=play&uid=" + uid, headers=self.h(43)).json()["uid"], uid)
+            self.assertTrue(self.c.get(path, headers=self.h(42)).json()["playing"])
+            self.assertEqual(self.c.post(path + "&action=remove&uid=" + uid, headers=self.h(43)).status_code, 403)
+            r = self.c.post(path + "&action=remove&uid=" + uid, headers=self.h(42)).json()
+            self.assertEqual((r["songs"], r["uid"], r["playing"]), ([], "0", False))
+
     def test_starter_home_free_and_once(self):
         j = self.home(42)
         self.assertTrue(j["home"]["mine"])
@@ -71,6 +134,22 @@ class HomeTests(unittest.TestCase):
         self.assertTrue(any(p["key"] == "apt-5-18" and p["owner"] for p in st["properties"]))
         self.assertEqual(st["money"], 50000 + game_economy.WELCOME_BONUS)  # kvartira bepul
         self.assertIn("mood", st["needs"])
+
+    def test_old_home_gets_suzani_without_losing_items(self):
+        old = [
+            {"id": 1, "paid": False, "kind": "sofa_big", "x": 13.0, "z": -3.9, "r": 0},
+            {"id": 2, "paid": False, "kind": "painting_registon", "x": 13.0, "z": -4.93, "r": 0},
+            {"id": 3, "paid": True, "kind": "lamp", "x": 9.8, "z": -4.2, "r": 0},
+        ]
+        f = game_home._furniture({"furniture_json": json.dumps({"items": old, "gifts": [], "next": 4})})
+        self.assertEqual([(i["id"], i["kind"]) for i in f["items"]], [(1, "sofa_big"), (2, "painting_registon"), (3, "lamp"), (4, "suzani")])
+        self.assertEqual(f["next"], 5)
+        # o'yinchi so'zanani sotsa, qayta paydo bo'lmaydi; rasmni o'zi ko'chirgan bo'lsa, tegilmaydi
+        f["items"] = [i for i in f["items"] if i["kind"] != "suzani"]
+        self.assertEqual(len(game_home._furniture({"furniture_json": json.dumps(f)})["items"]), 3)
+        old[1]["x"] = 11.0
+        g = game_home._furniture({"furniture_json": json.dumps({"items": old, "gifts": [], "next": 4})})
+        self.assertEqual(g["items"], old)
 
     def test_room_uses_inviter_home(self):
         room = self.active_room()
@@ -93,6 +172,30 @@ class HomeTests(unittest.TestCase):
         self.home(44)
         stranger = self.c.post("/api/game/home/layout", headers=self.h(44), json={"home_id": hm["id"], "items": []})
         self.assertEqual(stranger.status_code, 403)
+
+    def test_door_clearance_even_when_rotated(self):
+        hm = self.home(42)["home"]
+        plant = next(it for it in hm["items"] if it["kind"] == "plant")
+        for x, z in [(6.89, -1.42), (7.5, -5.8), (6.6, -3), (17.4, -3.15), (16, -4.4)]:
+            data = {"home_id": hm["id"], "items": [{"id": plant["id"], "x": x, "z": z, "r": 1}]}
+            r = self.c.post("/api/game/home/layout", headers=self.h(42), json=data)
+            self.assertEqual(r.status_code, 400, r.text)
+            self.assertIn("eshik", r.json()["detail"])
+        self.assertEqual(self.home(42)["home"]["items"], hm["items"])
+
+    def test_delivery_stays_in_storage_until_placed(self):
+        hm = self.home(42)["home"]
+        req = {"home_id": hm["id"], "kind": "plant", "delivery": True}
+        buy = self.c.post("/api/game/home/buy", headers=self.h(42), json=req)
+        self.assertEqual(buy.status_code, 200, buy.text)
+        item = buy.json()["item"]
+        self.assertTrue(item["stored"])
+        self.assertEqual(self.home(42)["home"]["items"][:-1], hm["items"])
+        place = {"home_id": hm["id"], "items": [{"id": item["id"], "x": 10, "z": 0, "r": 0}]}
+        self.assertEqual(self.c.post("/api/game/home/layout", headers=self.h(44), json=place).status_code, 403)
+        r = self.c.post("/api/game/home/layout", headers=self.h(42), json=place)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertNotIn("stored", self.home(42)["home"]["items"][-1])
 
     def test_buy_and_sell_furniture(self):
         hm = self.home(42)["home"]
@@ -119,6 +222,19 @@ class HomeTests(unittest.TestCase):
         self.assertEqual(self.c.post("/api/game/wardrobe", headers=self.h(42), json={"avatar": {**cur, "hairStyle": 7}, "mirror": True}).status_code, 200)
         self.assertEqual(self.c.post("/api/game/wardrobe", headers=self.h(42), json={"avatar": {**cur, "hairStyle": 7, "skin": 8}, "mirror": True}).status_code, 400)
 
+    def test_obraz_free_and_moylov_only_at_mirror(self):
+        self.home(42)
+        self.assertEqual(self.c.put("/api/game/avatar", headers=self.h(42), json={"avatar": valid_avatar()}).status_code, 200)
+        av = self.c.get("/api/game/me", headers=self.h(42)).json()["avatar"]
+        self.assertEqual((av["obraz"], av["moylov"]), (1, 1))  # eski avatarlar standart qiymat oladi
+        r = self.c.post("/api/game/wardrobe", headers=self.h(42), json={"avatar": {**av, "obraz": 3}})
+        self.assertEqual(r.status_code, 200, r.text)
+        av = r.json()["avatar"]
+        self.assertEqual(av["obraz"], 3)
+        self.assertEqual(self.c.post("/api/game/wardrobe", headers=self.h(42), json={"avatar": {**av, "obraz": 4}}).status_code, 400)
+        self.assertEqual(self.c.post("/api/game/wardrobe", headers=self.h(42), json={"avatar": {**av, "moylov": 0}}).status_code, 400)
+        self.assertEqual(self.c.post("/api/game/wardrobe", headers=self.h(42), json={"avatar": {**av, "moylov": 0}, "mirror": True}).status_code, 200)
+
     def test_shop_purchase_goes_to_wardrobe(self):
         self.home(42)
         av = valid_avatar()
@@ -129,6 +245,23 @@ class HomeTests(unittest.TestCase):
         self.assertEqual(back.status_code, 200, back.text)
         again = self.c.post("/api/game/wardrobe", headers=self.h(42), json={"avatar": {**av, "top": 9}})
         self.assertEqual(again.status_code, 200, again.text)  # sotib olingan kiyim endi shkafda
+
+    def test_cart_checkout_shared_pantry_and_access(self):
+        room = self.active_room()
+        hm = self.home(42, room)["home"]
+        b = self.home(43, room)
+        data = {"room_id": room, "home_id": hm["id"], "order": "test-order-1234", "cart":{"sabzi":2}}
+        def pay(uid):
+            return self.c.post("/api/game/shop/checkout", headers=self.h(uid), json=data)
+        self.assertEqual(pay(44).status_code, 403)
+        for _ in range(2):
+            r = pay(43)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(r.json()["money"], b["money"] - 3000)
+            self.assertEqual(r.json()["bag"], {"sabzi": 2})
+        self.assertEqual(self.home(42,room)["home"]["bag"], {})
+        self.assertEqual(self.c.post("/api/game/home/unpack",headers=self.h(43),json=data).status_code,200)
+        self.assertEqual(self.home(42,room)["home"]["stock"]["sabzi"],hm["stock"]["sabzi"]+2)
 
     def test_cook_and_eat_together(self):
         room = self.active_room()

@@ -1,10 +1,16 @@
+import { createRadio } from './radio.js';
+import { homeHands } from './hands.js';
+import { shoppingBag, produce } from './produce.js';
+import plan from './products.json' with { type: 'json' };
+import { reachPoint } from '../interiors/doors.js';
+import { blocksPath } from './passages.js';
 import * as THREE from 'three';
 import { call } from '../economy/index.js';
 import { getSession, saveAvatar } from '../net/api.js';
 import { showMenu } from '../ui/menu.js';
 import { CLOTH } from '../player/avatar/options.js';
 import { wardrobePanel, cookingGame, decorPanel } from './ui.js';
-import { KINDS, SECTIONS, STARTER, yawOf } from './catalog.js';
+import { KINDS, STARTER, yawOf } from './catalog.js';
 import { TRACKS } from './media.js';
 
 // Uy hayoti (bog'lovchi): server (mebel, shkaf, oshxona, sovg'a, selfi), sherik bilan sinxron
@@ -14,6 +20,7 @@ const APT = 'apt-5-18';
 const CUDDLE_GAP = 0.27; // divanda bir-biriga yaqinlashish (m)
 
 export function createHomeLife({ economy, interiors, player, coop, hud, tod, renderer, camera, postfx, fade, getAvatar, getMyAvatar, previewAvatar, setMyAvatar, quality, canvas }) {
+  const hands=homeHands(player,getAvatar,coop,()=>interiors.inside==='home');
   const online = () => !!getSession() && !getSession().offline;
   const roomId = () => coop?.roomId || '';
   const myId = () => getSession()?.chatId || 0;
@@ -25,6 +32,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   let api = null; // home/index.js api (interyer qurilgach)
   const ensureApi = () => (api ??= interiors.ctxOf('home').home);
 
+  const radio=createRadio({context:ensureApi,home:()=>home,room:roomId,fail,hud});
   // ---------------------------------------------------------------- server
   async function refresh() {
     ensureApi();
@@ -35,6 +43,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     try {
       const d = await call(`/api/game/home?room=${encodeURIComponent(roomId())}`);
       home = d.home;
+      api.anchors.setStock(home.stock);
       wardrobe = d.wardrobe;
       giftInv = d.gift_inventory || {};
       catalog = d.catalog;
@@ -70,6 +79,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   function onHome(d) {
     ensureApi();
     if (!d) return;
+    if (d.k === 'hand')return hands.receive(d);
     if (d.k === 's' || d.k === 'full') api.receive(d.p);
     else if (d.k === 'tod' && Number.isFinite(d.h)) tod.setHour(d.h);
     else if (d.k === 'photo') refreshPhotos();
@@ -77,7 +87,16 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   function onServer(m) {
     ensureApi();
     if (m.t !== 'home') return false;
-    if (m.ev === 'layout') api.furniture.setItems(m.items).then(() => api.setGifts(home?.gifts || []));
+    if (m.ev === 'radio')radio.sync().catch(fail);
+    else if (m.ev === 'layout') {
+      if(home)home.items=m.items;
+      api.furniture.setItems(m.items).then(() => api.setGifts(home?.gifts || []));
+    }
+    else if (m.ev === 'stock') {
+      if(home)home.stock=m.stock;
+      api.anchors.setStock(m.stock);
+      partnerBag=!!m.carrying;
+    }
     else if (m.ev === 'dish') api.setDish(m.dish);
     else if (m.ev === 'gift') {
       if (home) home.gifts = m.gifts;
@@ -195,16 +214,112 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     const o = interiors.toWorld('home', { x: 0, y: 0, z: 0 });
     return [w.x - o.x, w.z - o.z];
   };
+  const bagMesh=shoppingBag(),partnerMesh=shoppingBag();
+  let partnerBag=false, fridgeReach=0;
+  const hasBag=()=>Object.keys(home?.bag||{}).length>0;
+  let cart={},order=null,pick=null,paying=false;
+  const total=()=>Object.entries(cart).reduce((sum,[key,n])=>sum+n*plan.goods[key][1],0);
+  function changeCart(key,n) {
+    const count=(cart[key]||0)+n;
+    if(count)cart[key]=count;
+    else delete cart[key];
+    order=null;
+    hud.toast('Savat · '+economy.fmt(total()),1700);
+  }
+  async function store(command,target) {
+    if(paying||pick)return;
+    const [action,key]=command.split(':');
+    const where=interiors.inside;
+    try {
+      if(action==='goods' && where==='market'){
+        const [label,price]=plan.goods[key];
+        const n=cart[key]||0;
+        const act=await showMenu({title:label,note:economy.fmt(price)+' · Savatda '+n+' dona',items:[
+          {label:'Savatga olish',value:'add',disabled:n>=20||Object.values(cart).reduce((a,b)=>a+b,0)>=50},
+          {label:'Javonga qaytarish',value:'remove',disabled:!n}
+        ]});
+        if(interiors.inside!==where)return;
+        if(act==='remove')changeCart(key,-1);
+        if(act==='add'){
+          const object=produce(key);
+          object.position.copy(target);
+          interiors.activeScene().add(object);
+          pick={object,key,target,t:0,start:player.state.position.clone()};
+        }
+        return;
+      }
+      if(action==='checkout' && where==='market'){
+        const items=Object.entries(cart).map(([k,n])=>({label:plan.goods[k][0]+' × '+n,sub:economy.fmt(n*plan.goods[k][1]),value:k,disabled:true}));
+        if(!items.length)return hud.toast('Savat bo‘sh',1800);
+        items.push({label:'To‘lash',value:'pay',disabled:!online()||!home});
+        const note='Jami '+economy.fmt(total())+(!online()?' · To‘lov uchun server kerak':'');
+        if(await showMenu({title:'Kassa',items,note})!=='pay'||paying||where!==interiors.inside)return;
+        paying=true;
+        order??=crypto.randomUUID();
+        const d=await call('/api/game/shop/checkout',{method:'POST',body:{home_id:home.id,room_id:roomId()||null,order,cart}});
+        updateStock(d);
+        cart={};
+        order=null;
+        hud.toast('Xarid tayyor. Uyda paketni muzlatkichga joylang.',3300);
+      }else if(action==='furniture'&&where==='mall'){
+        const f=catalog?.furniture?.[key];
+        if(!f||!home)return hud.toast('Mebel xaridi uchun server kerak',2200);
+        const act=await showMenu({title:f.label,note:'Xarid uy omboriga yetkaziladi',items:[
+          {label:'Sotib olish',sub:economy.fmt(f.price),value:'yes',disabled:f.price>economy.state.money||!home.editable}
+        ]});
+        if(act!=='yes'||paying||where!==interiors.inside)return;
+        paying=true;
+        const d=await call('/api/game/home/buy',{method:'POST',body:{home_id:home.id,kind:key,delivery:true,room_id:roomId()||null}});
+        economy.apply?.({money:d.money,needs:d.needs});
+        Object.assign(home,{items:d.items,level:d.level,comfort:d.comfort});
+        hud.toast(f.label+' uyga yetkazildi · Bezash → Omborim',3300);
+      }
+    } catch(e){fail(e)} finally{paying=false}
+  }
+  function updateStock(d){
+    Object.assign(home,{stock:d.stock,bag:d.bag});
+    api.anchors.setStock(d.stock);
+    economy.apply?.({money:d.money});
+  }
+  function carry(mesh,who,show){
+    const hand=who?.alive?.b('LeftHand');
+    mesh.visible=!!(hand && show && who.root.visible);
+    if(!mesh.visible)return;
+    const scene=interiors.activeScene();
+    if(mesh.parent!==scene)scene.add(mesh);
+    hand.getWorldPosition(mesh.position);
+    mesh.rotation.y=who.root.rotation.y;
+  }
   async function cook(together = false) {
-    if (!online()) return hud.toast("Ovqat pishirish server bilan ishlaydi: o'yinni Telegram'dan oching", 3500);
+    if(api.state.fridge)return;
+    fridgeReach=.75;
+    await new Promise(r=>setTimeout(r,240));
     api.apply({ fridge: true });
+    await new Promise(r=>setTimeout(r,480));
+    const stock=home?.stock || plan.initial;
     const dishes = catalog?.dishes || {};
+    const entries=Object.entries(dishes).map(([k,d])=>{
+      const recipe=Object.entries(d.recipe);
+      const missing=recipe.find(([key,n])=>(stock[key]||0)<n);
+      const sub=missing ? plan.goods[missing[0]][0]+" yetishmaydi, do'kondan oling" :
+        recipe.map(([key,n])=>plan.goods[key][0]+' '+n).join(', ');
+      return {label:d.label,sub,value:k,disabled:!!missing};
+    });
+    if(hasBag())entries.unshift({label:'Paketni muzlatkichga joylash',value:'unpack'});
+    const list=Object.entries(stock).filter(([,n])=>n).map(([k,n])=>plan.goods[k][0]+' × '+n);
     const v = await showMenu({
-      title: '🧊 Muzlatgich',
-      note: `Masalliqlar narxi · hisob: ${economy.fmt(economy.state.money)} · to'qlik ${economy.state.needs.hunger}%`,
-      items: Object.entries(dishes).map(([k, d]) => ({ label: `🍲 ${d.label}`, sub: `masalliq ${economy.fmt(d.cost)}`, value: k, disabled: d.cost > economy.state.money })),
+      title: 'Muzlatkich',
+      note: (list.join(' · ')||"Muzlatkich bo'sh")+(online()?'':" · Oflayn ko‘rish. Pishirish uchun lokal server kerak."),
+      items: entries,
     });
     api.apply({ fridge: false });
+    if(v==='unpack'){
+      try {
+        updateStock(await call('/api/game/home/unpack',{method:'POST',body:{home_id:home.id,room_id:roomId()||null}}));
+        hud.toast('Mahsulotlar joylandi',2200);
+      } catch(e){fail(e)}
+      return;
+    }
     if (!v) return;
     try {
       const st = await call('/api/game/home/cook/start', { method: 'POST', body: { dish: v, room_id: roomId() } });
@@ -220,6 +335,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
       }
       const d = await call('/api/game/home/cook/finish', { method: 'POST', body: { quality: q, together: with2, room_id: roomId() } });
       api.apply({ cooking: null });
+      updateStock(d);
       api.setDish(d.dish);
       hud.toast(`🍽 ${d.dish.label} tayyor (${Math.round(d.dish.quality * 100)}%)! Stolga qo'yildi — 2 porsiya`, 3500);
     } catch (e) {
@@ -232,6 +348,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
       const d = await call('/api/game/home/eat', { method: 'POST', body: { room_id: roomId() } });
       economy.apply?.({ needs: d.needs });
       api.setDish(d.dish);
+      getAvatar()?.gesture?.('eat');
       hud.toast(`😋 ${d.label} — yoqimli ishtaha! To'qlik ${d.needs.hunger}%`, 3000);
     } catch (e) {
       fail(e);
@@ -249,6 +366,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     try {
       const d = online() ? await call('/api/game/home/act', { method: 'POST', body: { kind: 'tea', together: !!together, room_id: roomId() } }) : null;
       if (d) economy.apply?.({ needs: d.needs });
+      getAvatar()?.gesture?.('tea');
       api.setTea(Math.max(0, api.state.tea - 1));
       hud.toast(d ? `🍵 Mazali choy! Kayfiyat ${d.needs.mood}%${together ? ' 💞' : ''}` : '🍵 Mazali choy!', 2800);
     } catch (e) {
@@ -330,6 +448,8 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   }
 
   async function music() {
+    if(online() && await radio.menu())return;
+    if(api.state.music>=0)return api.apply({music:-1});
     const v = await showMenu({ title: '🎵 Musiqa markazi', note: "Kuylar o'yin uchun yaratilgan (litsenziya muammosi yo'q)", items: TRACKS.map((t, i) => ({ label: `♪ ${t.label}`, sub: t.sub, value: String(i) })) });
     if (v == null) return;
     api.apply({ music: Number(v) });
@@ -392,6 +512,25 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     it.z = THREE.MathUtils.clamp(it.z, z0 + hz, z1 - hz);
     return it;
   }
+  /** Yangi olingan buyum joyi: devorga osiladigani — bo'sh devorga, qolgani xona o'rtasiga */
+  const DEVOR = {
+    living: [[11.2, 4], [17, 4], [10.4, 0], [13.4, 4], [14.4, 0]],
+    bed: [[-9.2, 6], [-8.4, 6]],
+    hall: [[6.6, 4], [8.4, 4]],
+  };
+  function yangiJoy(kind) {
+    const [x0, x1, z0, z1] = api.rooms[decor.room];
+    if (!KINDS[kind].wall) return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: 0 };
+    const osilgan = api.furniture.list.filter((i) => KINDS[i.kind]?.wall);
+    let eng = null;
+    for (const [q, r] of DEVOR[decor.room]) {
+      const n = r === 6 ? { x: x1 - 0.07, z: q, r } : { x: q, z: r === 4 ? z1 - 0.07 : z0 + 0.07, r };
+      const d = Math.min(9, ...osilgan.map((i) => Math.hypot(i.x - n.x, i.z - n.z)));
+      if (!eng || d > eng.d + 0.01) eng = { d, n };
+      if (d > 2) break;
+    }
+    return eng.n;
+  }
   let selBox = null;
   function select(id) {
     decor.sel = id;
@@ -406,7 +545,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     }
     decor.ui.setSelected(obj ? KINDS[api.furniture.list.find((x) => x.id === id).kind].label : null);
   }
-  function pick(ev) {
+  function pickFurniture(ev) {
     const r = canvas.getBoundingClientRect();
     ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
@@ -420,7 +559,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   }
   function onDown(ev) {
     if (!decor || ev.target !== canvas) return;
-    pick(ev);
+    pickFurniture(ev);
     const objs = api.furniture.entries().filter((e) => e.obj).map((e) => e.obj);
     const hits = raycaster.intersectObjects(objs, true);
     let id = null;
@@ -435,7 +574,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   }
   function onMove(ev) {
     if (!decor?.drag || decor.sel == null) return;
-    pick(ev);
+    pickFurniture(ev);
     const p = floorPoint();
     if (!p) return;
     const it = { ...api.furniture.list.find((x) => x.id === decor.sel) };
@@ -468,7 +607,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   }
   async function exitDecor(save) {
     if (!decor) return;
-    if (save && decor.dirty) await saveLayout();
+    if (save && decor.dirty) { if (!await saveLayout()) return; }
     else if (decor.dirty) await refresh();
     canvas.removeEventListener('pointerdown', onDown, true);
     removeEventListener('pointermove', onMove, true);
@@ -480,15 +619,23 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     player.setEnabled(true);
   }
   async function saveLayout() {
+    const blocked = api.furniture.list.find(blocksPath);
+    if (blocked) {
+      select(blocked.id);
+      hud.toast(KINDS[blocked.kind].label + " eshik yo'lini to'smoqda. Boshqa joy tanlang.", 3500);
+      return false;
+    }
     if (!online()) {
       hud.toast("Server bilan aloqa yo'q: joylashuv faqat shu safar", 2500);
-      return;
+      return true;
     }
     try {
       const items = api.furniture.list.map(({ id, x, z, r }) => ({ id, x, z, r }));
-      await call('/api/game/home/layout', { method: 'POST', body: { home_id: home.id, items, room_id: roomId() || null } });
+      const saved=await call('/api/game/home/layout', { method: 'POST', body: { home_id: home.id, items, room_id: roomId() || null } });
+      home.items=saved.items;
       decor.dirty = false;
       hud.toast('✔ Joylashuv saqlandi (sherigingizda ham)', 2500);
+      return true;
     } catch (e) {
       fail(e);
     }
@@ -517,7 +664,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
       const ok = await showMenu({ title: `${KINDS[it.kind].label}ni sotish`, note: it.paid ? `Qaytadigan pul: ${economy.fmt(Math.floor(price / 2))}` : "Boshlang'ich (bepul) mebel: pul qaytmaydi", items: [{ label: '🗑 Ha, sotish', value: 'y' }] });
       if (ok !== 'y') return;
       try {
-        if (decor.dirty) await saveLayout();
+        if (decor.dirty && !await saveLayout()) return;
         const d = await call('/api/game/home/sell', { method: 'POST', body: { home_id: home.id, item_id: it.id, room_id: roomId() || null } });
         economy.apply?.({ money: d.money });
         Object.assign(home, { items: d.items, level: d.level, comfort: d.comfort });
@@ -527,25 +674,17 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
       } catch (e) {
         fail(e);
       }
-    } else if (a === 'buy') {
-      if (!online()) return hud.toast('Xarid server bilan ishlaydi', 2500);
-      const sec = await showMenu({ title: '➕ Mebel katalogi', note: `Hisob: ${economy.fmt(economy.state.money)}`, items: SECTIONS.map(([k, l]) => ({ label: l, value: k })) });
-      if (!sec) return;
-      const list = Object.entries(catalog?.furniture || {}).filter(([, f]) => f.cat === sec);
-      const kind = await showMenu({ title: SECTIONS.find((s) => s[0] === sec)[1], note: 'Yangi mebel kayfiyatga bonus beradi', items: list.map(([k, f]) => ({ label: f.label, sub: `${economy.fmt(f.price)} · qulaylik +${f.comfort}`, value: k, disabled: f.price > economy.state.money })) });
-      if (!kind) return;
-      try {
-        if (decor.dirty) await saveLayout();
-        const [x0, x1, z0, z1] = api.rooms[decor.room];
-        const d = await call('/api/game/home/buy', { method: 'POST', body: { home_id: home.id, kind, x: (x0 + x1) / 2, z: (z0 + z1) / 2, room_id: roomId() || null } });
-        economy.apply?.({ money: d.money, needs: d.needs });
-        Object.assign(home, { items: d.items, level: d.level, comfort: d.comfort });
-        await api.furniture.setItems(d.items);
-        select(d.item.id);
-        hud.toast(`🎉 ${catalog.furniture[kind].label} sotib olindi · uy darajasi ${d.level}/5`, 3000);
-      } catch (e) {
-        fail(e);
-      }
+    } else if (a === 'storage') {
+      const placed=new Set(api.furniture.list.map(i=>i.id));
+      const stock=(home?.items||[]).filter(i=>i.stored && !placed.has(i.id));
+      if(!stock.length)return hud.toast("Ombor bo‘sh. Navro‘zning 2-qavatida mebel do‘koni bor.",3200);
+      const id=await showMenu({title:'Omborim',note:'Xonaga joylash uchun tanlang',items:stock.map(i=>({label:KINDS[i.kind].label,value:String(i.id)}))});
+      const item=stock.find(i=>String(i.id)===id);
+      if(!item||!decor)return;
+      const placedItem={...item,...yangiJoy(item.kind),stored:false};
+      await api.furniture.setItems([...api.furniture.list,placedItem]);
+      select(item.id);
+      decor.dirty=true;
     }
   }
 
@@ -557,6 +696,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   const seatCode = () => interiors.actionCode();
   let cuddleW = 0;
   let cuddleDir = 1;
+  let yostiqKalit = '';
   let pCuddleW = 0;
   let movieT = 0;
 
@@ -731,18 +871,84 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   function applyMyPose(character, dt) {
     const on = coop?.action?.name === 'cuddle';
     cuddleW += ((on ? 1 : 0) - cuddleW) * Math.min(1, dt * 4);
-    character.applyCuddle?.(cuddleW, cuddleDir);
+    character.applyCuddle?.(cuddleW, cuddleDir, coop?.partner?.character);
+  }
+  /** Yotgan yoki quchoqlashgan odam tanasiga kiradigan bezak yostiqlar olib qo'yiladi */
+  function yostiqlar() {
+    const band = [mySeat(), partnerSeat()?.seat].filter(Boolean);
+    const quchoq = cuddleW > 0.2 || pCuddleW > 0.2;
+    const kalit = `${quchoq}|${band.filter((s) => s.lie).map((s) => s.key).join()}|${api.furniture.entries().length}`;
+    if (kalit === yostiqKalit) return;
+    yostiqKalit = kalit;
+    for (const e of api.furniture.entries()) {
+      const yotgan = band.some((s) => s.lie && String(s.key).startsWith(`f${e.data.id}:`));
+      e.obj?.traverse((o) => {
+        if (o.name === 'yostiq') o.visible = !quchoq && !yotgan;
+        else if (o.name === 'boshYostiq') o.visible = yotgan;
+      });
+    }
+    const yon = band.filter((s) => s.bed).map((s) => s.side);
+    for (const o of api.karavotYostiq) o.visible = o.userData.q ? yon.includes(o.userData.q) === !!o.userData.ez : !yon.length;
+  }
+  /** Karavotda kimdir yotsa, yopinchiq uning ustiga yopiladi. Poza o'zgarganda biroz vaqt qayta hisoblanadi, keyin tinch turadi */
+  let yopKalit = '';
+  let yopT = 0;
+  function yopinchiqYop(dt) {
+    const odam = [];
+    const men = getAvatar(), u = coop?.partner?.character;
+    if (mySeat()?.bed && men?.karavotda) odam.push(men);
+    if (partnerSeat()?.seat?.bed && u?.karavotda && u.root.visible) odam.push(u);
+    const { bosh, yotgan } = api.yopinchiq;
+    bosh.visible = !odam.length;
+    yotgan.visible = !!odam.length;
+    const kalit = odam.map((c) => `${c.gender}${c.root.position.x.toFixed(2)}`).join();
+    if (kalit !== yopKalit) {
+      yopKalit = kalit;
+      yopT = 0.6;
+    }
+    if (!odam.length || yopT <= 0) return;
+    yopT -= dt;
+    for (const c of odam) c.root.updateMatrixWorld(true);
+    yotgan.userData.yop(odam.map((c) => ({ alive: c.alive, yubka: !!c.yubkada?.() })));
   }
   /** Sherik pozasi (coop chaqiradi): kod oxirida |cuddle */
   function partnerPose(character, code, dt) {
     const on = String(code).endsWith('|cuddle');
     pCuddleW += ((on ? 1 : 0) - pCuddleW) * Math.min(1, dt * 4);
-    if (pCuddleW > 0.01) character.applyCuddle?.(pCuddleW, -cuddleDir);
+    if (pCuddleW > 0.01) character.applyCuddle?.(pCuddleW, -cuddleDir, getAvatar());
   }
 
   // ---------------------------------------------------------------- har kadr
   function update(dt) {
     if (!api) return;
+    hands.update(dt);
+    if(online()&&home)radio.update(dt,atHome());
+    carry(bagMesh,getAvatar(),hasBag() || (interiors.inside==='market' && Object.keys(cart).length>0));
+    if(pick){
+      const a=getAvatar(),p=player.state.position;
+      const t=Math.min(1,pick.t+=dt/.86);
+      if(pick.start.distanceTo(p)>.31 || interiors.inside!=='market'){
+        pick.object.removeFromParent();
+        pick=null;
+      }else{
+        const item=pick.object;
+        const dest=bagMesh.visible?bagMesh.position.clone():a.alive?.b('LeftHand')?.getWorldPosition(new THREE.Vector3())||p.clone();
+        const s=THREE.MathUtils.smoothstep(t,.22,.94);
+        item.position.copy(pick.target).lerp(dest,s);
+        item.position.y+=Math.sin(s*Math.PI)*.26;
+        reachPoint(a,item.position,Math.min(1,t*5,(1-t)*8),'Right');
+        if(t>=1){
+          item.removeFromParent();
+          changeCart(pick.key,1);
+          pick=null;
+        }
+      }
+    }
+    carry(partnerMesh,coop?.partner?.character,partnerBag && coop?.partnerOnline);
+    if(fridgeReach>0){
+      fridgeReach=Math.max(0,fridgeReach-dt);
+      reachPoint(getAvatar(),api.anchors.fridgeHandle.getWorldPosition(_v),Math.sin(Math.PI*fridgeReach/.75));
+    }
     if (kettleT > 0) {
       kettleT -= dt;
       if (kettleT <= 0) {
@@ -752,6 +958,8 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
       }
     }
     if (coop?.action?.name === 'movie') movieT += dt;
+    yostiqlar();
+    yopinchiqYop(dt);
     // sherik qaytib kirsa — mezbon uy holatini to'liq yuboradi
     const po = !!coop?.partnerOnline;
     if (po && !partnerWasOnline && coop.room?.role === 'inviter') coop.sendHome({ k: 'full', p: { ...api.state, cooking: api.state.cooking } });
@@ -762,6 +970,8 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   function bindActions() {
     ensureApi();
     Object.assign(api.actions, {
+      hand:hands.begin,
+      radio,
       wardrobe: wardrobe_,
       mirror,
       cook: () => cook(false),
@@ -795,12 +1005,17 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     updateCamera,
     applyMyPose,
     partnerPose,
+    store,
+    radio,
+    hands,
     giftShop,
     enterDecor,
     /** Test va hujjat skrinshotlari uchun qo'zg'almas kamera (uy lokal koordinatalarida); null — o'chirish */
     debugView(pos, look) {
       camMode = pos ? { kind: 'decor', t: 0, pos: worldOf(pos), look: worldOf(look) } : null;
     },
+    /** Ko'zgu, selfi, manzara: kamera boshqa joyda, taklif tugmasi kadrni bezovta qilmasin */
+    get cameraBusy() { return !!camMode; },
     get decorActive() { return !!decor; },
     /** balkonda (ochiq havo) — ko'cha shovqini kuchliroq eshitiladi */
     openAir() {

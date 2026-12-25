@@ -31,7 +31,7 @@ messenger_log = []
 
 async def messenger_send(chat_id, data):
     messenger_log.append((chat_id, data))
-    print(f"[messenjer → {chat_id}] {data}")
+    print(f"[messenjer → {chat_id}] {data.get('type')}")
 
 
 game_api.set_messenger_sender(messenger_send)
@@ -40,9 +40,9 @@ bot_log = []
 
 async def bot_send(chat_id, text, markup):
     """Bot xabarlari (haqiqiy Telegram'ga yuborilmaydi): tugmalar bilan yoziladi"""
-    rows = [[{"text": b.text, "web_app": b.web_app.url if b.web_app else None, "url": b.url} for b in row] for row in (markup.inline_keyboard if markup else [])]
+    rows = [[{"text": b.text, "web_app": b.web_app.url if b.web_app else None, "url": b.url, "callback": b.callback_data} for b in row] for row in (markup.inline_keyboard if markup else [])]
     bot_log.append({"to": chat_id, "text": text, "buttons": rows})
-    print(f"[bot → {chat_id}] {text!r} {rows}")
+    print(f"[bot → {chat_id}] {len(text)} belgi, {len(rows)} qator tugma")  # parol logga yozilmaydi
     return True
 
 
@@ -50,7 +50,7 @@ game_api._bot_send = bot_send
 game_api._bot_username = os.environ.get("BOT_USERNAME")  # dev: getMe yo'q
 
 app = FastAPI(title="Sevgi Shahri DEV")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(game_api.router)
 app.include_router(game_economy.router)
 app.include_router(game_home.router)
@@ -80,6 +80,17 @@ async def get_bot_log():
 @app.get("/api/dev/messenger_log")
 async def get_log():
     return [{"to": c, "data": d} for c, d in messenger_log]
+
+
+class DevSid(BaseModel):
+    chat_id: int
+    sid: str
+
+
+@app.post("/api/dev/men_emas")
+async def dev_men_emas(d: DevSid):
+    """Botdagi "Bu men emas" tugmasi bosilgandek"""
+    return {"ok": await game_api.men_emas(d.sid, d.chat_id)}
 
 
 class DevMoney(BaseModel):

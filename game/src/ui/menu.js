@@ -3,7 +3,7 @@
 
 let current = null;
 
-export function showMenu({ title, note = '', items, cancel = 'Yopish', columns = 1 }) {
+export function showMenu({ title, note = '', items, cancel = 'Yopish', columns = 1, keyboard = false }) {
   current?.close(null);
   const root = document.getElementById('hud');
   const el = document.createElement('div');
@@ -34,6 +34,10 @@ export function showMenu({ title, note = '', items, cancel = 'Yopish', columns =
     };
     const onKey = (e) => {
       if (e.code === 'Escape') close(null);
+      if (keyboard && !e.repeat) {
+        const choice = items.find(it => it.key === e.code && !it.disabled);
+        if (choice) { e.preventDefault(); close(choice.value); }
+      }
     };
     addEventListener('keydown', onKey);
     el.addEventListener('click', (e) => {

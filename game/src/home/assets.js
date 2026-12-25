@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadPbr, applyPbr } from '../world/city/pbr.js';
+import { sirt, chok, shisha } from '../core/sirt.js';
 
 // Uy assetlari: Poly Haven (CC0) mebel modellari va PBR teksturalar (parket, kafel, marmar,
 // suvoq, baxmal, zig'ir, jun gilam, oshxona yog'ochi). Hammasi faqat uyga birinchi kirganda,
@@ -22,7 +23,10 @@ export function loadModel(name) {
           o.receiveShadow = true;
           const m = o.material;
           m.envMapIntensity = 0.9;
-          if (m.transparent && /glass/i.test(m.name)) m.depthWrite = false;
+          // soat oynasi: transmission butun sahnani ikkinchi marta chizdiradi — oddiy shaffoflik yetadi
+          if (m.transmission > 0) Object.assign(m, { transmission: 0, transparent: true, opacity: 0.12, depthWrite: false });
+          // ramka oynasi: teksturasida alfa yo'q, qop-qora bo'lib rasmni yopardi
+          if (m.transparent && /glass/i.test(m.name)) Object.assign(m, { map: null, metalnessMap: null, roughnessMap: null, metalness: 0, roughness: 0.08, opacity: 0.1, depthWrite: false });
         });
         return root;
       }),
@@ -35,6 +39,54 @@ export function loadModel(name) {
 export async function instance(name) {
   const t = await loadModel(name);
   return t.clone(true);
+}
+
+/** Oq marmar: mayin kulrang tomirlar (50) */
+function marmarTex() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#efebe4';
+  g.fillRect(0, 0, 512, 512);
+  let s = 5;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 26; i++) {
+    g.strokeStyle = `rgba(${150 + r() * 30},${138 + r() * 20},${124 + r() * 20},${0.06 + r() * 0.2})`;
+    g.lineWidth = 0.6 + r() * (i < 6 ? 7 : 1.6);
+    g.filter = i < 6 ? 'blur(5px)' : 'blur(0.6px)';
+    let [x, y] = [r() * 512, r() * 512];
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let k = 0; k < 14; k++) g.lineTo((x += 14 + r() * 34), (y += (r() - 0.35) * 46));
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+
+/** Balkon poli: 0.4 m li pishiq loy plitka, choklari bilan (52) */
+function koshinTex([R, G, B] = [178, 136, 106], chok = '#6e5a4a') {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = chok;
+  g.fillRect(0, 0, 512, 512);
+  let s = 11;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+    const k = 0.94 + r() * 0.1;
+    g.fillStyle = `rgb(${(R * k) | 0},${(G * k) | 0},${(B * k) | 0})`;
+    g.fillRect(i * 256 + 3, j * 256 + 3, 250, 250);
+    for (let n = 0; n < 1500; n++) { g.fillStyle = r() < 0.5 ? 'rgba(80,50,34,.09)' : 'rgba(255,230,205,.08)'; g.fillRect(i * 256 + 3 + r() * 246, j * 256 + 3 + r() * 246, 1 + r() * 5, 1 + r() * 3); }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
 }
 
 let mats = null;
@@ -52,7 +104,7 @@ export function homeMaterials(quality) {
     velvet: std({ color: '#3f5f70', roughness: 0.9 }),
     linen: std({ color: '#f1ece2', roughness: 0.95 }),
     blanket: std({ color: '#9a3b3b', roughness: 0.95 }),
-    curtain: std({ color: '#d9c7a6', roughness: 0.95, side: THREE.DoubleSide }),
+    curtain: std({ color: '#b59676', roughness: 0.95, side: THREE.DoubleSide }),
     kitchenWood: std({ color: '#c09a6e', roughness: 0.55 }),
     cabinetWhite: std({ color: '#f3f1ec', roughness: 0.35 }),
     steel: std({ color: '#c8ccd0', metalness: 0.9, roughness: 0.28 }),
@@ -62,6 +114,11 @@ export function homeMaterials(quality) {
     rail: std({ color: '#3a3d42', metalness: 0.8, roughness: 0.35 }),
     balconyFloor: std({ color: '#9a958c', roughness: 0.9 }),
     woodDark: std({ color: '#5e4330', roughness: 0.55 }),
+    qoraRom: std({ color: '#17181a', metalness: 0.5, roughness: 0.42 }),
+    karniz: std({ color: '#f6efe2', roughness: 0.7 }),
+    tyul: std({ color: '#fffaf0', roughness: 1, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false }),
+    plitkaBalkon: std({ color: '#b98a68', roughness: 0.6 }),
+    led: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.9, 1.1) }),
     lampShade: new THREE.MeshStandardMaterial({ color: '#fff3dc', emissive: new THREE.Color('#ffd9a0'), emissiveIntensity: 1.2, roughness: 1, side: THREE.DoubleSide }),
     bulb: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.8, 1.2) }),
     shadow: null, // kontakt soyasi (pastda)
@@ -83,16 +140,29 @@ export function homeMaterials(quality) {
     loadPbr(name, quality)
       .then((s) => applyPbr(mat, s, opts))
       .catch((e) => console.warn('[uy] tekstura', name, e));
-  set('rectangular_parquet', mats.parquet, { repeat: 1, color: '#ffffff' });
-  set('floor_tiles_06', mats.tile, { repeat: 1, color: '#ffffff' });
-  set('marble_01', mats.marble, { repeat: 1, color: '#ffffff' });
-  set('plastered_wall_04', mats.wall, { repeat: 0.8, color: '#fbf3e6', normalScale: 0.6 });
+  // 48: archa parket, 1.13 × 1.37 m bo'lak (UV: 1.6 m = 1)
+  set('a5/parket', mats.parquet, { repeat: [1.6 / 1.13, 1.6 / 1.37], color: '#b9aa94' });
+  mats.tile.map = koshinTex([232, 228, 218], '#b9b2a4');
+  mats.tile.color.set('#ffffff');
+  mats.marble.map = marmarTex();
+  mats.plitkaBalkon.map = koshinTex();
+  mats.plitkaBalkon.color.set('#ffffff');
+  // Oqartirilgan suvoq. Eski albedo tasviridagi iflos dog'lar ko'rinmaydi.
+  mats.wall.color.set('#f6efe5');
   set('plastered_wall_04', mats.wallAccent, { repeat: 0.8, color: '#a9c1b3', normalScale: 0.6 });
   set('velour_velvet', mats.velvet, { repeat: 2, color: '#6f93a8' });
   set('rough_linen', mats.linen, { repeat: 2, color: '#ffffff' });
   set('rough_linen', mats.blanket, { repeat: 2, color: '#c25252' });
-  set('rough_linen', mats.curtain, { repeat: 1.5, color: '#efe0c2' });
   set('kitchen_wood', mats.kitchenWood, { repeat: 1, color: '#ffffff' });
+  chok(mats.tile, 2.2); chok(mats.plitkaBalkon, 2.2);
+  sirt(mats.tile, 'boyoq', { kuch: 0.14, rang: 0.06, gad: 1 });
+  sirt(mats.marble, 'boyoq', { kuch: 0.05, rang: 0.04, gad: 0.8 });
+  for (const k of ['wall', 'wallAccent']) sirt(mats[k], 'suvoq', { kuch: 0.34, rang: 0.06, gad: 0.2 });
+  sirt(mats.cabinetWhite, 'boyoq', { kuch: 0.12, rang: 0.05, gad: 0.7 });
+  for (const k of ['steel', 'darkSteel', 'rail', 'qoraRom']) sirt(mats[k], 'metall', { kuch: 0.3, rang: 0.2, gad: 1.1 });
+  sirt(mats.curtain, 'toqima', { kuch: 0.6, rang: 0.4, gad: 0, k: 1.3 });
+  sirt(mats.woodDark, 'yogoch', { kuch: 0.5, rang: 0.7, gad: 0.6 });
+  shisha(mats.glass);
   return mats;
 }
 
@@ -260,5 +330,6 @@ export function paintingTexture(kind) {
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.flipY = false; // ramka modeli glTF UV'sida: aks holda rasm teskari turadi
   return t;
 }

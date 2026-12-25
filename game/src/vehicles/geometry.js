@@ -251,9 +251,36 @@ export function partsFor(model) {
 
 /** G'ildirak: radius 1, o'q X bo'ylab (instansiyada (1, r, r) masshtab) */
 export function wheelGeometries() {
-  const tire = new THREE.CylinderGeometry(1, 1, 0.23, 16);
-  tire.rotateZ(Math.PI / 2);
-  const rim = new THREE.CylinderGeometry(0.62, 0.62, 0.245, 10);
-  rim.rotateZ(Math.PI / 2);
+  // shina: yumaloq yelkali kesim, X o'qi atrofida
+  const kesim = [[0.5, 0.075], [0.66, 0.1], [0.84, 0.112], [0.95, 0.104], [0.99, 0.085], [1, 0.05], [1, -0.05], [0.99, -0.085], [0.95, -0.104], [0.84, -0.112], [0.66, -0.1], [0.5, -0.075]];
+  const tire = new THREE.LatheGeometry(kesim.map(([r, x]) => new THREE.Vector2(r, x)), 28);
+  tire.rotateZ(-Math.PI / 2);
+  // disk: ikki tomoni ham (o'ng va chap g'ildirak uchun), markazi biroz ichkarida; UV atlasdagi 256 px doira
+  const pos = [];
+  const uv = [];
+  const idx = [];
+  const N = 28;
+  const halqa = [[0, 0.104], [0.22, 0.106], [0.5, 0.098], [0.86, 0.106], [0.97, 0.12], [1, 0.108]];
+  for (const s of [1, -1]) {
+    const b0 = pos.length / 3;
+    for (const [r, x] of halqa)
+      for (let k = 0; k <= N; k++) {
+        const a = (k / N) * Math.PI * 2;
+        const [c, d] = [Math.cos(a) * r, Math.sin(a) * r];
+        pos.push(s * x, d, c);
+        uv.push((138 + c * 124 * -s) / 4080, (1360 - 132 - d * 124) / 2720);
+      }
+    for (let i = 0; i < halqa.length - 1; i++)
+      for (let k = 0; k < N; k++) {
+        const a = b0 + i * (N + 1) + k;
+        const b = a + N + 1;
+        idx.push(...(s > 0 ? [a, a + 1, b, a + 1, b + 1, b] : [a, b, a + 1, a + 1, b, b + 1]));
+      }
+  }
+  const rim = new THREE.BufferGeometry();
+  rim.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  rim.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  rim.setIndex(idx);
+  rim.computeVertexNormals();
   return { tire, rim };
 }

@@ -26,7 +26,7 @@ export function randomAvatar(seed, genders = ['m', 'f']) {
   const a = {
     gender,
     skin: int(0, 7),
-    hairStyle: m ? [0, 1, 2, 2, 3, 3, 4, 11, 5][int(0, 8)] : [4, 5, 6, 6, 7, 7, 8, 9, 10, 2][int(0, 9)],
+    hairStyle: m ? [0, 1, 2, 2, 3, 3, 4, 11, 6][int(0, 8)] : [4, 5, 6, 6, 7, 7, 8, 9, 10, 2][int(0, 9)],
     hairColor: r() < 0.08 ? int(6, 11) : int(0, 5),
     faceWidth: bell(),
     faceLength: bell(),
@@ -35,7 +35,7 @@ export function randomAvatar(seed, genders = ['m', 'f']) {
     weight: bell(),
     beard: m && r() < 0.45 ? int(1, 5) : 0,
     top: int(0, 15),
-    bottomType: !m && r() < 0.45 ? 'yubka' : 'shim',
+    bottomType: m ? 'shim' : ['shim', 'shim', 'yubka', 'yubka', 'koylak'][int(0, 4)],
     bottom: int(0, 15),
     shoes: int(0, 11),
     glasses: r() < 0.22 ? int(1, 3) : 0,
@@ -43,6 +43,12 @@ export function randomAvatar(seed, genders = ['m', 'f']) {
     bag: r() < 0.28 ? int(1, 3) : 0,
     doppi: m && r() < 0.12 ? 1 : 0,
     romol: !m && r() < 0.16 ? int(1, 6) : 0,
+    topStyle: int(0, m ? 3 : 2),
+    bottomStyle: int(0, 1),
+    shoeStyle: int(0, m ? 1 : 2),
+    outer: r() < 0.25 ? int(1, 2) : 0,
+    outerColor: [1, 2, 3, 4, 6, 8, 14, 15][int(0, 7)],
+    obraz: int(1, 3),
   };
   return normalizeAvatar(a);
 }

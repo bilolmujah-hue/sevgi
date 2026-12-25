@@ -1,11 +1,14 @@
-import { inTelegram, getInitData } from '../core/telegram.js';
+import { inTelegram, getInitData, getRoomParam } from '../core/telegram.js';
+import { askLogin } from '../ui/kirish.js';
 
 // Backend (FastAPI) bilan aloqa. O'yinga kirish Telegram imzolagan initData bilan:
-// server o'yin tokenini beradi. Telegram'dan tashqarida (oddiy brauzer) server bilan
-// ishlab bo'lmaydi: avatar faqat shu qurilmada (localStorage) saqlanadi va bu ochiq aytiladi.
+// server o'yin tokenini beradi. Oddiy brauzerda: taklif havolasi (?room=) + xona paroli + ism.
+// Token faqat shu xonaga tegishli, 24 soat amal qiladi va qurilmada saqlanadi (qayta ochganda parol
+// so'ralmaydi). Xonasiz brauzer: yakka o'yin, avatar faqat shu qurilmada saqlanadi.
 
 export const API_URL = import.meta.env.VITE_API_URL || 'https://sevgi-production.up.railway.app';
 const LOCAL_AVATAR = 'sevgi.avatar';
+const LOCAL_KIRISH = 'sevgi.kirish'; // {room, token} — parol saqlanmaydi
 
 let session = null; // { token, chatId, ism, avatar, offline }
 
@@ -34,10 +37,7 @@ export async function startSession() {
       return session;
     }
   }
-  if (!inTelegram) {
-    session = { offline: true, avatar: readLocal(), reason: 'telegram' };
-    return session;
-  }
+  if (!inTelegram) return (session = await browserSession());
   try {
     const r = await request('/api/game/session', { method: 'POST', body: { init_data: getInitData() } });
     if (!r.ok) {
@@ -49,6 +49,70 @@ export async function startSession() {
   } catch (e) {
     session = { offline: true, avatar: readLocal(), reason: 'network', error: "Server bilan aloqa yo'q" };
     return session;
+  }
+}
+
+const NET = "Server bilan aloqa yo'q. Qaytadan urinib ko'ring";
+const post = async (path, body) => {
+  try {
+    return await request(path, { method: 'POST', body });
+  } catch {
+    return { ok: false, status: 0, data: { detail: NET } };
+  }
+};
+
+async function browserSession() {
+  const room = getRoomParam();
+  const solo = (extra = {}) => ({ offline: true, avatar: readLocal(), reason: 'telegram', ...extra });
+  const saved = readJson(LOCAL_KIRISH);
+  let note = '';
+  if (saved?.token && (!room || saved.room === room)) {
+    let r = null;
+    try {
+      r = await request('/api/game/me', { token: saved.token });
+    } catch {}
+    if (r?.ok) return { offline: false, token: saved.token, chatId: r.data.chat_id, ism: r.data.ism, avatar: r.data.avatar, room: saved.room };
+    if (r?.status === 401) {
+      forgetRoom();
+      note = "Seans tugagan yoki bekor qilingan. Qaytadan kiring";
+      if (!room) return solo({ reason: 'xona', error: "Xona muddati tugagan. Yangi taklif kerak" });
+    } else if (!room) return solo({ reason: 'network', error: "Server bilan aloqa yo'q" });
+  }
+  if (!room) return solo();
+  const d = await askLogin(
+    {
+      async parol(parol) {
+        const r = await post('/api/game/parol/kirish', { room_id: room, parol });
+        return r.ok ? { ok: true, ...r.data } : { error: r.data?.detail || `Xato ${r.status}` };
+      },
+      async ism(ticket, kim) {
+        const r = await post('/api/game/parol/ism', { ticket, kim });
+        return r.ok ? { ok: true, data: r.data } : { error: r.data?.detail || `Xato ${r.status}`, band: r.status === 409, qayta: r.status === 403 };
+      },
+    },
+    note,
+  );
+  if (!d) return solo();
+  try {
+    localStorage.setItem(LOCAL_KIRISH, JSON.stringify({ room: d.room_id, token: d.token }));
+  } catch {}
+  return { offline: false, token: d.token, chatId: d.chat_id, ism: d.ism, avatar: d.avatar, room: d.room_id };
+}
+
+/** Saqlangan xona tokenini o'chirish (xona yopildi yoki "Bu men emas" bosildi) */
+export function forgetRoom() {
+  try {
+    localStorage.removeItem(LOCAL_KIRISH);
+  } catch {}
+}
+
+/** Token hali yaroqlimi: true | false | null (aloqa yo'q, noma'lum) */
+export async function sessionAlive() {
+  try {
+    const r = await request('/api/game/me', { token: session.token });
+    return r.ok ? true : r.status === 401 ? false : null;
+  } catch {
+    return null;
   }
 }
 
@@ -75,13 +139,14 @@ export async function saveAvatar(avatar) {
   }
 }
 
-function readLocal() {
+function readJson(key) {
   try {
-    return JSON.parse(localStorage.getItem(LOCAL_AVATAR) || 'null');
+    return JSON.parse(localStorage.getItem(key) || 'null');
   } catch {
     return null;
   }
 }
+const readLocal = () => readJson(LOCAL_AVATAR);
 
 function writeLocal(a) {
   try {

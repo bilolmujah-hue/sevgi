@@ -9,9 +9,8 @@ Mixamo (bepul, Adobe shartlari), ambientCG va Poly Haven (CC0).
 
 | Asset | Fayl (repoda) | Manba (URL) | Muallif | Litsenziya | Qo'shilgan sana |
 |---|---|---|---|---|---|
-| Michelle (personaj, vaqtincha) | `game/public/models/characters/qiz.glb` | https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf (Michelle.glb) | Mixamo (Adobe), three.js misollari orqali | Mixamo shartlari: o'yin ichida bepul ishlatish; xom faylni alohida tarqatish mumkin emas | 2026-11-29 |
-| Yigit: Ready Player Me avatari (vaqtincha) | `game/public/models/characters/yigit.glb`, `yigit_lod.glb` | https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf (readyplayer.me.glb) | Ready Player Me, three.js misollari orqali | three.js reposida alohida litsenziya ko'rsatilmagan (Ready Player Me shartlari). Faqat vaqtincha: Mixamo Remy kelganda almashtiriladi (MIXAMO.md) | 2026-11-29 |
-| Idle/Walk/Run animatsiyalari | `game/public/models/anims/base.glb` | https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf (Soldier.glb, faqat animatsiyalar) | Mixamo (Adobe), three.js misollari orqali | Mixamo shartlari (yuqoridagidek) | 2026-11-29 |
+| Walk/Run animatsiyalari | `game/public/models/anims/base.glb` | https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf (Soldier.glb, faqat yurish/yugurish) | Mixamo (Adobe), three.js misollari orqali | Mixamo shartlari: o'yin ichida bepul ishlatish; xom faylni alohida tarqatish mumkin emas | 2026-11-29 |
+| Raqs animatsiyasi | `game/public/models/anims/dance.glb` | https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf (Michelle.glb, faqat animatsiya; model ishlatilmaydi) | Mixamo (Adobe), three.js misollari orqali | Mixamo shartlari (yuqoridagidek) | 2026-11-29 |
 
 | Barg atlaslari: LeafSet010 (chinor), LeafSet004 (terak), LeafSet013 (tol), LeafSet019 (archa), LeafSet005 (akatsiya), LeafSet024 (buta), LeafSet027 (tushgan barglar) | `game/public/textures/trees/*_leaves.webp`, `game/public/textures/leaves_fallen.webp` (qayta yig'ilgan "barg to'dalari") | https://ambientcg.com/list?q=LeafSet | ambientCG (Lennart Demes) | CC0 1.0 | 2026-11-29 |
 | Yer: Grass004, Ground111, Gravel043 | `game/public/textures/ground/*.webp` | https://ambientcg.com | ambientCG | CC0 1.0 | 2026-11-29 |
@@ -27,12 +26,66 @@ Mixamo (bepul, Adobe shartlari), ambientCG va Poly Haven (CC0).
 > o'yin uchun tayyorlanadi (qayta yaratsa bo'ladi).
 
 > Xom fayllar (`game/assets-src/`) repoga qo'yilmaydi. Mixamo'dan yangi personajlar kelganda
-> (`game/assets-src/MIXAMO.md`) vaqtinchalik modellar almashtiriladi.
+> (`game/assets-src/MIXAMO.md`) ular ham shu jadvalga yoziladi.
+
+## Personajlar (6-topshiriq, A bosqich, 2026-12-24)
+
+Yigit va qiz MakeHuman tanasidan Blender 4.5 + MPFB 2.0.18 da yig'ilgan (`game/scripts/blender/`), keyin
+`npm run odam` bilan siqilgan. Fayllar: `game/public/models/odam/{m,f}/`. Tana, teri, ko'z, kiprik, qosh, tish,
+skelet va yuz morflari (`base.glb`, `lod.glb`) — MakeHuman system assets va MPFB faceunits01, CC0 1.0
+(https://static.makehumancommunity.org/assets/assetpacks.html). Soqollar, do'ppi, ro'mol, sumka, soat, telefon,
+piyola va qoshiq — loyihaniki (kodda yaratilgan). "Turish" va hamma juftlik/yeyish harakatlari ham loyihaniki.
+
+**O'zgartirishlar (CC-BY talabi):** tanaga moslab kiydirilgan, uchburchaklari kamaytirilgan, teksturasi
+kulrangga keltirilib o'yinda bo'yaladi, ba'zi qismlari olib tashlangan.
+
+| Asl nomi | Fayl | Manba | Muallif | Litsenziya |
+|---|---|---|---|---|
+| short04 | `m/soch_kirpi.glb` | http://www.makehumancommunity.org | MakeHuman jamoasi | CC0 1.0 |
+| short01 | `m/soch_qisqa.glb` | http://www.makehumancommunity.org | MakeHuman jamoasi | CC0 1.0 |
+| short02 | `m/soch_toqli.glb` | http://www.makehumancommunity.org | MakeHuman jamoasi | CC0 1.0 |
+| short03 | `m/soch_yon.glb`, `f/soch_yon.glb` | http://www.makehumancommunity.org | MakeHuman jamoasi | CC0 1.0 |
+| afro01 | `m/soch_jingalak.glb` | http://www.makehumancommunity.org | MakeHuman jamoasi | CC0 1.0 |
+| culturalibre_hair_02 | `m/soch_taroq.glb` | http://www.makehumancommunity.org/node/2892 | culturalibre | CC0 1.0 |
+| elvs_maxwell_hair | `m/soch_tik.glb` | http://www.makehumancommunity.org/node/1639 | Elvaerwyn | CC-BY |
+| long01 | `f/soch_uzun.glb` | http://www.makehumancommunity.org | MakeHuman jamoasi | CC0 1.0 |
+| ponytail01 | `f/soch_dum.glb` | http://www.makehumancommunity.org | MakeHuman jamoasi | CC0 1.0 |
+| toigo_blunt_bob_with_bangs | `f/soch_kare.glb` | http://www.makehumancommunity.org/node/1681 | MargaretToigo | CC0 1.0 |
+| rehmanpolanski_hair_bun_brown | `f/soch_tugun.glb` | http://www.makehumancommunity.org/node/2477 | RehmanPolanski | CC0 1.0 |
+| braid01 | `f/soch_orim.glb` | http://www.makehumancommunity.org | MakeHuman jamoasi | CC0 1.0 |
+| elvs_daisy_hair | `f/soch_tolqin.glb` | http://www.makehumancommunity.org/node/1859 | Elvaerwyn | CC-BY |
+| elvs_wavy_bob | `f/soch_buyra.glb` | http://www.makehumancommunity.org/node/1551 | Elvaerwyn | CC-BY |
+| elvs_crude_t-shirt_male | `m/futbolka.glb` | http://www.makehumancommunity.org/node/1416 | Elvaerwyn | CC0 1.0 |
+| elvs_male_shirt_untucked_bd1 | `m/koylak_yoqali.glb` | http://www.makehumancommunity.org/node/1800 | Elvaerwyn | CC-BY |
+| toigo_fisherman_sweater | `m/sviter.glb` | http://www.makehumancommunity.org/node/1187 | MargaretToigo | CC0 1.0 |
+| namuhekam_male_polo_shirt | `m/polo.glb` | http://www.makehumancommunity.org/node/2909 | namuhekam | CC0 1.0 |
+| punkduck_male_classic_jeans | `m/jinsi.glb` | http://www.makehumancommunity.org/node/1655 | punkduck | CC-BY |
+| mindfront_male_trousers_1 | `m/shim_klassik.glb` | http://www.makehumancommunity.org/node/746 | Mindfront | CC-BY |
+| male_casualsuit05 | `m/kurtka.glb` | http://www.makehumancommunity.org | MakeHuman jamoasi | CC0 1.0 |
+| punkduck_winter_coat | `m/palto.glb`, `f/palto.glb` | http://www.makehumancommunity.org/node/443 | punkduck | CC-BY |
+| joepal_crude_t-shirt_female | `f/futbolka.glb` | http://www.makehumancommunity.org/node/894 | Joel Palmius | CC0 1.0 |
+| mindfront_knitted_sweater_01 | `f/sviter.glb` | http://www.makehumancommunity.org/node/660 | Mindfront | CC-BY |
+| elvs_ruffle_sleeve_peasant_blouse_1 | `f/bluzka.glb` | http://www.makehumancommunity.org/node/1256 | Elvaerwyn | CC-BY |
+| punkduck_female_tight_jeans | `f/jinsi.glb` | http://www.makehumancommunity.org/node/391 | punkduck | CC-BY |
+| mindfront_female_trousers_1 | `f/shim_klassik.glb` | http://www.makehumancommunity.org/node/790 | Mindfront | CC-BY |
+| toigo_long_full_skirt | `f/yubka_uzun.glb` | http://www.makehumancommunity.org/node/1727 | MargaretToigo | CC0 1.0 |
+| punkduck_retro_polka_dot_skirt | `f/yubka_midi.glb` | http://www.makehumancommunity.org/node/780 | punkduck | CC-BY |
+| wdg_mycenaean_tunic | `f/koylak_atlas.glb` | http://www.makehumancommunity.org/node/1763 | WDG | CC0 1.0 |
+| aethelraed_flapper_dress | `f/koylak_yengil.glb` | http://www.makehumancommunity.org/node/581 | Aethelraed_Unraed | CC0 1.0 |
+| elvs_hooded_sweat_jacket1 | `f/kurtka.glb` | http://www.makehumancommunity.org/node/1450 | Elvaerwyn | CC-BY |
+| shoes05 | `m/krossovka.glb`, `f/krossovka.glb` | http://www.makehumancommunity.org | MakeHuman jamoasi | CC0 1.0 |
+| shoes04 | `m/tufli.glb` | http://www.makehumancommunity.org | MakeHuman jamoasi | CC0 1.0 |
+| toigo_ankle_boots_female | `f/etik.glb` | http://www.makehumancommunity.org/node/1738 | MargaretToigo | CC0 1.0 |
+| toigo_ballet_flats | `f/balet.glb` | http://www.makehumancommunity.org/node/1734 | MargaretToigo | CC0 1.0 |
+| toigo_round_glasses_leopard | `m/koz_dumaloq.glb`, `f/koz_dumaloq.glb` | http://www.makehumancommunity.org/node/1070 | MargaretToigo | CC0 1.0 |
+| spamrakuen_tbm_glasses_frames_01 | `m/koz_tort.glb`, `f/koz_tort.glb` | http://www.makehumancommunity.org/node/3330 | spamrakuen | CC0 1.0 |
+| frankyaye_glasses_library_male | `m/koz_quyosh.glb`, `f/koz_quyosh.glb` | http://www.makehumancommunity.org/node/153 | frankyaye | CC0 1.0 |
 
 ## Kod kutubxonalari
 
 | Kutubxona | Litsenziya |
 |---|---|
+| Blender 4.5, MPFB2 (faqat asset yig'ish; o'yinga kirmaydi) | GPL-3.0 (natijaviy modellar CC0) |
 | three.js | MIT |
 | Vite (faqat build) | MIT |
 | serve (static server) | MIT |
@@ -41,3 +94,58 @@ Mixamo (bepul, Adobe shartlari), ambientCG va Poly Haven (CC0).
 | n8ao (N8AO ambient occlusion, N8python) | ISC |
 | glTF-Transform, meshoptimizer, sharp (faqat asset quvuri) | MIT / MIT / Apache-2.0 |
 | ez-tree (daraxt geometriyasi generatori, `game/src/world/trees/eztree/`, o'zgartirilgan nusxa) | MIT, © 2024 Daniel Greenheck. Paket ichidagi teksturalar ishlatilmaydi (barglarning manbasi ko'rsatilmagan, qayin/qarag'ay po'stlog'i texturecan.com'dan) |
+
+## Microsoft Rocketbox (A2 namuna, 2026-12-24)
+
+| Asl nomi | Fayl | Manba | Muallif | Litsenziya |
+|---|---|---|---|---|
+| Male_Adult_02 (A3 yigit: bosh shakli, yuz va kiyim teksturasi o'zgartirilgan), Female_Adult_05 va harakatlar (idle_neutral_01, walk_neutral, run_neutral, sit_chair_breathe_01) | `game/public/models/rb/` | https://github.com/microsoft/Microsoft-Rocketbox | Microsoft | MIT |
+
+O'zgartirishlar: suyak nomlari o'yinga moslangan, yuz morflari 4 taga jamlangan, teksturalar WebP ga siqilgan
+(`game/scripts/blender/rocketbox.sh`, `game/scripts/rocketbox.mjs`). Litsenziya matni:
+
+```
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## A3 yigit (2026-12-24)
+
+- Yuz teksturasi: foydalanuvchi bergan portret (`game/docs/3d/namuna/yigit-yuz.jpg`, Astra) proyeksiyasi + Rocketbox terisi (MIT). Portretning o'z litsenziyasi foydalanuvchidan.
+- Soch, mo'ylov, yoqa, botinka tagi, trikotaj va jinsi to'qimasi: o'zimiz yaratgan (`game/scripts/blender/yigit/`), tashqi asset yo'q.
+
+## A5 (foydalanuvchi bergan namuna rasmlardan o'zimiz qurganlar)
+
+| Fayl | Manba |
+|---|---|
+| `game/public/models/mashina/*` | geometriya: `game/scripts/blender/mashina/` (o'zimizniki); atlas: foydalanuvchining A5 rasmlaridan, brend belgilarisiz |
+| `game/public/textures/a5/*` | foydalanuvchining A5 rasmlaridan choksiz qilingan plitkalar (`game/scripts/kocha_tex.*`) |
+| Juftlik kiyimi, soch relyefi, mato plitkalari | o'zimiz qurgan, A5 rasmlari asosida |
+
+A5 rasmlarining asl muallifi/litsenziyasi noma'lum (foydalanuvchi bergan).
+
+## A6 (2026-12-25)
+
+Hammom jihozlari, ilgich va javon — loyiha uchun yozilgan protsedural Three.js geometriyasi
+(`game/src/home/bathroom.js`). Materiallar mavjud uy to'plamidan. Tashqi model qo'shilmadi.
+
+A6 eshik, kalit, lift, zina, podyezd, oziq-ovqat va paket modellari loyiha uchun Three.js orqali yaratildi. Tashqi audio Git'ga kiritilmaydi.

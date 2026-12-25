@@ -30,7 +30,20 @@ export function createAmbience() {
     wall.connect(out);
     out.connect(audio.bus('ambient'));
     src.start();
-    nodes = { ctx, wall, out, rumble };
+    // shamol va barglar: sekin to'lqinlanadi
+    const sh = ctx.createBufferSource();
+    sh.buffer = noiseBuffer();
+    sh.loop = true;
+    sh.playbackRate.value = 0.7;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 520;
+    bp.Q.value = 0.6;
+    const shamol = ctx.createGain();
+    shamol.gain.value = 0.02;
+    sh.connect(bp).connect(shamol).connect(wall);
+    sh.start();
+    nodes = { ctx, wall, out, rumble, bp, shamol };
   }
   audio.onReady(build);
 
@@ -66,6 +79,48 @@ export function createAmbience() {
     }
   }
 
+  /** Yonidan o'tayotgan mashina: chapdan o'ngga (yoki teskari), yaqinlashganda ochiqroq */
+  function mashina(ctx, at) {
+    const dur = 3.2 + Math.random() * 2.4, yon = Math.random() < 0.5 ? -1 : 1, k = 0.05 + Math.random() * 0.07;
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner?.();
+    s.buffer = noiseBuffer();
+    s.loop = true;
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(260, at);
+    f.frequency.exponentialRampToValueAtTime(1500, at + dur * 0.48);
+    f.frequency.exponentialRampToValueAtTime(220, at + dur);
+    g.gain.setValueAtTime(0.0004, at);
+    g.gain.exponentialRampToValueAtTime(k, at + dur * 0.48);
+    g.gain.exponentialRampToValueAtTime(0.0004, at + dur);
+    const m = ctx.createOscillator(), mg = ctx.createGain(); // dvigatel, Dopler bilan
+    m.type = 'triangle';
+    m.frequency.setValueAtTime(92, at);
+    m.frequency.setValueAtTime(92, at + dur * 0.4);
+    m.frequency.linearRampToValueAtTime(76, at + dur * 0.62);
+    mg.gain.value = 0.35;
+    s.connect(f).connect(g);
+    m.connect(mg).connect(g);
+    if (p) {
+      p.pan.setValueAtTime(-0.8 * yon, at);
+      p.pan.linearRampToValueAtTime(0.8 * yon, at + dur);
+      g.connect(p).connect(nodes.wall);
+    } else g.connect(nodes.wall);
+    for (const n of [s, m]) { n.start(at); n.stop(at + dur + 0.05); }
+  }
+  /** Tungi chigirtka: tez titroq */
+  function chigirtka(ctx, at) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), f = 3900 + Math.random() * 500;
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0, at);
+    for (let i = 0; i < 9; i++) { g.gain.linearRampToValueAtTime(0.011, at + i * 0.055 + 0.012); g.gain.linearRampToValueAtTime(0, at + i * 0.055 + 0.04); }
+    o.connect(g).connect(nodes.wall);
+    o.start(at);
+    o.stop(at + 0.55);
+  }
+  let mashT = 2;
+  let chigT = 1;
+  let vaqt = 0;
+
   return {
     /** isInside: interyerdami; openAir: 0..1 (balkonda 1); n: tun (0..1) */
     update(dt, { isInside, openAir = 0, n = 0 }) {
@@ -78,6 +133,18 @@ export function createAmbience() {
       wall.frequency.value = 8000 * (1 - muffled) + 320 * muffled; // devor: faqat past g'uvillash
       out.gain.value = (1 - muffled * 0.75) * 0.55;
       rumble.gain.value = 0.22 * (1 - night * 0.45);
+      vaqt += dt;
+      const esish = 0.5 + 0.5 * Math.sin(vaqt * 0.23 + Math.sin(vaqt * 0.11) * 2.2);
+      nodes.shamol.gain.value = 0.015 + 0.05 * esish * esish;
+      nodes.bp.frequency.value = 380 + 420 * esish;
+      if ((mashT -= dt) < 0) {
+        mashT = 2.5 + Math.random() * 5 * (1 + night * 1.6);
+        mashina(ctx, ctx.currentTime + 0.05);
+      }
+      if (night > 0.5 && (chigT -= dt) < 0) {
+        chigT = 0.8 + Math.random() * 2.2;
+        chigirtka(ctx, ctx.currentTime + 0.05);
+      }
       // uzoqdagi signal (tunda kamroq)
       if ((horns -= dt) < 0) {
         horns = 6 + Math.random() * 14 * (1 + night);

@@ -1,0 +1,134 @@
+{
+ "8-bagriga-bosib": {
+  "kompyuter": {
+   "fps": 36,
+   "frameMs": 27.8,
+   "worstMs": 34.6,
+   "calls": 255,
+   "triangles": 137928,
+   "geometries": 209,
+   "textures": 149,
+   "heapMB": 129
+  },
+  "telefon": {
+   "fps": 36,
+   "frameMs": 27.4,
+   "worstMs": 34.9,
+   "calls": 119,
+   "triangles": 126181,
+   "geometries": 162,
+   "textures": 127,
+   "heapMB": 108
+  }
+ },
+ "10-balkon-quyosh-botishi": {
+  "kompyuter": {
+   "fps": 78,
+   "frameMs": 12.8,
+   "worstMs": 20.8,
+   "calls": 65,
+   "triangles": 48719,
+   "geometries": 214,
+   "textures": 157,
+   "heapMB": 134
+  },
+  "telefon": {
+   "fps": 77,
+   "frameMs": 13,
+   "worstMs": 20.8,
+   "calls": 42,
+   "triangles": 46952,
+   "geometries": 173,
+   "textures": 135,
+   "heapMB": 113
+  }
+ },
+ "9-birga-uxlash": {
+  "kompyuter": {
+   "fps": 50,
+   "frameMs": 20,
+   "worstMs": 41.6,
+   "calls": 78,
+   "triangles": 52399,
+   "geometries": 214,
+   "textures": 157,
+   "heapMB": 117
+  },
+  "telefon": {
+   "fps": 54,
+   "frameMs": 18.5,
+   "worstMs": 41.7,
+   "calls": 60,
+   "triangles": 50196,
+   "geometries": 181,
+   "textures": 138,
+   "heapMB": 130
+  }
+ },
+ "1-yigit-yuzi": {
+  "kompyuter": {
+   "fps": 29,
+   "frameMs": 34.7,
+   "worstMs": 34.8,
+   "calls": 254,
+   "triangles": 502132,
+   "geometries": 282,
+   "textures": 294,
+   "heapMB": 129
+  },
+  "telefon": {
+   "fps": 31,
+   "frameMs": 32.1,
+   "worstMs": 34.9,
+   "calls": 176,
+   "triangles": 356730,
+   "geometries": 256,
+   "textures": 249,
+   "heapMB": 128
+  }
+ },
+ "2-qiz-yuzi": {
+  "kompyuter": {
+   "fps": 29,
+   "frameMs": 34.7,
+   "worstMs": 34.8,
+   "calls": 254,
+   "triangles": 504842,
+   "geometries": 282,
+   "textures": 294,
+   "heapMB": 122
+  },
+  "telefon": {
+   "fps": 31,
+   "frameMs": 31.8,
+   "worstMs": 34.9,
+   "calls": 177,
+   "triangles": 358458,
+   "geometries": 256,
+   "textures": 249,
+   "heapMB": 111
+  }
+ },
+ "3-toliq-boy": {
+  "kompyuter": {
+   "fps": 29,
+   "frameMs": 34.7,
+   "worstMs": 34.8,
+   "calls": 257,
+   "triangles": 509571,
+   "geometries": 285,
+   "textures": 295,
+   "heapMB": 115
+  },
+  "telefon": {
+   "fps": 31,
+   "frameMs": 32.1,
+   "worstMs": 34.9,
+   "calls": 179,
+   "triangles": 361302,
+   "geometries": 256,
+   "textures": 249,
+   "heapMB": 119
+  }
+ }
+}

@@ -1,5 +1,7 @@
+import { keyin } from '../core/navbat.js';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { createNearSun, followNearSun } from './nearShadow.js';
 
 // Osmon gumbazi (gradient, quyosh, oy, yulduzlar, bulutlar), quyosh va oy yorug'ligi,
 // atrof yorug'ligi, tuman va PBR aks uchun env-map. Hammasi timeOfDay holatidan boshqariladi.
@@ -45,10 +47,12 @@ const SKY_FRAG = /* glsl */ `
 
     #ifdef SKY_STARS
     if (uNight > 0.01 && h > 0.0) {
-      vec3 cell = floor(d * 260.0);
-      float st = hash(cell);
-      float tw = 0.6 + 0.4 * sin(uTime * 2.0 + st * 40.0);
-      col += vec3(step(0.9965, st) * tw * uNight * smoothstep(0.0, 0.25, h) * 0.9);
+      // nuqtaviy yulduzlar: katak markaziga yaqin joy yonadi, shomda hali ko'rinmaydi
+      vec3 sq = d * 210.0;
+      float st = hash(floor(sq));
+      float tw = 0.7 + 0.3 * sin(uTime * 2.0 + st * 400.0);
+      float nuqta = 1.0 - smoothstep(0.08, 0.3, length(fract(sq) - 0.5));
+      col += vec3(0.85, 0.9, 1.0) * step(0.988, st) * nuqta * tw * smoothstep(0.8, 1.0, uNight) * smoothstep(0.05, 0.4, h) * (0.25 + 0.6 * fract(st * 1731.0));
     }
     #endif
 
@@ -105,12 +109,14 @@ export function createSky(scene, renderer, quality, tod) {
   if (quality.shadows) {
     sun.castShadow = true;
     sun.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
-    const R = { ultra: 60, high: 45 }[quality.id] ?? 30; // soya qamrovi (m): o'yinchi atrofida
+    const R = { k4: 60, ultra: 60, high: 45 }[quality.id] ?? 30; // soya qamrovi (m): o'yinchi atrofida
     Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 260 });
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.03;
   }
   scene.add(sun, sun.target);
+  const nearSun = quality.shadows && quality.id !== 'low' ? createNearSun(quality) : null; // sun'dan keyin turishi shart
+  if (nearSun) scene.add(nearSun, nearSun.target);
 
   const moon = new THREE.DirectionalLight('#8fa6ff', 0);
   scene.add(moon, moon.target);
@@ -151,7 +157,7 @@ export function createSky(scene, renderer, quality, tod) {
   const showEnv = new URLSearchParams(location.search).has('env'); // debug: HDRI aralashmasi fon sifatida
   if (useEnv) {
     const loader = new HDRLoader().setDataType(THREE.HalfFloatType);
-    Promise.all(HDRI_FILES.map((f) => loader.loadAsync(`hdri/${f}.hdr`)))
+    keyin(() => Promise.all(HDRI_FILES.map((f) => loader.loadAsync(`hdri/${f}.hdr`))))
       .then((texs) => {
         texs.forEach((t, i) => {
           t.wrapS = THREE.RepeatWrapping;
@@ -216,6 +222,8 @@ export function createSky(scene, renderer, quality, tod) {
   scene.add(fill, fill.target, rim, rim.target);
   const _cd = new THREE.Vector3();
 
+  let kadr = 0;
+  if (quality.shadows) sun.shadow.autoUpdate = false; // katta soya har 3-kadrda (yaqin soya — har kadrda)
   /** focus: o'yinchi pozitsiyasi (soya kamerasi unga ergashadi) */
   function update(camera, focus, time) {
     const s = tod.state;
@@ -239,14 +247,20 @@ export function createSky(scene, renderer, quality, tod) {
     sun.color.copy(s.sunColor);
     sun.intensity = s.sunIntensity;
     sun.visible = s.sunIntensity > 0.01;
+    if (nearSun) nearSun.visible = sun.visible;
+    const soyaVaqti = quality.shadows && kadr++ % 3 === 0;
+    if (soyaVaqti) sun.shadow.needsUpdate = true;
     moon.intensity = 0.35 * s.night;
     moon.visible = s.night > 0.01;
 
     dome.position.copy(camera.position);
     dome.visible = !(showEnv && hdrReady);
     if (focus) {
-      sun.target.position.copy(focus);
-      sun.position.copy(focus).addScaledVector(s.sunDir, 140);
+      if (soyaVaqti || !quality.shadows) {
+        sun.target.position.copy(focus);
+        sun.position.copy(focus).addScaledVector(s.sunDir, 140);
+      }
+      if (nearSun) followNearSun(nearSun, focus, s.sunDir);
       moon.target.position.copy(focus);
       moon.position.copy(focus).addScaledVector(s.moonDir, 80);
       // fill: kameradan personajga (biroz yuqoridan); rim: personaj orqasidan kameraga
@@ -258,7 +272,8 @@ export function createSky(scene, renderer, quality, tod) {
       rim.position.copy(fill.target.position).addScaledVector(_cd, -10);
       rim.position.y += 5;
     }
-    fill.intensity = 0.3 + 0.4 * s.night + 0.2 * s.dusk;
+    // kunduzi deyarli yo'q: yuzning soya tomoni soya bo'lib qoladi (tekis, kulrang ko'rinmaydi)
+    fill.intensity = 0.12 + 0.58 * s.night + 0.2 * s.dusk;
     rim.intensity = 0.2 + 0.9 * s.dusk + 0.5 * s.night;
     rim.color.copy(s.night > 0.5 ? NIGHT_RIM : s.sunColor);
 
@@ -270,10 +285,10 @@ export function createSky(scene, renderer, quality, tod) {
 
 const HDRI_FILES = ['canary_wharf', 'sunset_jhbcentral', 'shanghai_bund']; // kun, shom, tun
 // Vaqtga qarab IBL kuchi: kunduz 1, shomda pasayadi, tunda shahar chiroqlari darajasida
-const ENV_DAY = 0.85;
+const ENV_DAY = 0.7;
 const ENV_DUSK = 0.62;
 const ENV_NIGHT = 0.12;
-const HEMI_WITH_IBL = 0.25;
+const HEMI_WITH_IBL = 0.15;
 const WHITE = new THREE.Color(1, 1, 1);
 const NIGHT_RIM = new THREE.Color('#9fb4ff');
 
@@ -299,7 +314,11 @@ const HDR_FRAG = /* glsl */ `
     vec3 c = vec3(0.0);
     if (uW.x > 0.001) c += samp(uDay, d, uRot.x, uK.x) * uW.x;
     if (uW.y > 0.001) c += samp(uDusk, d, uRot.y, uK.y) * uW.y;
-    if (uW.z > 0.001) c += samp(uNightTex, d, uRot.z, uK.z) * uW.z;
+    if (uW.z > 0.001) {
+      // tungi HDRI natriy chiroqlari sarg'ish-yashil: rangi so'ndiriladi, oyna va yo'l sariq bo'lib qolmaydi
+      vec3 n = samp(uNightTex, d, uRot.z, uK.z);
+      c += mix(vec3(dot(n, vec3(0.2126, 0.7152, 0.0722))), n, 0.25) * vec3(1.03, 0.98, 1.0) * uW.z;
+    }
     gl_FragColor = vec4(c * uTint * uIntensity, 1.0);
   }
 `;

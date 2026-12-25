@@ -1,0 +1,162 @@
+{
+ "source": "Microsoft Rocketbox (MIT)",
+ "characters": {
+  "m": {
+   "clips": {
+    "Idle": {
+     "speed": 0,
+     "duration": 11.667,
+     "hipsY": 0.8911
+    },
+    "Walk": {
+     "speed": 1.402,
+     "duration": 1.067,
+     "hipsY": 0.8734
+    },
+    "Run": {
+     "speed": 3.075,
+     "duration": 0.767,
+     "hipsY": 0.8968
+    },
+    "Sit": {
+     "speed": 0,
+     "duration": 12.7,
+     "hipsY": 0.5912
+    }
+   },
+   "name": "Male_Adult_02",
+   "modelHeight": 1.8218,
+   "floor": -0.0009,
+   "points": {
+    "mouth": [
+     0,
+     1.6156,
+     0.136
+    ],
+    "cheekL": [
+     0.0758,
+     1.6396,
+     0.0243
+    ],
+    "cheekR": [
+     -0.0743,
+     1.6396,
+     0.0229
+    ],
+    "eyeL": [
+     0.0319,
+     1.686,
+     0.094
+    ],
+    "eyeR": [
+     -0.0319,
+     1.686,
+     0.094
+    ],
+    "hips": [
+     0,
+     0.8952,
+     0
+    ]
+   },
+   "tris": 46272,
+   "eyeTris": 252,
+   "parts": {
+    "Qobiq": 13924,
+    "Soch": 16510,
+    "Moylov": 1680,
+    "Kiprik": 1032
+   },
+   "a5": true,
+   "yumuq": [
+    0.38525,
+    0.24609,
+    0.61426,
+    0.31738
+   ],
+   "moylov": [
+    0.42432,
+    0.36084,
+    0.57959,
+    0.41406
+   ],
+   "dir": "rb/m/",
+   "height": 1.8
+  },
+  "f": {
+   "clips": {
+    "Idle": {
+     "speed": 0,
+     "duration": 15.533,
+     "hipsY": 0.9185
+    },
+    "Walk": {
+     "speed": 1.295,
+     "duration": 1.233,
+     "hipsY": 0.8995
+    },
+    "Run": {
+     "speed": 3.157,
+     "duration": 0.833,
+     "hipsY": 0.8857
+    },
+    "Sit": {
+     "speed": 0,
+     "duration": 19.2,
+     "hipsY": 0.6065
+    }
+   },
+   "name": "Female_Adult_17",
+   "modelHeight": 1.7509,
+   "floor": -0.0001,
+   "points": {
+    "mouth": [
+     0,
+     1.5481,
+     0.0635
+    ],
+    "cheekL": [
+     0.0761,
+     1.5721,
+     -0.0479
+    ],
+    "cheekR": [
+     -0.0748,
+     1.5721,
+     -0.0492
+    ],
+    "eyeL": [
+     0.03,
+     1.6121,
+     0.0294
+    ],
+    "eyeR": [
+     -0.03,
+     1.6121,
+     0.0294
+    ],
+    "hips": [
+     0,
+     0.9233,
+     0
+    ]
+   },
+   "tris": 44024,
+   "eyeTris": 252,
+   "parts": {
+    "Qobiq": 21814,
+    "Soch": 7380,
+    "Kiprik": 1620
+   },
+   "a5": true,
+   "yumuq": [
+    0.36768,
+    0.24805,
+    0.63184,
+    0.32129
+   ],
+   "dir": "rb/f/",
+   "height": 1.7
+  }
+ }
+}

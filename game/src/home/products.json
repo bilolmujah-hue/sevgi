@@ -1,0 +1,77 @@
+{
+  "goods": {
+    "tuxum": [
+      "Tuxum",
+      1800
+    ],
+    "sut": [
+      "Sut",
+      12000
+    ],
+    "gosht": [
+      "Go'sht",
+      36000
+    ],
+    "sabzi": [
+      "Sabzi",
+      1500
+    ],
+    "piyoz": [
+      "Piyoz",
+      1200
+    ],
+    "guruch": [
+      "Guruch",
+      9500
+    ],
+    "un": [
+      "Un",
+      6500
+    ],
+    "yog": [
+      "Yog'",
+      11000
+    ],
+    "kartoshka": [
+      "Kartoshka",
+      2500
+    ],
+    "olma": [
+      "Olma",
+      3000
+    ]
+  },
+  "recipes": {
+    "osh": {
+      "guruch": 1,
+      "gosht": 1,
+      "sabzi": 1,
+      "piyoz": 1,
+      "yog": 1
+    },
+    "lagmon": {
+      "un": 1,
+      "gosht": 1,
+      "kartoshka": 1,
+      "sabzi": 1,
+      "piyoz": 1
+    },
+    "tuxum": {
+      "tuxum": 2,
+      "sut": 1,
+      "yog": 1
+    }
+  },
+  "initial": {
+    "tuxum": 2,
+    "sut": 1,
+    "gosht": 2,
+    "sabzi": 2,
+    "piyoz": 2,
+    "guruch": 1,
+    "un": 1,
+    "yog": 2,
+    "kartoshka": 1,
+    "olma": 2
+  }
+}

@@ -65,7 +65,8 @@ PROPERTIES = {
     "apt-5-18": {"label": "Kvartira: 5-qavat, 18-xonadon", "price": 15_000_000, "type": "kvartira", "district": "Toshkent Siti"},
 }
 
-CLOTH_PRICES = {"top": 120_000, "bottom": 100_000, "bottomType": 0, "shoes": 90_000, "glasses": 60_000, "watch": 80_000, "bag": 70_000, "doppi": 40_000, "romol": 40_000, "outer": 250_000, "outerColor": 60_000}
+CLOTH_PRICES = {"top": 120_000, "bottom": 100_000, "bottomType": 0, "shoes": 90_000, "glasses": 60_000, "watch": 80_000, "bag": 70_000, "doppi": 40_000, "romol": 40_000, "outer": 250_000, "outerColor": 60_000,
+                "topStyle": 80_000, "bottomStyle": 70_000, "shoeStyle": 60_000, "obraz": 0}  # bichimi (futbolka → sviter ...); rangi alohida
 CLOTH_FIELDS = list(game_api.CLOTH_FIELDS)
 
 # Shahar nuqtalari (trotuarda, bordyur yonida). Klientdagi xarita bilan bir xil koordinatalar.
@@ -147,8 +148,9 @@ def _prop_out(r, me):
 async def _room_partner(me: int, room_id: Optional[str]):
     if not room_id:
         return None
+    game_api.check_token_room(room_id)
     r = await _db().get_room(room_id)
-    if not r or me not in (r["player_a"], r["player_b"]):
+    if not game_api.room_alive(r) or me not in (r["player_a"], r["player_b"]):
         return None
     return r["player_b"] if r["player_a"] == me else r["player_a"]
 
@@ -311,6 +313,7 @@ async def answer_offer(data: OfferRequest, authorization: Optional[str] = Header
     o = _offers.get(data.offer_id)
     if not o or o["to"] != me or time.time() - o["t"] > 120:
         raise HTTPException(status_code=404, detail="Taklif topilmadi yoki muddati o'tgan")
+    game_api.check_token_room(o["room"])
     _offers.pop(data.offer_id, None)
     if not data.accept:
         await hub.send(o["room"], o["from"], {"t": "offer_result", "ok": False, "kind": "property"})
