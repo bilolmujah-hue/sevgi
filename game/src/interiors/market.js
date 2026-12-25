@@ -30,7 +30,7 @@ export function buildMarket(scene,b,ctx) {
   for(const e of [-1,1])b.box(n.yashil,e*5.93,2.86,-6.5,.02,.34,12.9);
   b.box(n.yashil,0,2.86,-12.93,11.9,.34,.02);
   b.box(m.darkMetal,0,.001,-.85,2.6,.012,1.1);
-  scene.add(new T.HemisphereLight(0xfffcf4,0xe9e4da,2.35));
+  scene.add(new T.HemisphereLight(0xfffcf4,0xe9e4da,ctx.quality?.rank?1.75:2.35));
   const sun=new T.DirectionalLight(0xfff2df,1.25);
   sun.position.set(0,4,3);
   scene.add(sun);

@@ -185,15 +185,15 @@ Sinov chegaralari 1280×720 Past, brauzer 2 daqiqagacha, kamida 3 GB bo'sh RAM, 
 - [x] 1. Hammom, hojatxona, ilgich, xona yo'llari va bezash tekshiruvi
 - [x] 2. Kalit, yopiladigan eshiklar, sherik va xavfsiz o'tish
 - [x] 4. Lift chaqirish, kabina, panel, 12 qavat, server va sensor
-- [ ] 3. Podyezd, yo'lak, zinapoya, qavatlarni saralash
+- [x] 3. Podyezd, yo'lak, zinapoya, qavatlarni saralash
 - [x] 5. Muzlatkich va uy mahsulotlari, taomlar
 - [x] 6. Supermarket, kassa, mebel saloni va ombor (mantiq; javonlar ko'rinishi pastda)
-- [ ] 7. Qo'l harakati, bekor qilish va yaqin buyum
+- [ ] 7. Qo'l harakati, bekor qilish va yaqin buyum (ishlaydi, lekin hamma poza va sherikdagi qo'l tekshirilmagan)
 - [x] 10. Shaxsiy radio, sinxron vaqt va himoyalangan fayllar
-- [ ] 8. Balkon manzarasi
-- [ ] 9. Fasad variantlari va svetofor
-- [ ] 11. Soch, devor, parda, bezash interfeysi
-- [ ] 12. Backend va ikki o'yinchili yakuniy sinov, kadrlar, hisobot
+- [x] 8. Balkon manzarasi
+- [x] 9. Fasad variantlari va svetofor
+- [x] 11. Soch, devor, parda, bezash interfeysi
+- [x] 12. Backend va ikki o'yinchili yakuniy sinov, kadrlar, hisobot
 
 Auditda dahlizdagi javon, unitaz va 0.8 m teshik tasdiqlandi. Eshikning ochiqligi kvartiraga kirish huquqiga doimiy bog'langan. Lift qavat almashtirganda teleport ishlatadi. A5 da 4K va yangi juftlik allaqachon bor.
 
@@ -239,3 +239,16 @@ Topilgan va tuzatilgan xatolar:
 - 18-eshik hammomda taklif qilinardi: tanlash faqat masofaga qarardi. Endi xona va qarash yo'nalishi hisobga olinadi. `tests/sim/taklif.mjs` kvartirani 17 228 holatda tekshiradi: oldin 7 xil devor ortidagi taklif, endi 0.
 - Sherik kirguncha uy egasiga radio yopiq edi (403).
 - Qayta kirganda radio 0.225 s farq qilardi: server soati endi eng tez javobdan olinadi.
+
+### A6 · ko'rinish va yakuniy sinov (Claude, 2026-12-25)
+- Balkon: hovli, maydoncha, daraxt va shom osmoni qayta qurildi. 1080p Yuqori, balkonda: 13:00 da 63, 18:36 da 62, 22:00 da 64 FPS (talab 45).
+- Ko'cha: uch xil turar joy fasadi (och suvoq, g'isht, oq zamonaviy), har xil rangdagi tungi derazalar, podyezd peshtoqi. Svetofor yangi ustun va qutida, faqat uzoqroqdan ko'rildi.
+- Supermarket javonlari to'la. Yo'lak va liftda yangi materiallar, liftda haqiqiy ko'zgu.
+- Soch: qora nuqtalar sababi bir pikseldan ingichka tolalar va Past rejimda silliqlash yo'qligi edi. Endi kompyuterda Past rejimda MSAA yoqiq, telefonda avvalgidek o'chiq.
+- Parda: ikki tabaqa 7 sm ustma-ust, tokcha va tirqish ko'rinmaydi. "Pardani yopish" tugmasi haqiqiy o'yinchi yo'li bilan tekshirildi. Bezash oynasida belgilar bir uslubda.
+- O'rta va Yuqori 720p da ko'rildi (hovli, ko'cha, supermarket; Yuqorida yo'lak va lift ham). Supermarket oqarib ketgani uchun u yerda yorug'lik kamaytirildi.
+
+Yakuniy sinov, Past 1280×720: `a6_birga.mjs` eshik, lift, market, mebel, radio, quchoq o'tdi, konsol xatosi 0. `taklif.mjs` 0 ta devor ortidagi taklif. Zina 1 → 12 → 1 o'tdi. Backend 73 test, 1 tasi o'tkazib yuborilgan. `npm run build` xatosiz.
+Kadrlar: `game/docs/a6/korinish`, `game/docs/a6/coop`. O'rta/Yuqori uchun lokal yig'ma: `node game/scripts/build-dev.mjs`.
+
+Sinalmagan: haqiqiy telefon, haqiqiy PostgreSQL, Railway'dagi radio, O'rta/Yuqorida ikki sahifa, quchoqlashdagi soch O'rta/Yuqorida, 4K va Ultra.

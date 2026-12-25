@@ -7,7 +7,7 @@ await setAvatar(42, process.env.QIZ ? AV_F : AV_M);
 const b = await launch();
 const vaqt = setTimeout(() => b.close(), 100000);
 try {
-  const P = await mkPage(b, { mobile: false, w: 1280, h: 720 });
+  const P = await mkPage(b, { mobile: false, w: +(process.env.W || 1280), h: +(process.env.H || 720) });
   const q = process.env.Q || 'low';
   await P.goto(`${GAME}?q=${q}&dev=42&stop&soat=17.6`);
   await waitFor(P, () => window.__sevgi?.homeLife?.home && __sevgi.interiors.inside === 'home', 60000);
@@ -33,8 +33,14 @@ try {
   }
   if (bol.includes('parda')) {
     await ol('parda-0', 'home', 13, { x: 12, y: 12, z: -4, yaw: 0 }, [[14.6, 13.6, -0.2], [18, 13.0, -0.4]]);
-    const U = () => P.evaluate(() => { const h = __sevgi.interiors.ctxOf('home').home; h.apply({ curtains: { living: 1, bed: 1 } }); return { ...h.state.curtains }; });
-    console.log(await U());
+    // o'yinchi yo'li: deraza yonidagi haqiqiy tugma (yurish + qo'l harakati bilan)
+    const oyna = await P.evaluate(() => { const w = __sevgi.interiors.ctxOf('home').home.anchors?.livingWindow; return w ? [w.x, w.z] : [17.9, -0.4]; });
+    await ol('parda-tugma', 'home', 13, { x: oyna[0] - 0.9, y: 12, z: oyna[1], yaw: Math.PI / 2 });
+    const T = () => P.evaluate(() => { const h = __sevgi.interiors.ctxOf('home').home, o = __sevgi.interact.options.find((x) => x.id === 'cur-l'); o?.run(); return { bor: !!o, oldin: h.state.curtains.living }; });
+    console.log('cur-l', await T());
+    await P.waitForFunction(() => __sevgi.interiors.ctxOf('home').home.state.curtains.living === 1, null, { timeout: 8000 });
+    console.log('cur-l yopdi');
+    await P.evaluate(() => __sevgi.interiors.ctxOf('home').home.apply({ curtains: { living: 1, bed: 1 } }));
     await P.waitForTimeout(2200);
     await ol('parda-1', 'home', 13, { x: 12, y: 12, z: -4, yaw: 0 }, [[14.6, 13.6, -0.2], [18, 13.0, -0.4]]);
     await ol('parda-2', 'home', 13, { x: 12, y: 12, z: -4, yaw: 0 }, [[16.9, 13.3, 1.7], [17.8, 12.7, -0.6]]);
@@ -82,6 +88,10 @@ try {
     await kam('svetofor', 13, [x - 36, 3.2, z + nz * 9], [x - 43, 3, z + nz * 13]);
     const turlar = await P.evaluate(() => __sevgi.world.city.uylar || []);
     for (const [i, u] of [0, 1, 2].map((t) => turlar.find((u) => u.tur === t && u.y0 > 4 && Math.abs(u.x) > 60)).filter(Boolean).entries()) await kam(`tur-${i}`, 13, [u.x + 7, u.y0 + 11, u.z + u.nz * (u.d / 2 + 13)], [u.x - 1, u.y0 + 9, u.z]);
+  }
+  if (bol.includes('fps')) for (const h of [13, 18.6, 22]) { // haqiqiy o'yin kamerasi bilan, balkonda
+    await ol(`balkon-${h}`, 'home', h, B, null, 2500);
+    console.log('balkon soat', h, await P.evaluate(async () => { const d = []; let a = performance.now(); const t = a; while (a - t < 5000) { await new Promise(requestAnimationFrame); const n = performance.now(); d.push(n - a); a = n; } d.sort((x, y) => x - y); return { fps: Math.round(d.length / 5), ms95: +d[Math.floor(d.length * 0.95)].toFixed(1), pr: __sevgi.renderer.getPixelRatio() }; }));
   }
   const m = await P.evaluate(async () => { let n = 0; const t = performance.now(); do { await new Promise(requestAnimationFrame); n++; } while (performance.now() - t < 1500); return { fps: Math.round(n / ((performance.now() - t) / 1000)), calls: __sevgi.renderer.info.render.calls, tri: __sevgi.renderer.info.render.triangles }; });
   console.log(m, P.errors);

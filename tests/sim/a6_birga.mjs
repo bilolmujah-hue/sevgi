@@ -250,6 +250,8 @@ try {
     await A.evaluate(() => __sevgi.coop.request('hug'));
     await B.locator('.coop-ask-btns [data-ok="1"]').click({ timeout: 6000 });
     await kut(A, 1500);
+    R.harakat = await Promise.all([A, B].map((p) => p.evaluate(() => { const a = __sevgi.coop.action; return a && (a.name || a.act || a.k || Object.values(a).find((v) => v === 'hug')); })));
+    assert.deepEqual(R.harakat, ['hug', 'hug'], 'ikkalasi quchoqlashmadi');
     const q = await joy(A), w = await joy(B);
     const c = [(q[0] + w[0]) / 2, 13.58, (q[2] + w[2]) / 2];
     for (const [n, d] of [['h1', [0.15, 0.05, 0.75]], ['h2', [0.15, 0.05, -0.75]], ['h3', [0.7, 0.2, 0.35]], ['h4', [-0.7, 0.2, 0.35]]]) {
