@@ -60,6 +60,26 @@ class HomeTests(unittest.TestCase):
         self.fake.rooms["R1"] = {"id": "R1", "player_a": 42, "player_b": 43, "status": "active"}
         return "R1"
 
+    def test_radio_room_permissions(self):
+        import tempfile
+        from unittest.mock import patch
+        from home_radio import control
+        room = self.active_room()
+        hm = self.home(42,room)["home"]
+        path = f"/api/game/home/radio?home_id={hm['id']}&room={room}"
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, SEVGI_RADIO_DIR=tmp):
+            self.assertEqual(self.c.get(path).status_code,401)
+            self.assertEqual(self.c.get(path,headers=self.h(44)).status_code,403)
+            r=self.c.post(path+"&action=play&uid=1",headers=self.h(43))
+            self.assertEqual(r.status_code,200,r.text)
+            self.assertEqual(self.c.get(path,headers=self.h(42)).json()["stamp"],control(42)["stamp"])
+            upload=path.replace("radio?","radio/file?")+"&name=a.mp3"
+            self.assertEqual(self.c.post(upload,content=b"invalid",headers=self.h(43)).status_code,400)
+            self.assertEqual(self.c.post(upload,content=b"invalid",headers=self.h(44)).status_code,403)
+            self.assertEqual(self.c.post(path+"&action=remove&uid=2",headers=self.h(43)).status_code,403)
+            self.fake.rooms[room]["status"]="closed"
+            self.assertEqual(self.c.get(path,headers=self.h(43)).status_code,403)
+
     def test_starter_home_free_and_once(self):
         j = self.home(42)
         self.assertTrue(j["home"]["mine"])

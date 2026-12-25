@@ -269,7 +269,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
       }
       tvMat.needsUpdate = true;
     }
-    if ('music' in patch) {
+    if ('music' in patch && !actions.radio?.enabled) {
       if (state.music >= 0) music.play(state.music);
       else music.stop();
     }
@@ -315,7 +315,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
       }
     }
     for (const e of furniture.byKind('boombox')) {
-      if (near(p.x, p.z, e.data.x, e.data.z, 1.4)) out.push({ id: 'music', label: state.music >= 0 ? `🎵 Musiqani to'xtatish (${TRACKS[state.music].label})` : '🎵 Musiqa qo\'yish', run: () => (state.music >= 0 ? apply({ music: -1 }) : actions.music?.()) });
+      if (near(p.x, p.z, e.data.x, e.data.z, 1.4)) out.push({id:'music',label:state.music>=0?'Musiqani to‘xtatish':'Radio',run:()=>actions.music?.()});
     }
     const lw = A.livingWindow;
     if (near(p.x, p.z, lw.x - 0.6, lw.z, 1.6)) out.push({ id: 'cur-l', label: state.curtains.living ? '🪟 Pardani ochish' : '🪟 Pardani yopish', run: () => apply({ curtains: { living: state.curtains.living ? 0 : 1 } }) });
@@ -567,7 +567,10 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     updatePool(p, extra.cam);
     // musiqa ovozi masofaga qarab
     const bb = furniture.byKind('boombox')[0];
-    if (state.music >= 0) {
+    if(actions.radio?.enabled) {
+      const d=bb?Math.hypot(p.x-bb.data.x,p.z-bb.data.z):100;
+      actions.radio.attenuation(Math.max(0,1-d/14),bb&&roomAt(p.x,p.z)!==roomAt(bb.data.x,bb.data.z));
+    } else if (state.music >= 0) {
       if (!bb) apply({ music: -1 }, true);
       else music.setVolume(Math.max(0.15, 1 - Math.hypot(p.x - bb.data.x, p.z - bb.data.z) / 10));
     }

@@ -219,3 +219,7 @@ Past 1280×720 (AMD) Chrome sinovida Olma × 1, jami 3 000 so‘m, kassa, mebel 
 
 ### A6 · 7 — qo‘l harakati
 Yaqin nishonlarni masofa va qarash burchagi bo‘yicha saralash, kichik yozuv, avtomatik qadam, burilish, IK, ikkala qo‘l bilan parda, harakatni bekor qilish va sherikka nishon yuborish qo‘shildi. Oshxona va hammom jo‘mraklari ishlaydi. Kadrlar 12–13 qayta olindi, Chrome Past testida muzlatkich ochildi va yopildi. Hamma pozalar, sherikda qo‘l va pultning alohida modeli tekshirilmagan. Bir nechta harakatli joylarda (o‘rindiq, eshik) menyu tanlovlari saqlangan.
+
+### A6 · 10 — radio
+A5 dagi 3 ta .mp3 kengaytmali fayl aslida 2 ta MPEG-4 audio va bitta WebM/Opus. Bu uch nusxa loyiha tashqarisidagi private-radio/radio.sqlite3 ga, lokal egasi 42 uchun olindi. Asl fayllar o‘zgarmadi. Umumiy upload MP3/M4A/OGG bilan cheklangan. 15 MB va 20 fayl, server vaqti, pauza, keyingi, ovoz va xona tekshiruvi qo‘shildi. Ishga tushirish uchun SEVGI_RADIO_DIR alohida yoziladigan doimiy diskka qarashi kerak. Audio va baza Gitga kirmaydi.
+4 mustaqil test o‘tdi (asl fayllar baytma-bayt, begona kutubxona, limit, noto‘g‘ri format, vaqt). HTTP token va ikki brauzerda 0.3 s talabi hali o‘lchanmagan.

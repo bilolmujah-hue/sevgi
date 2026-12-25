@@ -534,7 +534,7 @@ export function createMusicPlayer(dest = null) {
 
   return {
     get playing() { return playing; },
-    play(i) {
+    play(i, elapsed=0) {
       const ctx = audio.ctx;
       if (!ctx) return false;
       this.stop();
@@ -542,8 +542,9 @@ export function createMusicPlayer(dest = null) {
       out.gain.value = 0.9;
       out.connect(dest || roomBus().input);
       playing = i;
-      step = 0;
-      next = ctx.currentTime + 0.05;
+      const interval=30/TRACKS[i].bpm;
+      step=Math.ceil((Math.max(0,elapsed)+.02)/interval);
+      next=ctx.currentTime+step*interval-Math.max(0,elapsed);
       const song = SONGS[i];
       const bpm = TRACKS[i].bpm;
       timer = setInterval(() => sched(song, bpm), 50);

@@ -1,3 +1,4 @@
+import { createRadio } from './radio.js';
 import { homeHands } from './hands.js';
 import { shoppingBag, produce } from './produce.js';
 import plan from './products.json' with { type: 'json' };
@@ -31,6 +32,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   let api = null; // home/index.js api (interyer qurilgach)
   const ensureApi = () => (api ??= interiors.ctxOf('home').home);
 
+  const radio=createRadio({context:ensureApi,home:()=>home,room:roomId,fail,hud});
   // ---------------------------------------------------------------- server
   async function refresh() {
     ensureApi();
@@ -85,7 +87,8 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   function onServer(m) {
     ensureApi();
     if (m.t !== 'home') return false;
-    if (m.ev === 'layout') {
+    if (m.ev === 'radio')radio.sync().catch(fail);
+    else if (m.ev === 'layout') {
       if(home)home.items=m.items;
       api.furniture.setItems(m.items).then(() => api.setGifts(home?.gifts || []));
     }
@@ -445,6 +448,8 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   }
 
   async function music() {
+    if(online() && await radio.menu())return;
+    if(api.state.music>=0)return api.apply({music:-1});
     const v = await showMenu({ title: '🎵 Musiqa markazi', note: "Kuylar o'yin uchun yaratilgan (litsenziya muammosi yo'q)", items: TRACKS.map((t, i) => ({ label: `♪ ${t.label}`, sub: t.sub, value: String(i) })) });
     if (v == null) return;
     api.apply({ music: Number(v) });
@@ -917,6 +922,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   function update(dt) {
     if (!api) return;
     hands.update(dt);
+    if(online()&&home)radio.update(dt,atHome());
     carry(bagMesh,getAvatar(),hasBag() || (interiors.inside==='market' && Object.keys(cart).length>0));
     if(pick){
       const a=getAvatar(),p=player.state.position;
@@ -965,6 +971,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     ensureApi();
     Object.assign(api.actions, {
       hand:hands.begin,
+      radio,
       wardrobe: wardrobe_,
       mirror,
       cook: () => cook(false),
