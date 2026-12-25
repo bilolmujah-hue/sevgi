@@ -148,8 +148,6 @@ export function buildShell(scene, b, m, ay, quality) {
   b.box(m.marble, 17.84, ay + LW.y - 0.03, LW.z, 0.3, 0.035, LW.w + 0.2); // tokcha
   // balkon eshigi: rom va ochiq tabaqa
   rom(b, m, 18, ay, -3.2, 1.14, 2.52, true);
-  rom(b, m, 18.55, ay + 0.02, -3.74, 0.96, 2.38, false, [], [0, 1, 0.68]);
-  glassPane(group, m, 18.55, ay + 0.1, -3.74, 0.9, 2.2, false);
   rom(b, m, 18, ay + 1.0, -8, 2.2, 1.45, true, [0.36], [0, 0.36, 0.3]);
   glassPane(group, m, 18.02, ay + 1.0, -8, 2.2, 1.45, true);
   b.solid(18, ay + 1, -8, 0.1, 1.45, 2.2);

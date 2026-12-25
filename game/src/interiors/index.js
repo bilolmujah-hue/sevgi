@@ -1,3 +1,4 @@
+import { apartmentDoors } from './doors.js';
 import { shaharTayyor, shaharYuklandi } from '../core/navbat.js';
 import { chiqishgaTayyorla } from '../core/isitish.js';
 import * as THREE from 'three';
@@ -21,7 +22,7 @@ const DEFS = {
 const IDS = Object.keys(DEFS);
 const originOf = (id) => new THREE.Vector3(6000 + IDS.indexOf(id) * 400, 0, 6000);
 
-export function createInteriors({ physics, world, player, followCam, postfx, tod, hud, makeNpc, getAvatar, getPartnerRoot, quality, actions = {} }) {
+export function createInteriors({ physics, world, player, followCam, postfx, tod, hud, makeNpc, getAvatar, getPartnerRoot, getPartner, quality, actions = {} }) {
   const doors = world.city.doors;
   const built = new Map();
   const fade = createFade();
@@ -61,37 +62,13 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
       }
     }
     const it = { id, def, scene, content, origin, ctx };
-    // kvartira eshigi: faqat egasi (yoki xonadagi sherigi egasi bo'lsa) uchun ochiladi
-    if (ctx.aptDoor) {
-      const a = ctx.aptDoor;
-      const m = materials();
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.12, 0.98), m.wood);
-      mesh.position.set(a.x, a.y + 1.06, a.z);
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), m.gold);
-      knob.position.set(-0.05, 0, 0.36);
-      mesh.add(knob);
-      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.12), new THREE.MeshBasicMaterial({ color: '#c9a24a' }));
-      plate.rotation.y = -Math.PI / 2;
-      plate.position.set(-0.04, 0.55, 0);
-      mesh.add(plate);
-      content.add(mesh);
-      const col = physics.addBox({ x: origin.x + a.x, y: origin.y + a.y + 1.1, z: origin.z + a.z }, { x: 0.08, y: 1.1, z: 0.5 });
-      it.aptDoor = { mesh, col, open: false, t: 0 };
-      setDoor(it);
-    }
+    if (id === 'home') it.doors = apartmentDoors(it, player, getAvatar, getPartner, () => aptAccess, (s,ms) => hud.toast(s,ms));
     built.set(id, it);
     console.info(`[interyer] ${id}: ${Math.round(performance.now() - t0)} ms`);
     return it;
   }
 
   let aptAccess = false;
-  function setDoor(it) {
-    const d = it?.aptDoor;
-    if (!d) return;
-    d.open = aptAccess;
-    d.col.setEnabled(!aptAccess);
-  }
-
   /** Lokal (interyer) → dunyo koordinata */
   const toWorld = (it, p) => new THREE.Vector3(it.origin.x + p.x, it.origin.y + (p.y || 0), it.origin.z + p.z);
 
@@ -277,6 +254,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     const seatOpts = [];
     const list = extra();
     const local = _v.copy(p).sub(inside.origin);
+    if (inside.doors) list.unshift(...inside.doors.interactions(local));
     for (const s of inside.def.spots) {
       if (s.kind === 'menu' && !actions.openMenu) continue;
       if (s.kind === 'shop' && !actions.openWardrobe) continue;
@@ -312,15 +290,8 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     const local = _v.copy(player.state.position).sub(inside.origin);
     const cam = _c.copy(world.camera.position).sub(inside.origin);
     inside.def.update?.(dt, local, { tod, cam, ...updateExtra });
-    const d = inside.aptDoor;
-    if (d) {
-      d.t += ((d.open ? 1 : 0) - d.t) * Math.min(1, dt * 4);
-      d.mesh.rotation.y = d.t * 1.45; // eshik ichkariga ochiladi
-      d.mesh.position.z = ctxDoor(inside).z + Math.sin(d.t * 1.45) * 0.49;
-      d.mesh.position.x = ctxDoor(inside).x + (1 - Math.cos(d.t * 1.45)) * 0.49;
-    }
+    inside.doors?.update(dt, local);
   }
-  const ctxDoor = (it) => it.ctx.aptDoor;
   const updateExtra = {};
   const _c = new THREE.Vector3();
   let partnerOffset = null;
@@ -363,6 +334,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     toWorld: (id, p) => toWorld(build(id), p),
     exit,
     teleportLocal: (p) => inside && teleportLocal(inside, p),
+    doorInput: () => inside?.doors?.approach(),
     updateExtra,
     FLOOR_H,
     fade,
@@ -370,7 +342,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     sceneOf: (id) => built.get(id)?.scene || null,
     setAptAccess(v) {
       aptAccess = !!v;
-      for (const it of built.values()) setDoor(it);
+
     },
   };
 }

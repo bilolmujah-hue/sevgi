@@ -205,7 +205,7 @@ export function createLife({ economy, world, player, vehicles, interiors, hud, c
       } else if (atBar && economy.state.online) list.push({ id: 'w-start', label: "Ofitsiant bo'lib ishlash", run: () => startJob('waiter') });
     }
     // kvartira eshigi (5-qavat yo'lagi): egasi bo'lmasa — sotib olish
-    if (inside === 'home' && !seat && Math.abs(local.y - 12) < 1.5 && Math.hypot(local.x - 5.2, local.z + 3) < 1.6 && !economy.canEnter(APT)) {
+    if (inside === 'home' && economy.state.online && !seat && Math.abs(local.y - 12) < 1.5 && Math.hypot(local.x - 5.2, local.z + 3) < 1.6 && !economy.canEnter(APT)) {
       const pr = economy.state.catalog?.properties?.[APT];
       if (pr) {
         list.push({ id: 'buy-apt', label: `Kvartirani sotib olish · ${economy.fmt(pr.price)}`, run: () => buyApartment(false) });

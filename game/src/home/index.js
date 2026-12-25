@@ -238,6 +238,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     cooking: null, // {dish, by}
     tea: 0, // stoldagi choy piyolalari soni
     shower: false,
+    doors: { apt: 0, bath: 0, bed: 0, balcony: 0 },
   };
   let sendHook = null; // (patch) → sherikka
   const local = { fridgeT: 0, wardT: 0, tvTime: 0 };

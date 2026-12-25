@@ -172,6 +172,7 @@ async function boot() {
     physics, world, player, followCam, postfx, tod, hud, makeNpc, quality,
     getAvatar: () => avatar,
     getPartnerRoot: () => coopRef?.partner?.character.root,
+    getPartner: () => coopRef?.partnerOnline ? coopRef.partner?.character : null,
     actions: {
       openWardrobe: () => openCreator(false, { shop: true, price: economy.state.online ? (o, n) => economy.clothCost(o, n) : null }),
       openMenu: (kind) => (kind === 'gift' ? homeRef?.giftShop() : lifeRef?.openMenu(kind)),
@@ -324,9 +325,11 @@ async function boot() {
       if (paused) return;
       const inp = input.poll();
       const inCar = vehicles.occupied;
+      const doorYaw = !inp.move.x && !inp.move.y ? interiors.doorInput() : null;
       if (coop?.inputLocked() || inCar || interiors.seated || interiors.busy || homeLife.decorActive) {
         player.setInput({ ...inp, move: { x: 0, y: 0 }, jump: false, run: false }, followCam.forwardYaw());
-      } else player.setInput(inp, followCam.forwardYaw());
+      } else if (doorYaw != null) player.setInput({move:{x:0,y:1},run:false}, doorYaw);
+      else player.setInput(inp, followCam.forwardYaw());
       const alpha = physics.step(dt);
       player.interpolate(alpha);
       vehicles.update(dt, alpha);

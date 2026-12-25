@@ -200,3 +200,6 @@ Auditda dahlizdagi javon, unitaz va 0.8 m teshik tasdiqlandi. Eshikning ochiqlig
 ### 1 · Hammom va yurish yo'llari
 Dahliz va hammom qayta jihozlandi. Teshiklar 1.04 m, yo'laklar mebel izi bo'yicha klient va serverda tekshiriladi. Xatoda muharrir yopilmaydi. Devor albedosidagi dog'lar olib tashlandi, parda tokchadan oldinga surildi.
 `tests/sim/a6.mjs` Past 1280×720, AMD Radeon, 11 buyum bilan 6 xona va dushga Rapier orqali yetdi, konsol xatosi 0. Oflayn Past yig'masi, Vite 8.4.5, Three 0.188.0. Kadrlar game/docs/a6. Ko'zgu yuzasi statik, yaqin kamera tor joyda personajga juda yaqin keladi. Eshik va qayta sinov navbatda.
+
+### 2 · Eshiklar
+18-xonadon odatda qulflangan. Tutqich, kalit, qo'l IK va avtomatik yopilish bor. Hammom, yotoqxona va balkon tabaqalari suriladi. Holat uy kanali orqali yuboriladi. Past 720p lokal qayta sinovda uchala ichki eshikdan o'tildi, kvartiradan chiqib qayta kirildi, konsol xatosi 0. 06-landing kadrida oflayn paytda noto'g'ri savdo taklifi topildi, olib tashlandi. Ikki sahifada, sherik bilan qisilib qolmaslik va kalit ovozi sinalmagan. Sound WAV va davom faylini lokal saqlash imkoni bo'lmadi.
