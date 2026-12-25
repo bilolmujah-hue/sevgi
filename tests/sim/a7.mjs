@@ -98,6 +98,7 @@ try {
     const o = await P.evaluate(() => { const v = __sevgi.interiors.toWorld('home', { x: 0, y: 0, z: 0 }); return [v.x, v.y, v.z]; });
     await kadr('__joy', 'home', 13, [12, 13.6, -1], [12.8, 13.4, -3], { joy: { x: 11.0, y: 12, z: -0.6, yaw: Math.PI / 2 } });
     bot.p = [o[0] + 12.0, o[1] + 12.02, o[2] - 0.6]; bot.r = -Math.PI / 2;
+    await waitFor(P, () => { const c = __sevgi.coop.partner?.character; return c?.root?.visible && c.alive?.pos('Head').x > 1000; }, 20000); // model yuklanib, joyiga turishi kutiladi
     await wait(900);
     const yuz = async (n, kim, dy, d) => { const h = await P.evaluate((k) => { const c = k ? __sevgi.coop.partner.character : __sevgi.avatar, o = __sevgi.interiors.toWorld('home', { x: 0, y: 0, z: 0 }), p = c.alive.pos('Head'); return [p.x - o.x, p.y - o.y, p.z - o.z, c.root.rotation.y]; }, kim); const y = h[3] + dy; await kadr(n, 'home', 13, [h[0] + Math.sin(y) * d, h[1] + 0.06, h[2] + Math.cos(y) * d], [h[0], h[1] + 0.05, h[2]], { fov: 30 }); };
     await yuz('yuz-qiz', 1, 0.45, 0.85); await yuz('yuz-yigit', 0, -0.45, 0.85);

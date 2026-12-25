@@ -252,3 +252,15 @@ Yakuniy sinov, Past 1280×720: `a6_birga.mjs` eshik, lift, market, mebel, radio,
 Kadrlar: `game/docs/a6/korinish`, `game/docs/a6/coop`. O'rta/Yuqori uchun lokal yig'ma: `node game/scripts/build-dev.mjs`.
 
 Sinalmagan: haqiqiy telefon, haqiqiy PostgreSQL, Railway'dagi radio, O'rta/Yuqorida ikki sahifa, quchoqlashdagi soch O'rta/Yuqorida, 4K va Ultra.
+
+### A7 · sifat (Claude, 2026-12-25)
+Yangi funksiya yo'q, bor narsaning sifati oshirildi. Oldin/keyin juft kadrlar: `game/docs/a7` (chapda oldin, o'ngda keyin).
+- Yorug'lik: xona uchun 3D yorug'lik hajmi, narsa ostida soya, kunduz/shom/tun kayfiyati.
+- Juftlik: qo'l va barmoqlar, kiyim burmalari, ko'z nuqtasi, burilishda gavda engashishi.
+- Shahar, daraxt, hovli mashinalari va piyodalar, materiallar (`core/sirt.js`), mayda narsalar (`home/mayda.js`, `interiors/marketMayda.js`).
+- Ovoz (`audio/tovush.js`, sintez): qadam 5 sirtda, eshik, lift, muzlatgich, har xonaning aks-sadosi. `tests/sim/a7_ovoz.mjs` balandlikni o'lchaydi, quloq bilan eshitilmagan.
+- Kamera: uyda bir kadrdagi sakrash 66–78 m/s dan 15–25 m/s ga tushdi, devorga yopishgan kadr 38 dan 0 ga (`tests/sim/a7_kamera.mjs`).
+- Uyda birinchi burilishdagi 1.4 s gacha qotish: lift chirog'i ko'rinib yo'qolganda hamma shader qayta tuzilardi. Endi chiroqlar soni o'zgarmaydi, xona shaderlari oldindan tayyorlanadi.
+- Ko'cha 1080p (`tests/sim/a7_fps.mjs`): Yuqori RTX 3050 Ti 81–112; Yuqori AMD ichki grafika 49–66, lekin avtomatik moslashuv bilan (kadr o'lchami 0.65–0.75); Past AMD 56–69.
+
+Qolgan: qizning labi va burni ostidagi ingichka oq chiziq; yurishdagi engashish videoda ko'rilmagan; "bordyur" sinovida bir marta o'yinchi sakragan, 9 urinishda takrorlanmadi, sababi aniqlanmagan (surilish cheklandi). Telefon, ikki kishi, 4K va Ultra sinalmagan.
