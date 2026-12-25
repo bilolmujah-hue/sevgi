@@ -120,6 +120,8 @@ export function resolveQuality() {
   } catch {}
   const tier = QUALITY[param] ? param : QUALITY[saved] ? saved : detected.tier;
   const q = { ...QUALITY[tier], gpu: detected.gpu, auto: !QUALITY[param] && !QUALITY[saved], integr: !isMobile && integratsiya(detected.gpu) };
+  // Kompyuterda Past rejimda ham ko'chada quyosh soyasi bor (telefonda yo'q)
+  if (tier === 'low' && !isMobile) Object.assign(q, { shadows: true, shadowMapSize: 1024 });
   // Sozlash/sinov uchun: ?cars=20&pedsNear=6&pedsFar=80
   const params = new URLSearchParams(location.search);
   for (const k of ['cars', 'pedsNear', 'pedsFar']) {

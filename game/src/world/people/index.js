@@ -5,6 +5,7 @@ import { createCharacter } from '../../player/character.js';
 import { createAvatarRig } from '../../player/avatar/apply.js';
 import { uniqueAvatars, randomAvatar } from '../../player/avatar/random.js';
 import { avatarKey, CLOTH } from '../../player/avatar/options.js';
+import { qiyofalar, qadamUla } from './qiyofa.js';
 import { createRng } from '../city/rng.js';
 import { CURB_H } from '../city/layout.js';
 import { GROUP, groups } from '../../core/physics.js';
@@ -142,60 +143,27 @@ export function createPeople(scene, { physics, quality, blocks, benches, lib, an
   }
 
   // ---------------------------------------------------------------- uzoq siluetlar
-  // Yengil odam shakli (~400 uchburchak): kiyim — instance rangi, teri/soch/shim — vertex rangi (a = 1).
-  // Oyoq-qo'l qadami shaderda, fazasi yurilgan yo'ldan: turgan odam oyog'ini qimirlatmaydi.
-  const figGeo = (() => {
-    const list = [];
-    const add = (g, hex, qism = 0) => {
-      const o = g.index ? g.toNonIndexed() : g;
-      const n = o.attributes.position.count;
-      const c = new THREE.Color(hex || '#ffffff');
-      const rang = new Float32Array(n * 4);
-      const qad = new Float32Array(n).fill(qism);
-      for (let i = 0; i < n; i++) rang.set([c.r, c.g, c.b, hex ? 1 : 0], i * 4);
-      o.setAttribute('aRang', new THREE.BufferAttribute(rang, 4));
-      o.setAttribute('aQadam', new THREE.BufferAttribute(qad, 1));
-      o.deleteAttribute('uv');
-      list.push(o);
-    };
-    const lathe = (pts, sx, sz) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 9).scale(sx, 1, sz);
-    add(lathe([[0.15, 0.82], [0.165, 0.95], [0.14, 1.08], [0.175, 1.28], [0.185, 1.38], [0.12, 1.46], [0.05, 1.49]], 1.12, 0.72));
-    add(new THREE.CylinderGeometry(0.045, 0.05, 0.12, 7).translate(0, 1.51, 0), '#b98768');
-    add(new THREE.SphereGeometry(0.098, 9, 7).scale(0.9, 1.18, 1).translate(0, 1.62, 0.01), '#c29274');
-    add(new THREE.SphereGeometry(0.106, 9, 6, 0, Math.PI * 2, 0, 1.75).scale(0.95, 1.12, 1.03).rotateX(-0.35).translate(0, 1.645, -0.012), '#1d1512');
-    for (const e of [-1, 1]) {
-      add(new THREE.CylinderGeometry(0.082, 0.052, 0.82, 7).translate(e * 0.085, 0.47, 0), '#23262e', e);
-      add(new THREE.BoxGeometry(0.085, 0.07, 0.24).translate(e * 0.085, 0.035, 0.04), '#15130f', e);
-      add(new THREE.CylinderGeometry(0.05, 0.036, 0.56, 6).rotateZ(e * 0.1).translate(e * 0.23, 1.13, 0), null, -e * 2);
-      add(new THREE.SphereGeometry(0.04, 6, 5).translate(e * 0.258, 0.83, 0.01), '#c29274', -e * 2);
-    }
-    return mergeGeometries(list);
-  })();
+  // Sakkiz xil qiyofa (qiyofa.js): kiyim — instance rangi, teri/soch/shim — nuqta rangidan
   const figMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85 });
   figMat.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aRang;\nattribute float aQadam;')
-      .replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = mix(vColor.rgb, aRang.rgb, aRang.a);')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        if (aQadam != 0.0) {
-          float faza = (instanceMatrix[3].x + instanceMatrix[3].z) * 4.4;
-          float qol = step(1.5, abs(aQadam));
-          float b = sin(faza) * sign(aQadam) * mix(0.42, 0.34, qol);
-          float oq = mix(0.88, 1.4, qol);
-          float y = transformed.y - oq;
-          transformed.z += -y * sin(b);
-          transformed.y = oq + y * cos(b);
-        }`);
+    qadamUla(sh);
+    sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = mix(vColor.rgb, aRang.rgb, aRang.a) * aSoya;');
   };
-  const figures = new THREE.InstancedMesh(figGeo, figMat, Math.max(1, total));
-  figures.frustumCulled = false;
-  figures.castShadow = false;
-  figures.receiveShadow = true;
-  figures.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  figures.count = total;
-  figures.setColorAt(0, new THREE.Color('#ffffff')); // odam bo'lmasa ham rang buferi bo'lsin: shader vColor ga tayanadi
-  for (let i = 0; i < total; i++) figures.setColorAt(i, peds[i].cloth);
-  scene.add(figures);
+  const figures = qiyofalar().map((g) => {
+    const f = new THREE.InstancedMesh(g, figMat, Math.max(1, total));
+    f.frustumCulled = false;
+    f.castShadow = false;
+    f.receiveShadow = true;
+    f.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    f.count = 0;
+    f.setColorAt(0, new THREE.Color('#ffffff')); // rang buferi doim bo'lsin: shader vColor ga tayanadi
+    scene.add(f);
+    return f;
+  });
+  peds.forEach((p, i) => {
+    const ayol = [1, 3, 4, 7], erkak = [0, 2, 5, 6];
+    p.qiyofa = (p.look.gender === 'f' ? ayol : p.look.gender === 'm' ? erkak : i % 2 ? ayol : erkak)[(i * 7 + (i >> 2)) % 4];
+  });
 
   // ---------------------------------------------------------------- yangilash
   const m4 = new THREE.Matrix4();
@@ -329,23 +297,24 @@ export function createPeople(scene, { physics, quality, blocks, benches, lib, an
     }
 
     // 4) uzoq siluetlar (skinned bo'lmaganlar)
-    let n = 0;
+    for (const f of figures) f.count = 0;
     for (let i = 0; i < peds.length; i++) {
       const p = peds[i];
       if (p.avatar || p.dist > FAR_R) continue;
-      const bob = p.kind === 'walk' && p.pause <= 0 ? Math.abs(Math.sin((time + p.phase) * p.speed * 3.2)) * 0.05 : 0;
+      const bob = 0; // qadam va tebranish shaderda
       const sit = p.kind === 'sit';
       v.set(p.x, p.y + bob - (sit ? 0.42 : 0), p.z);
       q.setFromAxisAngle(UP, p.yaw);
       sc.set(p.scale, p.scale * (sit ? 0.82 : 1), p.scale);
       m4.compose(v, q, sc);
-      figures.setMatrixAt(n, m4);
-      figures.setColorAt(n, p.cloth);
-      n++;
+      const f = figures[p.qiyofa];
+      f.setMatrixAt(f.count, m4);
+      f.setColorAt(f.count++, p.cloth);
     }
-    figures.count = n;
-    figures.instanceMatrix.needsUpdate = true;
-    if (figures.instanceColor) figures.instanceColor.needsUpdate = true;
+    for (const f of figures) {
+      f.visible = f.count > 0;
+      f.instanceMatrix.needsUpdate = f.instanceColor.needsUpdate = true;
+    }
   }
 
   /** O'yinchi(lar) ko'rinishiga o'xshagan piyodani boshqa ko'rinishga almashtiradi */

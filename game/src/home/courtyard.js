@@ -2,6 +2,7 @@ import * as T from 'three';
 import { Yigma, skameyka, fonar } from '../world/city/jihoz.js';
 import { loadPbr } from '../world/city/pbr.js';
 import { kechTex } from '../core/navbat.js';
+import { hovliNur, hovliMashinalari, hovliPiyodalari, hovliDaraxtlari } from './hovliHayot.js';
 
 // 5-qavat balkonidan ko'rinadigan hovli: maydoncha, ayvon, yo'laklar, ko'cha va harakat.
 // Yorug'lik geometriyaga pishiriladi (quyosh tomoni, soya, yerga yaqin to'qlik), kun va tun rangi esa
@@ -179,41 +180,7 @@ export function courtyard(parent, quality) {
     root.add(new T.Mesh(g, key === 'nur' ? lights : yer[key]?.m || mat));
   }
 
-  // ---------------- chinorlar
-  const tree = new Yigma();
-  tree.truba('t', [v(0, 0, 0), v(0.11, 1.7, 0.15), v(0, 3, 0), v(0.16, 5, 0.1)], 0.165, '#a39680', 6, 7);
-  for (let i = 0; i < 12; i++) tree.shar('t', [Math.sin(i * 2.1) * 0.1 + 0.05, 0.5 + i * 0.3, Math.cos(i * 2.1) * 0.1 + 0.07], 0.09, i % 2 ? '#c9bfa8' : '#867a66', 5, 4);
-  const barg = boy ? 135 : 100;
-  for (let i = 0; i < 12; i++) {
-    const a = i * 2.4, r = i > 9 ? 0.4 : 1.25 + random() * 0.95;
-    const x = Math.sin(a) * r, z = Math.cos(a) * r, h = 3.9 + i * 0.26;
-    tree.truba('t', [v(0, h * 0.5, 0), v(x * 0.7, h * 0.8, z * 0.7), v(x, h, z)], 0.055, '#8f8169', 4, 5);
-    for (let j = 0; j < barg; j++) {
-      // shar bo'ylab: barglar to'da chetida zich, ichki va pastkilari soyada
-      const u = random() * 6.283, q = Math.acos(1 - 2 * random()), d = 1.45 * Math.cbrt(0.25 + 0.75 * random());
-      const o = v(Math.sin(q) * Math.sin(u), Math.cos(q), Math.sin(q) * Math.cos(u));
-      const g = new T.PlaneGeometry(0.5 + random() * 0.3, 0.42 + random() * 0.24);
-      g.rotateX(0.3 + random() * 2.1).rotateY(u + random()).translate(x + o.x * d, h + 0.55 + o.y * d * 0.78, z + o.z * d);
-      const nur = Math.max(0, o.dot(QUYOSH)) * (d / 1.45);
-      const k = 0.1 + 0.25 * nur + 0.045 * Math.max(0, o.y) + random() * 0.05 + (h - 3.9) * 0.012;
-      tree.qosh('t', g, new T.Color().setHSL(0.225 + random() * 0.05 - nur * 0.025, 0.42 + random() * 0.16, k));
-    }
-  }
-  const leaves = document.createElement('canvas');
-  leaves.width = leaves.height = 128;
-  const paint = leaves.getContext('2d');
-  paint.fillStyle = '#fff';
-  for (let i = 0; i < 30; i++) {
-    const x = random() * 100 + 14, y = random() * 100 + 14, a = random() * 6.283;
-    paint.beginPath();
-    for (let k = 0; k < 10; k++) { const r = k % 2 ? 6 : 14, t = a + (k * Math.PI) / 5; paint.lineTo(x + Math.cos(t) * r, y + Math.sin(t) * r); } // besh qirrali chinor bargi
-    paint.fill();
-  }
-  const leafMat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, map: new T.CanvasTexture(leaves), alphaTest: 0.36 });
-  leafMat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <alphatest_fragment>', 'if(vColor.g>vColor.r*1.12 && diffuseColor.a<.36)discard;\n diffuseColor.a=1.;');
-  };
-  const treeGeo = tree.tayyor().get('t');
+  // ---------------- chinorlar (ko'chadagi daraxtlarning yengil modeli, shamolda qimirlaydi)
   const joylar = [];
   for (let i = 0; i < 48; i++) {
     const x = [22.4, 50.4, 70.6, 56.9][i % 4] + (i % 4 === 3 ? -2.7 : random() * 0.8);
@@ -223,20 +190,9 @@ export function courtyard(parent, quality) {
     joylar.push([x, z, 0.72 + random() * 0.4]);
   }
   for (const q of [[30, -19.6, 0.85], [43.6, -19.4, 0.8], [29.8, 14.6, 0.8], [43.4, 15.4, 0.9], [30.4, 34.5, 1], [42, 35, 0.9], [36, -29.6, 0.95], [31, -40, 1], [42, -41, 1.05], [36, 44, 1]]) joylar.push(q);
-  const trees = new T.InstancedMesh(treeGeo, leafMat, joylar.length);
+  joylar.forEach(([x, z, k]) => soyalar.push([x + 0.9 * k, z - 0.9 * k, 3.6 * k]));
+  hovliDaraxtlari(root, joylar, quality);
   const pose = new T.Object3D();
-  joylar.forEach(([x, z, k], i) => {
-    pose.position.set(x, -0.05, z);
-    pose.rotation.y = i * 2.17;
-    pose.scale.set(k, k * (0.94 + (i % 3) * 0.07), k);
-    pose.updateMatrix();
-    trees.setMatrixAt(i, pose.matrix);
-    trees.setColorAt(i, new T.Color().setHSL(0.18 + (i % 5) * 0.025, 0.25, 0.9));
-    soyalar.push([x + 0.9 * k, z - 0.9 * k, 3.3 * k]);
-  });
-  trees.frustumCulled = false;
-  root.add(trees);
-  pose.rotation.set(0, 0, 0);
 
   // ---------------- soyalar (kunduz) va fonar yorug'i (tun): yassi yumshoq dog'lar
   soyalar.push([tx + 0.6, tz - 0.6, 3], [kx + 0.3, kz - 0.3, 1.7], [ax + 0.4, az - 0.4, 2]);
@@ -254,44 +210,25 @@ export function courtyard(parent, quality) {
   dog(soyalar, soyaMat, 0.075);
   const nurDog = dog(nurlar, nurMat, 0.1);
 
-  // ---------------- mashinalar va odamlar
-  const car = new Yigma();
-  const kuzov = (pts, w, c) => { // yon ko'rinishdan siqib chiqarilgan kuzov
-    const s = new T.Shape(pts.map(([a, b]) => new T.Vector2(a, b)));
-    car.qosh('car', new T.ExtrudeGeometry(s, { depth: w, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 1, curveSegments: 4 }).translate(0, 0, -w / 2).rotateY(-Math.PI / 2), c);
-  };
-  kuzov([[-2.1, 0.32], [2.08, 0.32], [2.14, 0.62], [1.95, 0.8], [0.95, 0.9], [-1.55, 0.92], [-2.12, 0.86]], 1.62, '#ffffff');
-  kuzov([[-1.6, 0.9], [0.98, 0.88], [0.32, 1.36], [-0.95, 1.38]], 1.36, '#36444d');
-  kuzov([[-0.98, 1.36], [0.34, 1.34], [0.24, 1.42], [-0.86, 1.44]], 1.26, '#ffffff');
-  for (const s of [-1, 1]) {
-    for (const z of [-1.32, 1.34]) { car.qosh('car', new T.CylinderGeometry(0.33, 0.33, 0.2, 14).rotateZ(Math.PI / 2).translate(s * 0.8, 0.33, z), '#1f2123'); car.qosh('car', new T.CylinderGeometry(0.19, 0.19, 0.215, 10).rotateZ(Math.PI / 2).translate(s * 0.8, 0.33, z), '#a9adb1'); }
-    for (const end of [-1, 1]) car.quti('lamp', [s * 0.58, 0.68, 2.15 * end], [0.42, 0.15, 0.08], end > 0 ? '#fff7ca' : '#ff3838');
-  }
-  const batch = (g, m, n) => { const mesh = new T.InstancedMesh(g, m, n); mesh.frustumCulled = false; root.add(mesh); return mesh; };
-  const cars = [...car.tayyor()].map(([key, g]) => batch(key === 'lamp' ? g : pishir(g, 0.55), key === 'lamp' ? lights : mat, 14));
-  const walker = new Yigma();
-  walker.qosh('w', new T.SphereGeometry(0.115, 8, 6).scale(1, 1.15, 1).translate(0, 1.6, 0), '#c59a7c');
-  walker.qosh('w', new T.SphereGeometry(0.125, 8, 6).scale(1, 0.8, 1.05).translate(0, 1.67, -0.02), '#3a2a20');
-  walker.qosh('w', new T.CapsuleGeometry(0.17, 0.36, 4, 8).scale(1.12, 1, 0.75).translate(0, 1.17, 0), '#ffffff');
-  for (const s of [-1, 1]) {
-    walker.qosh('w', new T.CapsuleGeometry(0.052, 0.5, 3, 6).rotateX(s * 0.22).translate(s * 0.235, 1.12, -s * 0.06), '#ffffff');
-    walker.qosh('w', new T.CapsuleGeometry(0.075, 0.66, 3, 6).rotateX(-s * 0.2).translate(s * 0.09, 0.45, s * 0.03), '#39465c');
-  }
-  const people = batch(pishir(walker.tayyor().get('w'), 0.6), mat, 12);
-  for (let i = 0; i < 14; i++) cars[0].setColorAt(i, new T.Color(['#f4f4f2', '#3f5f8c', '#cfcfcb', '#9c3a3f', '#6f7b80', '#e8e2d2'][i % 6]));
-  for (let i = 0; i < 12; i++) people.setColorAt(i, new T.Color(['#e8dcc8', '#7c93b8', '#c9727c', '#8fae8a', '#efe7dd', '#5f6a80'][i % 6]));
+  // ---------------- mashinalar va odamlar (hovliHayot.js)
+  const ODAM = 16, MASHINA = 14;
+  const people = hovliPiyodalari(root, ODAM);
+  let cars = [];
+  hovliMashinalari(root, quality, MASHINA, (set) => (cars = set));
+  const mSoya = dog(Array.from({ length: MASHINA }, () => [0, 0, 1]), soyaMat, 0.05);
 
   let previous = -1;
   const KUN = new T.Color(0.86, 0.85, 0.8), TUN = new T.Color(0.13, 0.155, 0.22), rang = new T.Color();
   return (s) => {
     const t = performance.now() * 0.001;
-    if (t - previous < 1 / 24) return;
-    previous = t;
+    hovliNur.uVaqt.value = t;
     const { night } = s, shom = Math.min(1, s.dusk) * (1 - night);
     // shomda quyosh rangi tushadi, tunda oy nuri: pastki qism qop-qora bo'lib qolmaydi
     rang.lerpColors(KUN, TUN, night).lerp(s.sunColor, 0.22 * shom).multiplyScalar(1 - 0.3 * shom);
     mat.color.copy(rang);
-    leafMat.color.copy(rang).multiplyScalar(1.25);
+    hovliNur.uRang.value.copy(rang).multiplyScalar(1.12);
+    hovliNur.uOsmonR.value.copy(s.hor).lerp(s.zen, 0.35);
+    hovliNur.uChiroq.value = Math.max(night, shom * 0.7);
     for (const y of Object.values(yer)) y.m.color.copy(rang).multiply(y.rang);
     lights.color.setScalar(0.85 + Math.max(night, shom * 0.6) * 1.9);
     soyaMat.opacity = 0.75 * (1 - 0.65 * night);
@@ -304,15 +241,21 @@ export function courtyard(parent, quality) {
       pose.position.set(i < 8 ? 60 + y * 2.5 : 51, -0.05, i < 8 ? y * (((i * 19 + t * 9) % 170) - 85) : -17 + (i - 8) * 6 + (i > 11 ? 6 : 0));
       pose.rotation.y = i < 8 ? (y > 0 ? 0 : Math.PI) : Math.PI / 2;
       pose.updateMatrix();
-      for (const mesh of cars) mesh.setMatrixAt(i, pose.matrix);
+      cars[i]?.[0].setMatrixAt(cars[i][1], pose.matrix);
+      pose.position.y = 0.036 + i * 0.0015;
+      pose.scale.set(1.35, 1, 2.9);
+      pose.updateMatrix();
+      mSoya.setMatrixAt(i, pose.matrix);
+      pose.scale.setScalar(1);
     }
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < ODAM; i++) {
       const dir = i % 2 ? -1 : 1;
-      pose.position.set([47.2, 67.4, 25.4][i % 3] + (i % 2 ? 0.5 : -0.4), 0.02 + 0.03 * Math.abs(Math.sin(t * 5 + i)), dir * (((i * 11 + t * 1.24) % 96) - 48));
+      pose.position.set([47.2, 67.4, 25.4][i % 3] + (i % 2 ? 0.5 : -0.4) + 0.12 * Math.sin(i * 3.7), 0.02, dir * (((i * 11 + t * 1.24) % 96) - 48));
       pose.rotation.y = dir > 0 ? 0 : Math.PI;
       pose.updateMatrix();
-      people.setMatrixAt(i, pose.matrix);
+      people[i][0].setMatrixAt(people[i][1], pose.matrix);
     }
-    for (const mesh of [...cars, people]) mesh.instanceMatrix.needsUpdate = true;
+    for (const [mesh] of [...cars, ...people]) mesh.instanceMatrix.needsUpdate = true;
+    mSoya.instanceMatrix.needsUpdate = true;
   };
 }

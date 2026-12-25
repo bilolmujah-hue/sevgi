@@ -115,7 +115,7 @@ export function createSky(scene, renderer, quality, tod) {
     sun.shadow.normalBias = 0.03;
   }
   scene.add(sun, sun.target);
-  const nearSun = quality.shadows ? createNearSun(quality) : null; // sun'dan keyin turishi shart
+  const nearSun = quality.shadows && quality.id !== 'low' ? createNearSun(quality) : null; // sun'dan keyin turishi shart
   if (nearSun) scene.add(nearSun, nearSun.target);
 
   const moon = new THREE.DirectionalLight('#8fa6ff', 0);

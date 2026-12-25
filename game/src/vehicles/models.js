@@ -43,7 +43,8 @@ function geometriya(buf, [off, nv, nt, siz], cell, kerak, belgi) {
 
 const toldi = [];
 /** Kuzov geometriyasi kelganda chaqiriladi */
-export const mashinaKelganda = (f) => toldi.push(f);
+let keldi = false;
+export const mashinaKelganda = (f) => (keldi ? f() : toldi.push(f));
 
 /** Yuklash; muvaffaqiyatsiz bo'lsa eski protsedural mashinalar qoladi */
 export async function loadCarModels() {
@@ -60,6 +61,7 @@ export async function loadCarModels() {
     }),
   ).then(() => {
     for (const f of quruvchi) f();
+    keldi = true;
     for (const f of toldi) f();
   })).catch((e) => console.warn('Mashina modellari yuklanmadi', e));
   for (const [id, n] of Object.entries(KUZOV)) {

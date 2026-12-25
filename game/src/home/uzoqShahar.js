@@ -202,14 +202,15 @@ function tojKanvas(rnd) {
     for (const [x, y, r] of s.toj) { g.lineWidth = 5; g.beginPath(); g.moveTo(X, Y - s.tup * 0.8); g.quadraticCurveTo(X + x * 0.3, Y + y * 0.6, X + x * 0.8, Y + y + r * 0.3); g.stroke(); }
     const dog = [];
     for (const [x, y, r] of s.toj) for (let i = 0, n = r * r * 0.3; i < n; i++) {
-      const a = rnd() * 6.283, d = Math.sqrt(rnd()) * r * (0.84 + rnd() * rnd() * 0.5), px = x + Math.cos(a) * d, py = y + Math.sin(a) * d * 0.88;
-      const l = -((px - x) * 0.45 + (py - y) * 0.9) / r, um = (-y - 200) / 260; // to'da ichida va butun tojda yuqori yorug'
+      const a = rnd() * 6.283, d = Math.sqrt(rnd()) * r * (0.84 + rnd() * rnd() * 0.5), px = (x + Math.cos(a) * d) * (k === 2 ? 1 : 0.72), py = y + Math.sin(a) * d * 0.88;
+      if (Math.abs(px) > 120) continue;
+      const l = -((px - x * 0.72) * 0.45 + (py - y) * 0.9) / r, um = (-y - 200) / 260; // to'da ichida va butun tojda yuqori yorug'
       dog.push([px, py, l * 0.4 + um * 0.3 + rnd() * 0.75 - 0.2 + 0.22 * Math.sin(px * 0.16 + x) * Math.sin(py * 0.19 + y), rnd()]);
     }
     dog.sort((a, b) => a[2] - b[2]);
     for (const [px, py, l, q] of dog) {
       const L = Math.max(5, Math.min(40, 15 + l * 23));
-      g.fillStyle = `hsl(${88 - l * 16 + q * 14 + (k === 2 ? 12 : 0)},${27 + q * 13}%,${L}%)`;
+      g.fillStyle = `hsl(${92 - l * 14 + q * 12 + (k === 2 ? 12 : 0)},${27 + q * 13}%,${L}%)`;
       g.save(); g.translate(X + px, Y + py); g.rotate(q * 6.28); g.beginPath(); g.ellipse(0, 0, 3.4 + q * 2.2, 1.9 + q * 1.2, 0, 0, 6.283); g.fill(); g.restore();
     }
   });
@@ -286,7 +287,7 @@ export function uzoqShahar(group, { cx, cz, boy, rnd }) {
     } while (Math.abs((((x % 60) + 60) % 60) - 0) < 6 || Math.abs((((z % 60) + 60) % 60) - 0) < 6);
     const t = rnd() < 0.36 ? 0 : rnd() < 0.55 ? 1 : rnd() < 0.55 ? 2 : 3, h = [9.5, 8.2, 13, 9][t] * (0.72 + rnd() * 0.5);
     at[i] = t;
-    o.position.set(x, -0.3, z); o.rotation.set(0, 0, 0); o.scale.set(h * 0.5 * (rnd() < 0.5 ? -1 : 1), h, 1); o.updateMatrix();
+    o.position.set(x, -0.3, z); o.rotation.set(0, 0, 0); o.scale.set(h * (t === 2 ? 0.5 : 0.62) * (rnd() < 0.5 ? -1 : 1), h, 1); o.updateMatrix();
     toj.setMatrixAt(i, o.matrix);
     toj.setColorAt(i, col.setHSL(0.2 + rnd() * 0.08, 0.2 + rnd() * 0.25, 0.72 + rnd() * 0.22));
   }

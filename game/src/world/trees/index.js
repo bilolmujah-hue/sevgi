@@ -40,13 +40,14 @@ function addWind(mat, { leaf }) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared);
     sh.vertexShader = sh.vertexShader
-      .replace('void main() {', 'uniform float uTime;\nuniform float uWind;\nvoid main() {')
+      .replace('void main() {', 'uniform float uTime;\nuniform float uWind;\nvarying float vH;\nvoid main() {')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         {
           // geometriya balandligi 1 ga normallangan: tepasi ko'proq tebranadi
           float h = clamp(position.y, 0.0, 1.0);
+          vH = h;
           #ifdef USE_BATCHING
             vec3 tPos = batchingMatrix[3].xyz;
           #else
@@ -54,9 +55,9 @@ function addWind(mat, { leaf }) {
           #endif
           float ph = dot(tPos.xz, vec2(0.13, 0.17));
           float sway = sin(uTime * 1.3 + ph) * 0.6 + sin(uTime * 2.3 + ph * 1.7) * 0.4;
-          transformed.x += sway * uWind * h * h * 0.012;
-          transformed.z += cos(uTime * 1.05 + ph) * uWind * h * h * 0.008;
-          ${leaf ? 'transformed += normal * sin(uTime * 5.5 + dot(position, vec3(37.0, 17.0, 23.0))) * 0.0025 * uWind;' : ''}
+          transformed.x += sway * uWind * h * h * 0.017;
+          transformed.z += cos(uTime * 1.05 + ph) * uWind * h * h * 0.012;
+          ${leaf ? 'transformed += normal * sin(uTime * 5.5 + dot(position, vec3(37.0, 17.0, 23.0))) * 0.0036 * uWind;' : ''}
         }`,
       );
     if (leaf) {
@@ -72,19 +73,20 @@ function addWind(mat, { leaf }) {
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor = vec3(0.0); material.specularF90 = 0.0;')
         // toj normali ikki tomonda ham bir xil (DoubleSide uni teskari qilmasin)
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);')
-        .replace('void main() {', 'uniform vec3 uSunDirView;\nuniform vec3 uSunColor;\nuniform float uTrans;\nvoid main() {')
+        .replace('void main() {', 'varying float vH;\nuniform vec3 uSunDirView;\nuniform vec3 uSunColor;\nuniform float uTrans;\nvoid main() {')
         .replace(
           '#include <opaque_fragment>',
           `{
             // Quyosh barglar ortida bo'lsa, ular yorishib turadi (subsurface o'rniga arzon usul)
             float back = pow(max(dot(-normalize(vViewPosition), uSunDirView), 0.0), 3.0);
             outgoingLight += diffuseColor.rgb * uSunColor * back * uTrans;
+            outgoingLight *= mix(0.6, 1.22, smoothstep(0.32, 0.95, vH)); // toj pasti va ichi to'qroq: hajm
           }
           #include <opaque_fragment>`,
         );
     }
   };
-  mat.customProgramCacheKey = () => (leaf ? 'tree-leaf-v3' : 'tree-bark-v1');
+  mat.customProgramCacheKey = () => (leaf ? 'tree-leaf-v4' : 'tree-bark-v2');
   return mat;
 }
 
@@ -157,6 +159,16 @@ function generateAll(speciesIds, variants) {
       }),
     ),
   ).then(() => ({ results, ms: performance.now() - t0, workers }));
+}
+
+/** Hovli uchun namuna daraxtlar: yengil (LOD1) geometriya va teksturalar, balandligi 1 ga normallangan */
+export async function daraxtNamuna(turlar, variant, quality) {
+  const { results } = await generateAll(turlar, variant);
+  const y = (quality?.rank ?? 0) >= 2;
+  return results.sort((a, b) => a.seed - b.seed).map((r) => {
+    const sp = SPECIES[r.speciesId];
+    return { tana: geometry(r.branches, r.branches.idx1), barg: geometry(y ? r.leaves : r.leaves1), tanaTex: barkMaterial(sp.bark, y).map, bargTex: leafMaterial(sp.leaves, sp.leafTint, y).map, tint: sp.leafTint };
+  });
 }
 
 /**
