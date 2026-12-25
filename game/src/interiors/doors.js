@@ -1,5 +1,9 @@
 import * as T from 'three';
 import { createBuilder, materials, textPanel } from './builder.js';
+import { roomAt } from '../home/shell.js';
+
+// Eshik faqat o'zi bog'laydigan xonalardan taklif qilinadi (null — podyezd yo'lagi)
+const SIDES = { apt: ['hall', null], bath: ['hall', 'bath'], bed: ['hall', 'bed'], balcony: ['living', 'balcony'] };
 
 const DOORS = [
   ['apt', '18-xonadon', 6, -3, true, 1, 2.14],
@@ -86,10 +90,14 @@ export function apartmentDoors({content,origin,ctx}, player, avatar, partner, ac
   function interactions(p){
     if(Math.abs(p.y-y)>1.25||active)return [];
     let best=null;
+    const room=roomAt(p.x,p.z), yaw=player.state.yaw;
     for(const d of doors){
       const [u,v]=d.axes(p);
-      if(Math.abs(u)>.88||Math.abs(v)>1.54)continue;
-      const distance=Math.hypot(u-.28,v);
+      if(Math.abs(u)>.88||Math.abs(v)>1.7||!SIDES[d.id].includes(room))continue;
+      const dx=d.x-p.x,dz=d.z-p.z,far=Math.hypot(dx,dz);
+      const facing=(dx*Math.sin(yaw)+dz*Math.cos(yaw))/Math.max(.001,far);
+      if(far>.8&&facing<-.1)continue; // orqadagi eshik
+      const distance=Math.hypot(u-.28,v)-.73*facing;
       if (!best || distance<best.distance)best={d,distance,v};
     }
     if(!best)return [];
@@ -97,7 +105,8 @@ export function apartmentDoors({content,origin,ctx}, player, avatar, partner, ac
     const open=!!home.state.doors[d.id];
     if(open && d.apt)return [];
     const label=d.apt?(v>0?'18 · Kalit bilan ochish':'18 · Tashqariga chiqish'):d.name+(open?' · Yopish':' · Ochish');
-    return [{id:'door-'+d.id,label,run:()=>{
+    const anchor=new T.Vector3(d.x,y+1.15,d.z).add(origin);
+    return [{id:'door-'+d.id,label,anchor,run:()=>{
       if(d.apt&&!access())return toast('Xonadon qulflangan',1700);
       if(open){if(!occupied(d))set(d,0);else toast("Eshik oldidan uzoqlashing",1600);return}
       const side=v>=0?1:-1;

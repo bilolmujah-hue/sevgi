@@ -19,7 +19,7 @@ export function createInteract() {
     current[Number(b.dataset.i)]?.run();
   });
   addEventListener('keydown', (e) => {
-    if (document.querySelector('.menu-modal') || e.repeat || e.target?.matches?.('input, textarea')) return;
+    if (document.querySelector('.menu-modal') || e.repeat || box.hidden || e.target?.matches?.('input, textarea')) return;
     const i = KEYS.indexOf(e.code);
     if (i >= 0 && current[i]) {
       e.preventDefault();
@@ -29,8 +29,9 @@ export function createInteract() {
 
   return {
     /** list: [{id, label, run}] — har kadr chaqiriladi, o'zgarganda qayta chiziladi */
-    set(list,camera) {
-      const point=list.length===1&&list[0].point;
+    set(list,camera,hidden=false) {
+      box.hidden=hidden;
+      const point=list.length===1&&(list[0].point||list[0].anchor);
       const v=point && camera ? point.clone().project(camera) : null;
       if(v && v.z>0 && v.z<1 && Math.abs(v.x)<1 && Math.abs(v.y)<1){
         box.style.left=Math.max(10,Math.min(innerWidth-230,(1+v.x)*innerWidth/2-85))+'px';

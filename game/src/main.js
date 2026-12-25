@@ -366,7 +366,7 @@ async function boot() {
       life.update(dt, Math.atan2(camDir.x, camDir.z));
       homeLife.update(dt);
       ambience.update(dt, { isInside: !!interiors.inside, openAir: homeLife.openAir(), n: tod.state.night });
-      interact.set(homeLife.decorActive || homeLife.hands.active ? [] : interiors.inside ? interiors.interactions() : [...vehicles.interactions(), ...interiors.interactions()],world.camera);
+      interact.set(homeLife.decorActive || homeLife.hands.active ? [] : interiors.inside ? interiors.interactions() : [...vehicles.interactions(), ...interiors.interactions()],world.camera,homeLife.cameraBusy);
 
       tod.update(dt);
       world.update(dt, t, interiors.outsideFocus ?? vehicles.focus ?? player.state.position);

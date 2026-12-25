@@ -181,7 +181,7 @@ try{
   await walk([16.2,-4.06],[17.16,-4.06],[17.23,-3.18]);
   await use('door-balcony');
   await walk([18.94,-3.18,'balcony']);
-  await go(7.5,-2.6,0);
+  await go(8.0,-.3,0);
   await view([6.26,1.74,-.84],[8.07,.98,1.12]);
   await shot('04-bath');
   await view(null,null);

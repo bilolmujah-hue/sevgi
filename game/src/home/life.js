@@ -1013,6 +1013,8 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     debugView(pos, look) {
       camMode = pos ? { kind: 'decor', t: 0, pos: worldOf(pos), look: worldOf(look) } : null;
     },
+    /** Ko'zgu, selfi, manzara: kamera boshqa joyda, taklif tugmasi kadrni bezovta qilmasin */
+    get cameraBusy() { return !!camMode; },
     get decorActive() { return !!decor; },
     /** balkonda (ochiq havo) — ko'cha shovqini kuchliroq eshitiladi */
     openAir() {

@@ -347,15 +347,16 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
         stove:[{x:A.stove.x,z:A.stove.z+.31},.92],kettle:[A.kettle,1.05],
         'cur-b':[{x:6.46,z:-9.5},1.39],'cur-l':[{x:17.54,z:lw.z},1.39]}[id];
     };
-    for(const o of out){
+    return out.filter((o)=>{
       const info=target(o.id);
-      if(!info)continue;
+      if(!info)return true;
       const [v,h]=info;
+      if(roomAt(v.x,v.z)!==room)return false; // devor ortidagi buyum taklif qilinmaydi
       const run=o.run;
       o.point=new THREE.Vector3(v.x,ay+h,v.z).add(origin);
       o.run=()=>actions.hand?.(o.point,run,o.id.startsWith('cur-'));
-    }
-    return out;
+      return true;
+    });
   }
 
   // ---------------- ovqat, choy, sovg'a, rasm ko'rinishlari

@@ -490,3 +490,5 @@ body.debug .hud-clock { top: calc(var(--safe-top) + 112px); }
 #hud:not(.touch) .interact-btn kbd {width:26px;height:26px;font-size:12px}
 .interact-btn {max-width:min(240px,82vw)}
 #hud:has(.menu-modal) .interact {display:none}
+
+.interact[hidden] {display:none}
