@@ -1,3 +1,4 @@
+import { chal } from '../audio/tovush.js';
 import * as THREE from 'three';
 import { homeMaterials, instance, loadModel } from './assets.js';
 import { buildShell, ROOMS, roomAt, H } from './shell.js';
@@ -592,6 +593,8 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
       else music.setVolume(Math.max(0.15, 1 - Math.hypot(p.x - bb.data.x, p.z - bb.data.z) / 10));
     }
     // muzlatgich va shkaf eshiklari
+    if (oldMuz !== !!state.fridge) { chal((oldMuz = !!state.fridge) ? 'muzOch' : 'muzYop', 0.5, tovushJoy(A.fridge)); }
+    if (oldShkaf !== !!state.ward) { chal((oldShkaf = !!state.ward) ? 'ochil' : 'yopil', 0.32, tovushJoy(A.ward)); }
     local.fridgeT += ((state.fridge ? 1 : 0) - local.fridgeT) * Math.min(1, dt * 5);
     A.fridgeDoor.rotation.y = -local.fridgeT * 1.73;
     A.fInside.visible = local.fridgeT > .01;
@@ -627,6 +630,9 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
       dropGeo.attributes.position.needsUpdate = true;
     }
   }
+
+  let oldMuz = false, oldShkaf = false;
+  const tovushJoy = (o) => ({ x: origin.x + o.x, y: origin.y + ay + 1, z: origin.z + o.z });
 
   // tashqi API (life.js ulaydi)
   const api = {

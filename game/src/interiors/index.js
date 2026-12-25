@@ -1,3 +1,4 @@
+import { chal } from '../audio/tovush.js';
 import { createLift, LIFTS } from './lift.js';
 import { apartmentDoors } from './doors.js';
 import { shaharTayyor, shaharYuklandi } from '../core/navbat.js';
@@ -118,6 +119,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
   async function enter(door) {
     if (busy || inside) return;
     busy = true;
+    chal(door.id === 'home' ? 'ochil' : 'shishaEshik', 0.6);
     await fade.out();
     const it = build(door.id);
     await nurKut(it);
@@ -127,6 +129,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     moveCharacters();
     teleportLocal(it, it.def.spawn);
     hud.toast(DEFS[door.id].label, 1800);
+    if (door.id === 'market' || door.id === 'cafe') chal('qongiroq', 0.7);
     await fade.in();
     busy = false;
   }
@@ -168,6 +171,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     await chiqishgaTayyorla();
     await fade.out();
     const d = inside.door;
+    chal(inside.id === 'home' ? 'yopil' : 'shishaEshik', 0.6);
     inside = null;
     followCam.setIndoor(false);
     postfx.setScene(world.scene);
@@ -333,6 +337,11 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     myPose,
     standUp,
     get inside() { return inside ? inside.id : null; },
+    get origin() { return inside?.origin; },
+    /** Uy ichida: uy holati va mebeli (qadam gilamdami, parketdami) */
+    get uy() { return inside?.id === 'home' ? inside.ctx.home : null; },
+    /** Lift kabinasi ichidami (aks-sado uchun) */
+    get liftda() { return !!inside?.lift?.ichida; },
     get seated() { return !!seated; },
     get busy() { return busy; },
     /** Ichkarida bo'lsam: tashqi dunyo shu nuqta atrofida "yashaydi" (eshik oldi) */

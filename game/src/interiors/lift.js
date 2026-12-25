@@ -1,3 +1,4 @@
+import { chal, liftMotor } from '../audio/tovush.js';
 import * as T from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { naqshlar } from './naqsh.js';
@@ -126,6 +127,8 @@ export function createLift({id,content,ctx,origin},player,avatar,getCoop,hud){
   let trip={start:first,to:first,at:0,ms:0,open:false};
   let offset=0, state={floor:first,open:0,busy:false},riding=false,press=null,lastSensor=0;
 
+  let eshik=0, yurdi=false; // tovush uchun oldingi holat
+  const joyi=new T.Vector3();
   const here=new T.Vector3(), armTarget=new T.Vector3();
   const now=()=>Date.now()+offset;
   const inCar=p=>Math.abs(p.x-x)<1.16 && p.z<z-.32 && p.z>z-2.35;
@@ -180,7 +183,7 @@ export function createLift({id,content,ctx,origin},player,avatar,getCoop,hud){
       player.setYaw(player.state.yaw+Math.atan2(Math.sin(angle),Math.cos(angle))*Math.min(1,dt*13));
       reachPoint(avatar(),armTarget,Math.sin(Math.PI*clamp(a.t/.47)));
       if(a.start.distanceTo(pos)>.32)press=null;
-      else if(a.t>.47){dispatch(a.op,a.floor);press=null}
+      else if(a.t>.47){dispatch(a.op,a.floor);chal('tugma',.5,armTarget);press=null}
     }
     const t=now(), {start,to,at,ms,open}=trip, age=t-at;
     const moving=ms>0 && age>=0 && age<ms,closing=age<0;
@@ -192,7 +195,15 @@ export function createLift({id,content,ctx,origin},player,avatar,getCoop,hud){
       dispatch('sensor',start);
     }
     const goal=sensor&&state.open>.05&&!moving?1:(open && !closing && !moving?1:0);
-    state.open=clamp(state.open+Math.sign(goal-state.open)*dt/0.68);
+    const yon=Math.sign(goal-state.open);
+    joyi.set(origin.x+x,origin.y+y+1.4,origin.z+z);
+    if(Math.abs(p.y-y)<2.2){
+      if(yon&&yon!==eshik)chal('liftEshik',.5,joyi);
+      if(yurdi&&!moving)chal('ding',.5,joyi);
+    }
+    eshik=yon;yurdi=moving;
+    liftMotor(moving&&riding?Math.sin(Math.PI*clamp(age/ms))**.4:0);
+    state.open=clamp(state.open+yon*dt/0.68);
     state.floor=n;
     state.busy=moving||closing;
     state.direction=state.busy?Math.sign(to-start):0;
@@ -248,5 +259,5 @@ export function createLift({id,content,ctx,origin},player,avatar,getCoop,hud){
       if(hit&&hit.distance<4)interactions(here)[0]?.run();
     }
   }
-  return {interactions,update,receive,state,approach,click,get riding(){return riding}};
+  return {interactions,update,receive,state,approach,click,get riding(){return riding},get ichida(){return inCar(here)}};
 }

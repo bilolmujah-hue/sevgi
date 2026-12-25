@@ -1,3 +1,4 @@
+import { chal } from '../audio/tovush.js';
 import * as T from 'three';
 import { createBuilder, materials, textPanel } from './builder.js';
 import { roomAt } from '../home/shell.js';
@@ -29,7 +30,7 @@ export function reachPoint(character,target,amount,force){
 // Mahalliy +X eshik eni bo'ylab. Ichki surilma tabaqalar devor ichiga ketadi.
 export function apartmentDoors({content,origin,ctx}, player, avatar, partner, access, toast) {
   const home=ctx.home, y=home.ay, m=materials();
-  const local=new T.Vector3(), other=new T.Vector3(), knob=new T.Vector3();
+  const local=new T.Vector3(), other=new T.Vector3(), knob=new T.Vector3(), joyi=new T.Vector3();
   const frame=new T.Group();
   content.add(frame);
   const fixed=createBuilder(origin);
@@ -111,6 +112,7 @@ export function apartmentDoors({content,origin,ctx}, player, avatar, partner, ac
       if(open){if(!occupied(d))set(d,0);else toast("Eshik oldidan uzoqlashing",1600);return}
       const side=v>=0?1:-1;
       active={d,side,time:0,start:player.state.position.clone()};
+      if(d.apt)chal('kalit',.5,anchor);
       // Tashqariga ochiluvchi tabaqa doim odamning qarshi tomoniga buriladi.
       d.sign=side;
     }}];
@@ -154,6 +156,7 @@ export function apartmentDoors({content,origin,ctx}, player, avatar, partner, ac
       if(open&&!d.prev){
         d.hold=3.2;d.sign=requested<0?-1:1;
       }
+      if(open!==d.prev && frame.visible)chal(d.apt?(open?'ochil':'yopil'):'sur',d.apt?.8:.85,joyi.set(d.x,y+1,d.z).add(origin));
       d.prev=open;
       const blocked=occupied(d);
       if(open&&d.apt){

@@ -41,6 +41,7 @@ import { createEconomy } from './economy/index.js';
 import { createLife } from './economy/life.js';
 import { createHomeLife } from './home/life.js';
 import { createAmbience } from './audio/ambience.js';
+import { tovushYangila, tovushHolati } from './audio/tovush.js';
 
 installHeightFog(); // materiallar kompilyatsiya qilinishidan oldin
 
@@ -365,6 +366,7 @@ async function boot() {
       world.camera.getWorldDirection(camDir);
       life.update(dt, Math.atan2(camDir.x, camDir.z));
       homeLife.update(dt);
+      tovushYangila(dt, { camera: world.camera, avatar, sherik: coop?.partnerOnline ? coop.partner?.character : null, joy: interiors.inside, origin: interiors.origin, home: interiors.uy, liftda: interiors.liftda, jim: inCar || !!seat });
       ambience.update(dt, { isInside: !!interiors.inside, openAir: homeLife.openAir(), n: tod.state.night });
       interact.set(homeLife.decorActive || homeLife.hands.active ? [] : interiors.inside ? interiors.interactions() : [...vehicles.interactions(), ...interiors.interactions()],world.camera,homeLife.cameraBusy);
 
@@ -391,7 +393,7 @@ async function boot() {
   onActiveChange((active) => (active ? loop.start() : loop.stop()));
 
   // Test va debug uchun (?debug bilan Playwright skriptlari ishlatadi)
-  window.__sevgi = { postfx, gfx, quality, player, physics, input, tod, world, renderer, followCam, vehicles, interact, interiors, economy, life, homeLife, get avatar() { return avatar; }, models, creator, session, coop, get myAvatar() { return myAvatar; } };
+  window.__sevgi = { tovushHolati, postfx, gfx, quality, player, physics, input, tod, world, renderer, followCam, vehicles, interact, interiors, economy, life, homeLife, get avatar() { return avatar; }, models, creator, session, coop, get myAvatar() { return myAvatar; } };
 
   if (kochada) renderer.compile(world.scene, world.camera);
   // o'yin uyda boshlanadi: avval mezbon joyida (taklif qilingan bo'lsa — xonaga kirgach mehmon joyi)
