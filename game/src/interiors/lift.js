@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { naqshlar } from './naqsh.js';
 import { createBuilder, materials, textPanel } from './builder.js';
 import { showMenu, menuOpen } from '../ui/menu.js';
 import { reachPoint } from './doors.js';
@@ -28,25 +30,34 @@ function display(){
   return {panel,set};
 }
 
-function cabin(count,m){
+function cabin(count,m,rank=0){
+  const n=naqshlar();
   const group=new T.Group(), b=createBuilder(new T.Vector3());
-  const lining=new T.MeshStandardMaterial({color:'#8f775b',metalness:.31,roughness:.43});
-  b.box(m.tileDark,0,-.11,-1.14,2.4,.11,2.28);
+  const lining=n.yongoq;
+  b.box(n.polToq,0,-.11,-1.14,2.4,.11,2.28,{uv:1.2});
+  b.box(n.polat,0,.0005,-.03,1.5,.006,.09);
   b.box(m.ceiling,0,2.4,-1.14,2.4,.12,2.28);
-  b.box(lining,0,0,-2.26,2.4,2.4,.08);
-  b.box(m.metal,0,.89,-2.21,1.98,1.27,.04);
-  b.box(m.glass,0,.91,-2.18,1.93,1.22,.022);
+  b.box(lining,0,0,-2.26,2.4,2.4,.08,{uv:1.1});
+  b.box(n.polat,0,1.0,-2.205,1.98,1.16,.03);
+  // haqiqiy ko'zgu: faqat kabina ichida yoki eshik ochiqligida chiziladi
+  const px=rank>=2?1024:rank===1?640:448;
+  const mirror=new Reflector(new T.PlaneGeometry(1.92,1.1),{textureWidth:px,textureHeight:Math.round(px*.573),clipBias:.003,color:0x7f7f7f});
+  mirror.position.set(0,1.58,-2.186);
+  group.add(mirror);
+  // shift: po'lat ramka va yumaloq chiroqlar
+  b.box(n.polat,0,2.385,-1.14,1.3,.016,1.9);
+  for(const x of [-.38,.38])for(const z of [-.55,-1.14,-1.73])b.add(n.yoruq,new T.CylinderGeometry(.07,.07,.012,20).translate(x,2.38,z));
   for (const e of [-1,1]){
-    b.box(lining,e*1.17,0,-1.14,.08,2.4,2.28);
-    b.box(m.darkMetal,e*.966,0,-.048,.43,2.4,.035);
-    for(const z of [-.76,-1.52])b.box(m.darkMetal,e*1.128,0,z,.009,2.4,.011);
+    b.box(lining,e*1.17,0,-1.14,.08,2.4,2.28,{uv:1.1});
+    b.box(n.polat,e*.966,0,-.048,.43,2.4,.035);
+    for(const z of [-.76,-1.52])b.box(n.polat,e*1.127,0,z,.012,2.4,.026);
     b.box(m.metal,e*1.03,.91,-1.17,.047,.047,1.9);
     for(const z of [-.28,-2.04])b.box(m.metal,e*1.08,.895,z,.105,.06,.034);
     b.box(m.lampShade,e*.75,2.376,-1.14,.105,.025,2.1);
-    b.box(m.darkMetal,e*1.12,0,-1.14,.03,.095,2.25);
+    b.box(n.polat,e*1.12,0,-1.14,.03,.13,2.25);
   }
   b.box(m.metal,0,.91,-2.1,2.08,.047,.047);
-  b.box(m.darkMetal,1.112,1.02,-.71,.03,.72,.5);
+  b.box(n.polat,1.112,1.02,-.71,.03,1.02,.5);
   const buttons=[];
   for(let n=1;n<=count+2;n++){
     const button=textPanel(n>count?(n===count+1?'◀▶':'▶◀'):String(n),{w:.098,h:.081,bg:'#273540',fg:'#ffffff'});
@@ -59,19 +70,19 @@ function cabin(count,m){
   const light=new T.PointLight('#fff0cf',5.5,3.8,1.6);
   light.position.set(0,2.17,-1.05);
   group.add(light);
-  return {group,buttons,light};
+  return {group,buttons,light,mirror};
 }
 
 export function createLift({id,content,ctx,origin},player,avatar,getCoop,hud){
-  const [x,z,step,count,first]=LIFTS[id],m=materials(),{physics}=ctx;
+  const [x,z,step,count,first]=LIFTS[id],m=materials(),eshikMat=naqshlar().polat,{physics}=ctx;
   const shaft=new T.Group();
   shaft.position.set(x,0,z);
   content.add(shaft);
-  const {group,buttons,light}=cabin(count,m);
+  const {group,buttons,light,mirror}=cabin(count,m,ctx.quality?.rank);
   shaft.add(group);
   const led=display();
   const insideDisplay=led.panel.clone();
-  insideDisplay.position.set(0,2.18,-2.15);
+  insideDisplay.position.set(0,2.27,-2.15);
   group.add(insideDisplay);
   const panelDisplay=led.panel.clone();
   panelDisplay.rotation.y=-Math.PI/2;
@@ -79,7 +90,7 @@ export function createLift({id,content,ctx,origin},player,avatar,getCoop,hud){
   group.add(panelDisplay);
   const leaves=(root,depth)=>{
     return [-1,1].map(e=>{
-      const leaf=new T.Mesh(new T.BoxGeometry(.748,2.39,.045),m.metal);
+      const leaf=new T.Mesh(new T.BoxGeometry(.748,2.39,.045),eshikMat);
       const edge=new T.Mesh(new T.BoxGeometry(.014,2.39,.05),m.darkMetal);
       edge.position.x=-e*.365;
       leaf.add(edge);
@@ -201,6 +212,7 @@ export function createLift({id,content,ctx,origin},player,avatar,getCoop,hud){
     group.position.y=y+(moving?.012*Math.sin(age*.043)*Math.sin(Math.PI*age/ms):0);
     group.visible=riding || (Math.abs(p.y-y)<3 && p.z-z<5);
     light.visible=group.visible;
+    mirror.visible=group.visible && (inCar(p) || (state.open>.04 && Math.abs(p.x-x)<4));
     led.set(n,state.direction);
     for(const [i,leaf] of inner.entries())leaf.position.x=(i?1:-1)*(.375+.756*door);
     for(const [i,b] of buttons.entries())b.material.color.set(press?.object===b||(i+1===to&&state.busy)?'#ffcd5b':'#ffffff');

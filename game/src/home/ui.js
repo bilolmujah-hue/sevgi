@@ -184,15 +184,29 @@ export function cookingGame(dishLabel, { together = false } = {}) {
 }
 
 // ---------------------------------------------------------------- bezash rejimi paneli
+// Bir uslubdagi chiziqli belgilar (24×24, qalinligi 2): har tugmada belgi va aniq yozuv
+const IK = {
+  uy: 'M4 11 12 4l8 7M6 10v9h12v-9M10 19v-5h4v5',
+  ombor: 'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9',
+  burish: 'M19 12a7 7 0 1 1-2-4.9M19 4v4h-4',
+  sotish: 'M4 12V5h7l9 9-7 7zM8.5 8.5h.01',
+  saqlash: 'M5 12.5l4.5 4.5L19 7.5',
+  chiqish: 'M14 5H6v14h8M11 12h9M17 9l3 3-3 3',
+  living: 'M5 12V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4M3 12h3v3h12v-3h3v6H3zM6 18v2M18 18v2',
+  bed: 'M3 19V7M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-8v6M6.5 12.5h.01',
+  hall: 'M6 20V4h12v16M4 20h16M14.5 12h.01',
+};
+const ikon = (k) => `<svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="${IK[k]}"/></svg>`;
+
 export function decorPanel({ onAction }) {
-  const box = el(`<div class="dc-top"><b>🛋 Bezash rejimi</b><span class="dc-info"></span></div>
+  const box = el(`<div class="dc-top"><b>${ikon('uy')}Uyni bezash</b><span class="dc-info"></span></div>
     <div class="dc-rooms"></div>
     <div class="dc-btns">
-      <button type="button" class="btn" data-a="storage">▤ Omborim</button>
-      <button type="button" class="btn" data-a="rot" disabled>↻ Burish</button>
-      <button type="button" class="btn" data-a="sell" disabled>− Sotish</button>
-      <button type="button" class="btn primary" data-a="save">✓ Saqlash</button>
-      <button type="button" class="btn ghost" data-a="exit">× Chiqish</button>
+      <button type="button" class="btn" data-a="storage">${ikon('ombor')}Omborim</button>
+      <button type="button" class="btn" data-a="rot" disabled>${ikon('burish')}Burish</button>
+      <button type="button" class="btn" data-a="sell" disabled>${ikon('sotish')}Sotish</button>
+      <button type="button" class="btn primary" data-a="save">${ikon('saqlash')}Saqlash</button>
+      <button type="button" class="btn ghost" data-a="exit">${ikon('chiqish')}Saqlamay chiqish</button>
     </div>`, 'decor-panel glass');
   box.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -200,15 +214,15 @@ export function decorPanel({ onAction }) {
   });
   return {
     setRooms(list, cur) {
-      box.querySelector('.dc-rooms').innerHTML = list.map(([k, l]) => `<button type="button" class="chip${k === cur ? ' on' : ''}" data-room="${k}">${l}</button>`).join('');
+      box.querySelector('.dc-rooms').innerHTML = list.map(([k, l]) => `<button type="button" class="chip${k === cur ? ' on' : ''}" data-room="${k}" aria-pressed="${k === cur}">${ikon(k)}${l}</button>`).join('');
     },
     setSelected(label) {
       box.querySelector('[data-a="rot"]').disabled = !label;
       box.querySelector('[data-a="sell"]').disabled = !label;
-      box.querySelector('.dc-info').textContent = label ? ` · tanlandi: ${label} (sudrab ko'chiring)` : " · mebelni bosing va sudrang";
+      box.querySelector('.dc-info').textContent = label ? `Tanlandi: ${label}. Sudrab ko'chiring` : "Mebelni bosing va sudrab ko'chiring";
     },
     setInfo(t) {
-      box.querySelector('.dc-info').textContent = ' · ' + t;
+      box.querySelector('.dc-info').textContent = t;
     },
     close: () => box.remove(),
   };

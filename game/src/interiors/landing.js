@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {naqshlar} from './naqsh.js';
 import {createBuilder, materials, ceilingLamp, textPanel, windowPane} from './builder.js';
 
 function sign(group, label, x, y, z, yaw, w, h, bg='#233b3d'){
@@ -22,6 +23,16 @@ function neighbour(b,g,m,x,y,z,side,n){
   box(m.gold,.255,1.08,.158,.155,.034,.031);
   box(m.carpet,0,.002,.46,1.1,.011,.64);
   sign(g,String(n),x-(side?.094:0),y+1.61,z-(side?0:.094),side?-Math.PI/2:Math.PI,.223,.141);
+}
+
+/** Devor chirog'i: jez asos, sut rang shisha */
+function bra(b,m,n,x,y,z,yaw){
+  const dx=Math.sin(yaw),dz=Math.cos(yaw);
+  b.box(m.gold,x+dx*.015,y-.09,z+dz*.015,dz?.09:.03,.3,dz?.03:.09);
+  b.box(m.gold,x+dx*.07,y,z+dz*.07,dz?.025:.11,.022,dz?.11:.025);
+  const g=new T.CylinderGeometry(.075,.052,.2,18);
+  b.add(n.yoruq,g.translate(x+dx*.125,y+.115,z+dz*.125));
+  b.add(m.gold,new T.CylinderGeometry(.056,.056,.02,18).translate(x+dx*.125,y+.01,z+dz*.125));
 }
 
 function stairs(b,m,y,last){
@@ -100,7 +111,9 @@ function lobby(b,g,m){
 }
 
 export function buildLandings(scene,origin,physics){
-  const m=materials(), levels=[];
+  const m={...materials()}, n=naqshlar(), levels=[];
+  // podyezd: iliq suvoq, terrazzo pol, yog'och reykali panel
+  Object.assign(m,{wallWhite:n.devor,wallCream:n.devor,marble:n.pol,tileWhite:n.pol});
   for(let f=1;f<=12;f++){
     const b=createBuilder(origin),g=new T.Group(),y=(f-1)*3;
     levels.push(g);
@@ -109,7 +122,7 @@ export function buildLandings(scene,origin,physics){
     if(f===5)holes.push({side:'e',at:5,w:1,h:2.15});
     b.room(-6,6,-8,0,{y0:y,h:3,ceil:null,wall:m.wallWhite,holes});
     for(const [x0,x1,z0,z1] of [[-2.8,6,-8,0],[-6,-2.8,-2.3,0],[-6,-2.8,-8,-6.75]]){
-      b.box(m.marble,(x0+x1)/2,y-.15,(z0+z1)/2,x1-x0,.15,z1-z0,{solid:true,uv:2.6});
+      b.box(m.marble,(x0+x1)/2,y-.15,(z0+z1)/2,x1-x0,.15,z1-z0,{solid:true,uv:1.6});
       b.box(m.ceiling,(x0+x1)/2,y-.161,(z0+z1)/2,x1-x0,.011,z1-z0);
     }
     if(f===1)b.box(m.tileWhite,-4.4,-.15,-4.525,3.2,.15,4.45,{solid:true,uv:2});
@@ -118,13 +131,28 @@ export function buildLandings(scene,origin,physics){
     b.solid(-6,y+1.22,-5.86,.12,1.56,1.43);
     b.box(m.white,-5.97,y+1.22,-5.86,.126,1.56,.042);
     stairs(b,m,y,f===12);
+    // poldagi to'q hoshiya
+    for(const [x,z,w,d] of [[1.6,-.42,8.2,.09],[1.6,-7.58,8.2,.09],[5.6,-4,.09,7.16],[-2.42,-4.9,.09,5.3]])b.box(n.hoshiya,x,y+.0005,z,w,.003,d);
     for(const e of [-1,1]){
-      for(const [yy,h,mat] of [[0,.12,m.darkMetal],[.12,.86,m.woodLight],[.98,.04,m.gold]]){
-        b.box(mat,e*3.46,y+yy,-7.919,4.94,h,.036);
+      for(const [yy,h,mat] of [[0,.12,m.darkMetal],[.12,.86,n.reyka],[.98,.04,m.gold]]){
+        b.box(mat,e*3.46,y+yy,-7.919,4.94,h,.036,{uv:mat===n.reyka?.9:0});
         for (const [a,bz] of (f===5?[[-7.93,-3.55],[-2.45,-.11]]:[[-7.93,-.11]]))
-          b.box(mat,5.919,y+yy,(a+bz)/2,.032,h,bz-a);
+          b.box(mat,5.919,y+yy,(a+bz)/2,.032,h,bz-a,{uv:mat===n.reyka?.9:0});
       }
       ceilingLamp(b,e*1.67,-3.82,y+2.86);
+      bra(b,m,n,e*2.75,y+1.86,-7.935,0);
+    }
+    bra(b,m,n,5.935,y+1.86,-4.33,-Math.PI/2);
+    // ramkali so'zana va burchakdagi gul
+    b.box(m.wood,4.35,y+1.24,-7.925,.86,1.12,.03);
+    b.add(n.rasm,new T.PlaneGeometry(.76,1.02).translate(4.35,y+1.8,-7.905));
+    if(f>1){
+      b.add(m.pot,new T.CylinderGeometry(.21,.15,.44,18).translate(5.42,y+.22,-7.42));
+      for(let i=0;i<17;i++){
+        const a=i*2.4,q=.3+.32*((i*7)%5)/5;
+        b.add(m.plant,new T.SphereGeometry(1,6,5).scale(.055,.36+.05*(i%4),.02).translate(0,.34,0).rotateX(q).rotateY(a).translate(5.42,y+.42,-7.42));
+      }
+      b.solid(5.42,y,-7.42,.4,.9,.4);
     }
     if(f===1)lobby(b,g,m);
     else{

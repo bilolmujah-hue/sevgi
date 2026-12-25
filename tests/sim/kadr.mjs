@@ -33,8 +33,9 @@ try {
   }
   if (bol.includes('parda')) {
     await ol('parda-0', 'home', 13, { x: 12, y: 12, z: -4, yaw: 0 }, [[14.6, 13.6, -0.2], [18, 13.0, -0.4]]);
-    await P.evaluate(() => __sevgi.homeLife.home.apply({ curtains: { living: 1, bed: 1 } }));
-    await P.waitForTimeout(3500);
+    const U = () => P.evaluate(() => { const h = __sevgi.interiors.ctxOf('home').home; h.apply({ curtains: { living: 1, bed: 1 } }); return { ...h.state.curtains }; });
+    console.log(await U());
+    await P.waitForTimeout(2200);
     await ol('parda-1', 'home', 13, { x: 12, y: 12, z: -4, yaw: 0 }, [[14.6, 13.6, -0.2], [18, 13.0, -0.4]]);
     await ol('parda-2', 'home', 13, { x: 12, y: 12, z: -4, yaw: 0 }, [[16.9, 13.3, 1.7], [17.8, 12.7, -0.6]]);
     await ol('parda-3', 'home', 13, { x: 12, y: 12, z: -4, yaw: 0 }, [[9.4, 13.5, -8.2], [6, 12.9, -9.6]]);
@@ -49,7 +50,7 @@ try {
     await ol('bezash-0', 'home', 13, { x: 12, y: 12, z: -3, yaw: 1 });
     const o = await P.evaluate(() => __sevgi.interact.options.map((x) => x.id + '|' + x.label));
     console.log(o);
-    await P.evaluate(() => (__sevgi.homeLife.decorate || __sevgi.homeLife.decor?.start || __sevgi.homeLife.startDecor)?.call(__sevgi.homeLife));
+    await P.evaluate(() => { __sevgi.homeLife.debugView(null); return __sevgi.homeLife.enterDecor(); });
     await P.waitForTimeout(1500);
     await shot('bezash-1');
   }

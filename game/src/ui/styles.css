@@ -449,7 +449,10 @@ body.debug .hud-clock { top: calc(var(--safe-top) + 112px); }
   position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-bottom, 0px) + 10px); z-index: 15;
   width: min(640px, calc(100% - 16px)); padding: 10px 12px; pointer-events: auto; display: flex; flex-direction: column; gap: 8px;
 }
-.decor-panel .dc-top { font-size: 14px; }
+.decor-panel .ik { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.decor-panel .dc-top { font-size: 14px; display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
+.decor-panel .dc-top b, .decor-panel .btn, .decor-panel .chip { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.decor-panel .chip.on { background: var(--gold); color: var(--night); }
 .decor-panel .dc-info { opacity: 0.8; font-size: 13px; }
 .decor-panel .dc-rooms { display: flex; gap: 6px; flex-wrap: wrap; }
 .decor-panel .dc-btns { display: flex; gap: 6px; flex-wrap: wrap; }
