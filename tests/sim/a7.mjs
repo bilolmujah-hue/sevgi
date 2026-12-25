@@ -66,6 +66,10 @@ try {
     await kadr('uy-stol-yaqin', 'home', 13, [11.7, 13.05, -0.7], [13, 12.35, -2.1], { joy: YON });
     await kadr('uy-divan-yaqin', 'home', 13, [12.0, 12.95, -2.6], [13.1, 12.55, -4.2], { joy: YON });
     await kadr('uy-peshtaxta-yaqin', 'home', 13, [13.9, 13.45, -9.5], [12.9, 12.95, -10.7], { joy: YON });
+    await kadr('uy-oshxona-devor', 'home', 13, [13.6, 13.75, -6.4], [11.1, 13.2, -8.1], { joy: YON });
+    await kadr('uy-tokcha', 'home', 13, [15.6, 13.6, -0.6], [16.9, 13.4, 1.9], { joy: YON });
+    await kadr('uy-dahliz', 'home', 13, [8.2, 13.5, -3.2], [6.3, 12.5, -1.7], { joy: YON });
+    await kadr('uy-muzlatgich', 'home', 13, [16.6, 13.7, -8.8], [17.2, 13.2, -10.2], { joy: YON });
     await kadr('uy-tv', 'home', 18.5, [15.2, 13.5, -2.6], [12.2, 12.7, 1.7], { joy: YON });
   }
   if (bor('market')) {
@@ -75,6 +79,7 @@ try {
     await kadr('market-javon', 'market', 14, [0.2, 1.5, -10.9], [1.1, 1.15, -12.7], { joy: J });
     await kadr('market-sut', 'market', 14, [-3.2, 1.6, -3.2], [-5.4, 1.1, -5.6], { joy: J });
     await kadr('market-meva', 'market', 14, [0.2, 1.6, -3.0], [2.0, 0.85, -5.6], { joy: J });
+    await kadr('market-savat', 'market', 14, [2.0, 1.5, -2.2], [4.0, 0.4, -0.6], { joy: J });
     await kadr('market-kassa', 'market', 14, [-0.3, 1.6, -4.2], [-2.6, 1.0, -2], { joy: J });
   }
   if (bor('shahar')) for (const [t, h] of [['kun', 13], ['shom', 18.6], ['tun', 22]]) {

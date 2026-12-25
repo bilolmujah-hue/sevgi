@@ -70,18 +70,29 @@ const narx = () => tex(512, 32, (g, w, h) => {
     g.fillText(['8 900', '12 500', '6 400', '4 990', '17 000'][i].slice(0, 6), x + 14, h - 7);
   }
 });
-/** Mahsulot yorlig'i */
-const yorliq = () => tex(128, 128, (g, w) => {
-  g.fillStyle = '#fffaf0';
-  g.fillRect(0, 0, w, w);
-  g.fillStyle = '#2f4f46';
-  g.fillRect(0, 0, w, 14); g.fillRect(0, w - 14, w, 14);
-  g.fillStyle = '#e2953a';
-  g.beginPath(); g.arc(64, 54, 22, 0, 7); g.fill();
-  g.fillStyle = '#7da04b';
-  g.beginPath(); g.ellipse(78, 34, 14, 6, -0.6, 0, 7); g.fill();
-  g.fillStyle = '#39322b';
-  g.fillRect(28, 86, 72, 7); g.fillRect(40, 99, 48, 4);
+/** Mahsulot yorliqlari: 4x4 xil dizayn (nom, rang, rasm), har mol o'zinikini oladi */
+const NOMLAR = ['CHOY', 'KOFE', 'SHAKAR', 'TUZ', 'GURUCH', 'MAKARON', 'SHARBAT', 'KAKAO', 'ASAL', 'PECHENYE', 'MURABBO', 'TOMAT', 'NO‘XAT', 'MOSH', 'MAYIZ', 'YONG‘OQ'];
+const yorliq = () => tex(1024, 1024, (g) => {
+  const FON = ['#fffaf0', '#f3e2c0', '#e9f2ea', '#fbe6dd'], T1 = ['#2f4f46', '#8a2a2a', '#1f3d6b', '#7a4a1e', '#5b3a5e', '#b4552f'], T2 = ['#e2953a', '#7da04b', '#c8402f', '#e8c34a', '#4a86b0', '#8c5a34'];
+  for (let i = 0; i < 16; i++) {
+    const x = (i % 4) * 256, y = Math.floor(i / 4) * 256, c = T1[i % 6], d = T2[(i * 5 + 1) % 6];
+    g.save(); g.beginPath(); g.rect(x, y, 256, 256); g.clip(); g.translate(x, y);
+    g.fillStyle = FON[(i * 3) % 4]; g.fillRect(0, 0, 256, 256);
+    g.fillStyle = c;
+    if (i % 3 === 0) { g.fillRect(0, 0, 256, 70); g.fillRect(0, 232, 256, 24); }
+    else if (i % 3 === 1) { g.beginPath(); g.ellipse(128, 20, 190, 74, 0, 0, 7); g.fill(); g.fillRect(0, 238, 256, 18); }
+    else { g.fillRect(0, 0, 256, 256); g.fillStyle = FON[(i * 3) % 4]; g.beginPath(); g.roundRect(14, 78, 228, 164, 22); g.fill(); }
+    g.fillStyle = '#fffaf0'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `bold ${NOMLAR[i].length > 6 ? 40 : 50}px system-ui`; g.fillText(NOMLAR[i], 128, 40, 230);
+    // rasm: meva, boshoq yoki gul
+    g.fillStyle = d;
+    if (i % 4 === 0) { for (let k = 0; k < 8; k++) { g.beginPath(); g.ellipse(128 + Math.cos(k * 0.785) * 30, 145 + Math.sin(k * 0.785) * 30, 22, 11, k * 0.785, 0, 7); g.fill(); } g.fillStyle = c; g.beginPath(); g.arc(128, 145, 15, 0, 7); g.fill(); }
+    else if (i % 4 === 1) { for (const [u, v] of [[-30, 8], [30, 8], [0, -14]]) { g.beginPath(); g.arc(128 + u, 150 + v, 31, 0, 7); g.fill(); } g.fillStyle = '#5d8a3c'; g.beginPath(); g.ellipse(150, 104, 26, 10, -0.6, 0, 7); g.fill(); }
+    else if (i % 4 === 2) { for (let k = 0; k < 7; k++) for (const e of [-1, 1]) { g.beginPath(); g.ellipse(128 + e * 14, 106 + k * 13, 15, 6, e * -0.7, 0, 7); g.fill(); } g.fillRect(125, 100, 6, 100); }
+    else { g.beginPath(); g.moveTo(74, 122); g.lineTo(182, 122); g.quadraticCurveTo(180, 192, 128, 194); g.quadraticCurveTo(76, 192, 74, 122); g.fill(); g.strokeStyle = d; g.lineWidth = 9; g.beginPath(); g.arc(188, 146, 18, -1.4, 1.6); g.stroke(); g.strokeStyle = c; g.lineWidth = 5; for (const u of [-22, 4, 30]) { g.beginPath(); g.moveTo(124 + u, 112); g.quadraticCurveTo(114 + u, 100, 126 + u, 88); g.stroke(); } }
+    g.fillStyle = '#4a4038'; g.fillRect(60, 206, 136, 7); g.fillRect(84, 219, 88, 5);
+    g.restore();
+  }
 });
 /** Podyezd uchun so'zana uslubidagi rasm */
 const rasm = () => tex(384, 512, (g, w, h) => {
@@ -124,6 +135,9 @@ export function naqshlar() {
   sirt(lib.hoshiya, 'yogoch', { kuch: 0.4, rang: 0.6, gad: 0.5 });
   sirt(lib.polat, 'metall', { kuch: 0.3, rang: 0.2, gad: 1.1 });
   for (const k of ['devor', 'devorOq']) sirt(lib[k], 'suvoq', { kuch: 0.32, rang: 0.07, gad: 0.2 });
+  // har mol yorlig'i atlasning o'z katagidan (aYor: 0..15)
+  lib.yorliq.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute float aYor;\nvoid main() {').replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = ( uv + vec2( mod( aYor, 4.0 ), 3.0 - floor( aYor / 4.0 ) ) ) / 4.0;'); };
+  lib.yorliq.customProgramCacheKey = () => 'yorliq-atlas';
   sirt(lib.yashil, 'boyoq', { kuch: 0.14, rang: 0.08, gad: 0.6 });
   return lib;
 }

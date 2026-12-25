@@ -1,8 +1,9 @@
 import * as T from 'three';
-import { materials, textPanel, windowPane, plant } from './builder.js';
+import { materials, textPanel } from './builder.js';
 import { naqshlar } from './naqsh.js';
 import { createStock } from './peshtaxta.js';
 import { produce } from '../home/produce.js';
+import { marketMayda, kochaManzara } from './marketMayda.js';
 import plan from '../home/products.json' with {type:'json'};
 import { homeMaterials } from '../home/assets.js';
 import { createFurniture } from '../home/furniture.js';
@@ -34,7 +35,7 @@ export function buildMarket(scene,b,ctx) {
   const m=materials(), n=naqshlar(), stock=createStock(scene);
   const spots=[{x:0,y:0,z:-.55,r:1.15,label:()=>'Chiqish',run:api=>api.exit()}];
   b.room(-6,6,-13,0,{h:3.5,floor:n.polYoriq,wall:n.devorOq,holes:[{side:'n',at:6,w:5,h:2.65}]});
-  windowPane(b,0,0,0,5,2.65,Math.PI);
+  const manzara=kochaManzara(scene,5,2.65);
   // uzun chiroq qatorlari, devorda yashil belbog', eshik oldida gilamcha
   for(const x of [-3.9,-.9,3.9]){
     b.box(m.darkMetal,x,3.36,-6.6,.2,.07,11.6);
@@ -82,9 +83,10 @@ export function buildMarket(scene,b,ctx) {
         if(crate)t.position.set(x+side*(.29-Math.floor(i/8)*.29),.89+(i>15?.13:i>7?.05:0),z+(i%8-3.5)*.222+(i>7&&i<16?.05:0));
         else t.position.set(x+side*(i<6?.226:(!cold?-.02:-.152)),.89+row*.37,z+(i%6-2.5)*.278);
         t.rotation.y=facing+(i%3-1)*.08;
-        t.scale.setScalar(1.25);
+        t.scale.setScalar(1.25*(.94+((i*37)%13)/100));
         t.updateMatrix();
         set.setMatrixAt(i,t.matrix);
+        if(crate){const u=.86+((i*53)%17)/60;set.setColorAt(i,_r.setRGB(u,u*(.92+((i*29)%11)/70),u*.95));}
       }
       scene.add(set);
     }
@@ -109,17 +111,12 @@ export function buildMarket(scene,b,ctx) {
   b.box(n.yashil,-2.58,.8,-2.475,2.7,.05,.01);
   b.box(m.white,-2.58,.92,-2,2.76,.055,1);
   b.box(m.black,-3.2,.972,-2.12,1.3,.014,.5); // tasma
-  for(const [i,c] of [m.fabricRed,m.gold,m.fabric].entries())b.box(c,-3.6+i*.3,.986,-2.12,.12,.16+.04*i,.1);
   b.box(m.darkMetal,-1.52,.975,-2.2,.09,.17,.12);
   b.box(m.lampShade,-1.52,1.08,-2.262,.07,.05,.004);
   // savatlar va eshik yonidagi gullar
-  for(let i=0;i<7;i++){
-    b.box(m.fabricRed,3.45,.05+i*.075,-.62,.5,.03,.34);
-    for(const e of [-1,1])b.box(m.fabricRed,3.45+e*.25,.05+i*.075,-.62,.018,.13,.36);
-  }
   b.solid(3.45,0,-.62,.52,.62,.38);
-  plant(b,-5.4,-.6,0,1.1);plant(b,5.4,-.6,0,1.1);
-  b.box(m.black,-2,.97,-2,.44,.38,.19);
+  b.solid(-5.4,0,-.6,.44,.7,.44);b.solid(5.4,0,-.6,.44,.7,.44);
+  marketMayda(scene,b,ctx);
   sign(scene,'KASSA',-2.5,2.26,-2,Math.PI,1.94,.45);
   sign(scene,'KASSA',-2.5,2.26,-1.98,0,1.94,.45);
   spots.push({x:-2.3,z:-2.78,y:0,r:1.4,kind:'menu',label:()=>"Kassa · savatni ko‘rish",run:api=>api.openMenu('checkout')});
@@ -129,7 +126,7 @@ export function buildMarket(scene,b,ctx) {
     return {npc,state:{position:new T.Vector3(x,0,z),yaw,speed:0,grounded:true,airborne:0}};
   });
   return {spawn:{x:0,y:0,z:-2,yaw:Math.PI},seats:[],spots,ambience:'mall',mollar,nur:NUR,
-    update(dt,local,extra){oynaNuri(extra?.tod);for(const {npc,state} of people)npc?.update(dt,state)}};
+    update(dt,local,extra){oynaNuri(extra?.tod);manzara(extra?.tod);for(const {npc,state} of people)npc?.update(dt,state)}};
 }
 
 // Same models, materials and collision sizes as in the apartment.

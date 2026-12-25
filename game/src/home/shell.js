@@ -4,6 +4,7 @@ import { yotganYopinchiq } from './yopinchiq.js';
 import * as THREE from 'three';
 import { instance } from './assets.js';
 import * as BUYUM from './buyum.js';
+import { maydaNarsalar, eshikBezak } from './mayda.js';
 import { buyumMatlari, meshlar, gilamMat } from './mato.js';
 import { Yigma, devorFonari } from '../world/city/jihoz.js';
 
@@ -293,7 +294,7 @@ export function buildShell(scene, b, m, ay, quality) {
   door.castShadow = true;
   const handle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.6, 0.03), m.steel);
   handle.position.set(fridge.w - 0.08, 1.1, 0.08);
-  fridgeDoor.add(door, handle);
+  fridgeDoor.add(door, handle, meshlar(eshikBezak(fridge.w), bm));
   group.add(fridgeDoor);
   // ovqatlanish stoli va stullar (model; yuklanguncha to'siq bor)
   const dining = { x: 14.5, z: -7.7, top: 0.76 };
@@ -410,6 +411,7 @@ export function buildShell(scene, b, m, ay, quality) {
   const mirrorBed = { x: 6.1, z: -6.7, y: ay + 0.35, yaw: Math.PI / 2 };
   place('ornate_mirror_01', mirrorBed.x, mirrorBed.y + 1.35 * 0.41 * 2.2 / 2 + 0.5, mirrorBed.z, mirrorBed.yaw, 2.2);
   const { shower, mirrorBath } = bathroom(b, m, Y, ay);
+  maydaNarsalar(Y, b, m, ay);
 
   for (const [nom, g] of Y.tayyor()) {
     const o = new THREE.Mesh(g, bm[nom] || bm.temir);

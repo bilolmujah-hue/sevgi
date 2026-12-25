@@ -330,5 +330,6 @@ export function paintingTexture(kind) {
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.flipY = false; // ramka modeli glTF UV'sida: aks holda rasm teskari turadi
   return t;
 }

@@ -33,11 +33,11 @@ export function createStock(scene) {
     while (p < len - 0.12) {
       let tur = Math.floor(rnd() * 4);
       if (balandlik < 0.27 && tur === 2) tur = 1;
-      const w = idish[tur][2], soni = 4 + Math.floor(rnd() * 5), rang = RANG[Math.floor(rnd() * RANG.length)];
+      const w = idish[tur][2], soni = 4 + Math.floor(rnd() * 5), rang = RANG[Math.floor(rnd() * RANG.length)], yor = Math.floor(rnd() * 16);
       const ustma = tur === 1 && balandlik > 0.27 ? 2 : 1;
       for (let i = 0; i < soni && p + w < len; i++, p += w) {
         if (rnd() < 0.03) continue; // kimdir olib ketgan
-        for (let u = 0; u < ustma; u++) lists[tur].push([x + ux * (p + w / 2), y + u * 0.126, z + uz * (p + w / 2), yaw + (rnd() - 0.5) * 0.12, rang]);
+        for (let u = 0; u < ustma; u++) lists[tur].push([x + ux * (p + w / 2), y + u * 0.126, z + uz * (p + w / 2), yaw + (rnd() - 0.5) * 0.12, rang, yor]);
       }
       p += 0.03;
     }
@@ -71,6 +71,7 @@ export function createStock(scene) {
       if (!L.length) return;
       const A = new T.InstancedMesh(govda, new T.MeshStandardMaterial({ roughness: 0.42 }), L.length);
       const B = new T.InstancedMesh(yorliq, n.yorliq, L.length);
+      B.geometry.setAttribute('aYor', new T.InstancedBufferAttribute(Float32Array.from(L, (l) => l[5]), 1));
       L.forEach(([x, y, z, yaw, c], i) => {
         o.position.set(x, y, z);
         o.rotation.y = yaw;
