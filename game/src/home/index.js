@@ -49,6 +49,13 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
   const shell = buildShell(scene, b, m, ay, quality);
   const A = shell.anchors;
   const content = shell.group;
+  const streams=[[8.68,.93,.37],[12.3,1.016,-10.66]].map(([x,y,z])=>{
+    const water=new THREE.Mesh(new THREE.CylinderGeometry(.007,.011,.23,8),new THREE.MeshBasicMaterial({color:0xa7e4ff,transparent:true,opacity:.69}));
+    water.position.set(x,ay+y,z);
+    water.visible=false;
+    content.add(water);
+    return water;
+  });
   MODEL_FILES.forEach((f) => loadModel(f).catch(() => {})); // fonda oldindan
 
   // ---------------- TV ekrani (bitta kanvas: hamma televizorlar uchun)
@@ -238,6 +245,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     cooking: null, // {dish, by}
     tea: 0, // stoldagi choy piyolalari soni
     shower: false,
+    tap: -1,
     doors: { apt: 0, bath: 0, bed: 0, balcony: 0 },
   };
   let sendHook = null; // (patch) → sherikka
@@ -248,6 +256,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
       if (v && typeof v === 'object' && !Array.isArray(v) && state[k] && typeof state[k] === 'object') Object.assign(state[k], v);
       else state[k] = v;
     }
+    if ('tap' in patch) streams.forEach((s,i)=>s.visible=state.tap===i);
     if ('tv' in patch) {
       if (state.tv.on) {
         tvMat.map = tvTex;
@@ -321,6 +330,31 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     if (near(p.x, p.z, A.shower.x, A.shower.z - 0.7, 0.68) || near(p.x, p.z, A.shower.x, A.shower.z, 0.6)) out.push({ id: 'shower', label: state.shower ? '🚿 Dush band' : '🚿 Dush qabul qilish', run: () => !state.shower && actions.shower?.() });
     if (room === 'balcony') out.push({ id: 'sunset', label: actions.isSunsetTime?.() ? '🌇 Quyosh botishini tomosha qilish' : '🏙 Shahar manzarasini tomosha qilish', run: () => actions.sunset?.() });
     if (room === 'living' && actions.canDecor?.() && near(p.x, p.z, 13, -0.6, 1.5)) out.push({ id: 'decor', label: '🛋 Uyni bezash', run: () => actions.decor?.() });
+    for (const [i,s] of streams.entries()){
+      const v=s.position;
+      if(near(p.x,p.z,v.x,v.z,1.2))out.push({id:'tap'+i,label:state.tap===i?'Suvni yopish':'Jo‘mrakni ochish',run:()=>apply({tap:state.tap===i?-1:i})});
+    }
+    if(!out.length)return out;
+    const target=(id)=>{
+      if(id.startsWith('sw-'))return [A.switches[id.slice(3)],1.16];
+      if(id==='tap0'||id==='tap1')return [streams[Number(id.slice(-1))].position,1.06];
+      if(id==='music'||id==='lamp'||id.startsWith('tv-')){
+        const key=id==='lamp'?'lamp':id==='music'?'boombox':'tv';
+        const closest=furniture.byKind(key).map(e=>e.data).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];
+        return [closest,id==='music'?.8:1.15];
+      }
+      return {fridge:[{x:A.fridge.x+.31,z:A.fridge.z+.41},1.1],ward:[{x:A.ward.x-.33,z:A.ward.z},1.13],
+        stove:[{x:A.stove.x,z:A.stove.z+.31},.92],kettle:[A.kettle,1.05],
+        'cur-b':[{x:6.46,z:-9.5},1.39],'cur-l':[{x:17.54,z:lw.z},1.39]}[id];
+    };
+    for(const o of out){
+      const info=target(o.id);
+      if(!info)continue;
+      const [v,h]=info;
+      const run=o.run;
+      o.point=new THREE.Vector3(v.x,ay+h,v.z).add(origin);
+      o.run=()=>actions.hand?.(o.point,run,o.id.startsWith('cur-'));
+    }
     return out;
   }
 

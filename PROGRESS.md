@@ -216,3 +216,6 @@ Eski korpus ichini berkitgan, eshik esa korpus ichiga burilgan. Korpus ichi ochi
 ### A6 · 6 — do‘konlar
 Uyga yaqin supermarket, yashil xarita belgisi, 10 xil mahsulot, olib qaytarish, kassa va paket. Navro‘z 2-qavatida 17 ko‘rgazma buyumi. Uyda katalog o‘rnida Omborim. Eski mebellarning id va joyi saqlandi. Yangi xaridda stored belgisi joy saqlanganda olinadi.
 Past 1280×720 (AMD) Chrome sinovida Olma × 1, jami 3 000 so‘m, kassa, mebel saloni ko‘rildi (14–16). Oflayn rejimda to‘lash o‘chirilgan. Server bilan ombor, paket va sherik sinovi hali bajarilmagan.
+
+### A6 · 7 — qo‘l harakati
+Yaqin nishonlarni masofa va qarash burchagi bo‘yicha saralash, kichik yozuv, avtomatik qadam, burilish, IK, ikkala qo‘l bilan parda, harakatni bekor qilish va sherikka nishon yuborish qo‘shildi. Oshxona va hammom jo‘mraklari ishlaydi. Kadrlar 12–13 qayta olindi, Chrome Past testida muzlatkich ochildi va yopildi. Hamma pozalar, sherikda qo‘l va pultning alohida modeli tekshirilmagan. Bir nechta harakatli joylarda (o‘rindiq, eshik) menyu tanlovlari saqlangan.

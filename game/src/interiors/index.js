@@ -249,7 +249,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     for (const s of inside.def.spots) {
       if (s.kind === 'menu' && !actions.openMenu) continue;
       if (s.kind === 'shop' && !actions.openWardrobe) continue;
-      if (Math.abs(local.y - s.y) < 1.4 && Math.hypot(local.x - s.x, local.z - s.z) < s.r) list.push({ id: `spot-${s.label()}`, label: s.label(), run: () => s.run(api) });
+      if (Math.abs(local.y - s.y) < 1.4 && Math.hypot(local.x - s.x, local.z - s.z) < s.r) list.push({ id: `spot-${s.label()}`, label: s.label(), point: s.kind==='menu' ? new THREE.Vector3(s.x,s.y+1,s.z).add(inside.origin) : null, run: () => s.run(api) });
     }
     // eng yaqin bo'sh o'tirish va yotish joyi (divanda ikkalasi ham taklif qilinadi)
     for (const lie of [false, true]) {
@@ -269,7 +269,27 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
         seatOpts.push({ id: 'seat' + best, label, run: () => sit(best) });
       }
     }
-    return [...seatOpts, ...list];
+    const score=o=>{
+      const dx=o.point.x-p.x,dz=o.point.z-p.z;
+      const d=Math.hypot(dx,dz);
+      const facing=(dx*Math.sin(player.state.yaw)+dz*Math.cos(player.state.yaw))/Math.max(.001,d);
+      return d-.73*facing;
+    };
+    const targets=list.filter(o=>o.point).sort((a,b)=>score(a)-score(b));
+    const choices=list.filter(o=>!o.point);
+    if(targets.length){
+      const first=targets[0];
+      const same=targets.filter(o=>o.point.distanceTo(first.point)<.01);
+      if(same.length>1){
+        const run=first.run;
+        first.run=async()=>{
+          const v=await showMenu({title:'Tanlang',items:same.map((o,i)=>({label:o.label,value:String(i)}))});
+          if(v!=null)(v==='0'?run:same[Number(v)].run)();
+        };
+      }
+      choices.push(first);
+    }
+    return [...seatOpts,...choices];
   }
 
   function update(dt) {

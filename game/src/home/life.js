@@ -1,3 +1,4 @@
+import { homeHands } from './hands.js';
 import { shoppingBag, produce } from './produce.js';
 import plan from './products.json' with { type: 'json' };
 import { reachPoint } from '../interiors/doors.js';
@@ -18,6 +19,7 @@ const APT = 'apt-5-18';
 const CUDDLE_GAP = 0.27; // divanda bir-biriga yaqinlashish (m)
 
 export function createHomeLife({ economy, interiors, player, coop, hud, tod, renderer, camera, postfx, fade, getAvatar, getMyAvatar, previewAvatar, setMyAvatar, quality, canvas }) {
+  const hands=homeHands(player,getAvatar,coop,()=>interiors.inside==='home');
   const online = () => !!getSession() && !getSession().offline;
   const roomId = () => coop?.roomId || '';
   const myId = () => getSession()?.chatId || 0;
@@ -75,6 +77,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   function onHome(d) {
     ensureApi();
     if (!d) return;
+    if (d.k === 'hand')return hands.receive(d);
     if (d.k === 's' || d.k === 'full') api.receive(d.p);
     else if (d.k === 'tod' && Number.isFinite(d.h)) tod.setHour(d.h);
     else if (d.k === 'photo') refreshPhotos();
@@ -913,6 +916,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   // ---------------------------------------------------------------- har kadr
   function update(dt) {
     if (!api) return;
+    hands.update(dt);
     carry(bagMesh,getAvatar(),hasBag() || (interiors.inside==='market' && Object.keys(cart).length>0));
     if(pick){
       const a=getAvatar(),p=player.state.position;
@@ -960,6 +964,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   function bindActions() {
     ensureApi();
     Object.assign(api.actions, {
+      hand:hands.begin,
       wardrobe: wardrobe_,
       mirror,
       cook: () => cook(false),
@@ -994,6 +999,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     applyMyPose,
     partnerPose,
     store,
+    hands,
     giftShop,
     enterDecor,
     /** Test va hujjat skrinshotlari uchun qo'zg'almas kamera (uy lokal koordinatalarida); null — o'chirish */

@@ -327,7 +327,8 @@ async function boot() {
       if (paused) return;
       const inp = input.poll();
       const inCar = vehicles.occupied;
-      const doorYaw = !inp.move.x && !inp.move.y ? interiors.doorInput() : null;
+      const handYaw=homeLife.hands.approach(!!(inp.move.x || inp.move.y || inp.jump));
+      const doorYaw = !inp.move.x && !inp.move.y ? handYaw ?? interiors.doorInput() : null;
       if (coop?.inputLocked() || inCar || interiors.seated || interiors.busy || homeLife.decorActive) {
         player.setInput({ ...inp, move: { x: 0, y: 0 }, jump: false, run: false }, followCam.forwardYaw());
       } else if (doorYaw != null) player.setInput({move:{x:0,y:1},run:false}, doorYaw);
@@ -365,7 +366,7 @@ async function boot() {
       life.update(dt, Math.atan2(camDir.x, camDir.z));
       homeLife.update(dt);
       ambience.update(dt, { isInside: !!interiors.inside, openAir: homeLife.openAir(), n: tod.state.night });
-      interact.set(homeLife.decorActive ? [] : interiors.inside ? interiors.interactions() : [...vehicles.interactions(), ...interiors.interactions()]);
+      interact.set(homeLife.decorActive || homeLife.hands.active ? [] : interiors.inside ? interiors.interactions() : [...vehicles.interactions(), ...interiors.interactions()],world.camera);
 
       tod.update(dt);
       world.update(dt, t, interiors.outsideFocus ?? vehicles.focus ?? player.state.position);

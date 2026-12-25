@@ -485,3 +485,8 @@ body.debug .hud-clock { top: calc(var(--safe-top) + 112px); }
 .kirish-name:disabled { opacity: 0.45; cursor: default; }
 .kirish-name:focus-visible, .kirish-solo:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .kirish-solo { border: 0; background: none; color: var(--ink); opacity: 0.7; padding: 10px; cursor: pointer; font: 14px system-ui, sans-serif; text-decoration: underline; }
+
+#hud:not(.touch) .interact-btn {height:36px;font-size:13px;gap:6px;padding:0 12px 0 5px}
+#hud:not(.touch) .interact-btn kbd {width:26px;height:26px;font-size:12px}
+.interact-btn {max-width:min(240px,82vw)}
+#hud:has(.menu-modal) .interact {display:none}
