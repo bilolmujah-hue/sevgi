@@ -65,6 +65,9 @@ if ( uNurOn > 0.0 ) {
     vec3 brdf = BRDF_Lambert( material.diffuseColor );
     float yuz = max( 0.0, 0.3 + 0.7 * dot( nurD, normalize( yo + 1e-4 ) ) );
     reflectedLight.indirectDiffuse += brdf * uNurKun * h.b * h.b * yuz * uNurOn;
+    #ifdef USE_SKINNING
+      reflectedLight.indirectDiffuse *= 1.35; // yuz soyada ham jonli: devorlardan qaytgan nur
+    #endif
     float qc = dot( nurD, uNurQY );
     if ( qc > 0.0 && uNurQ.r > 0.001 ) reflectedLight.directDiffuse += brdf * uNurQ * qc * nurQuyosh( nurP ) * smoothstep( 0.05, 0.4, ao ) * uNurOn;
   }

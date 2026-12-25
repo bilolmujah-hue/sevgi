@@ -133,10 +133,13 @@ function eyeMaterial(map, coat = 1, spot = 1) {
       diffuseColor.rgb *= ( 1.0 - 0.6 * lid ) * ( 1.0 - 0.35 * side ) * 0.92;`);
     // shox pardadagi yorug'lik nuqtasi: osmonning yorqin joyi (kamera ustidan, biroz chapda)
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
-      float glint = pow( saturate( dot( reflect( - geometryViewDir, normalize( nonPerturbedNormal ) ), normalize( vec3( - 0.42, 0.55, 0.72 ) ) ) ), 260.0 );
-      reflectedLight.directSpecular += glint * ${(2.2 * spot).toFixed(2)} * ( reflectedLight.indirectDiffuse * 2.0 + reflectedLight.directDiffuse + 0.03 );`);
+      // yorug'lik nuqtasi ko'zning o'zida (iris ustida, tepada) — har burchakdan ko'rinadi; pastda shox parda jilosi
+      float glint = 1.0 - smoothstep( 0.055, 0.1, length( e - vec2( 0.11, - 0.1 ) ) );
+      float jilo = ( 1.0 - smoothstep( 0.28, 0.62, length( e - vec2( 0.0, 0.1 ) ) ) ) * smoothstep( 0.05, 0.42, e.y );
+      vec3 atrof = reflectedLight.indirectDiffuse * 2.2 + reflectedLight.directDiffuse * 1.4 + 0.1;
+      reflectedLight.directSpecular += glint * ( atrof * 3.0 + 0.45 ) + jilo * diffuseColor.rgb * atrof * 1.5;`);
   };
-  m.customProgramCacheKey = () => 'rb-eye-2-' + spot;
+  m.customProgramCacheKey = () => 'rb-eye-4-' + spot;
   return m;
 }
 

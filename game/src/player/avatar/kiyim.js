@@ -17,6 +17,34 @@ const MATO = {
   metall: [null, 1, 0, 0, 0.32, 1],
 };
 
+// Kiyim burmalari: mato qisilgan joyda (tirsak ichi, qo'ltiq, bel) burma chuqurlashadi. Qisilish — nuqtaning
+// tik holatdagi yuzasi bilan hozirgi yuzasi nisbati, shuning uchun qo'l bukilsa burma o'zi paydo bo'ladi.
+const BURMA = /* glsl */ `
+float bH( vec3 p ) { return fract( sin( dot( p, vec3( 12.99, 78.23, 37.72 ) ) ) * 43758.55 ); }
+float bN( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
+  return mix( mix( mix( bH( i ), bH( i + vec3( 1, 0, 0 ) ), f.x ), mix( bH( i + vec3( 0, 1, 0 ) ), bH( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
+    mix( mix( bH( i + vec3( 0, 0, 1 ) ), bH( i + vec3( 1, 0, 1 ) ), f.x ), mix( bH( i + vec3( 0, 1, 1 ) ), bH( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }
+vec3 burmaN( vec3 n, out float soya ) {
+  vec3 p = vTik * uBirlik;
+  float yeng = smoothstep( 0.17, 0.25, abs( p.x ) );
+  // yengda burmalar qo'l bo'ylab ko'ndalang, gavdada bel tomonga yotiq va qiya. Ikkalasi alohida hisoblanib aralashadi
+  float w1 = bN( p * 7.0 ), w2 = bN( p * 15.0 + 5.0 );
+  float ug = p.y + 0.3 * abs( p.x ), uy = abs( p.x ) * 0.72 - p.y * 0.69;
+  float hg = 0.5 + 0.5 * sin( ug * 46.0 + w1 * 5.0 ), hy = 0.5 + 0.5 * sin( uy * 74.0 + w1 * 4.0 );
+  float h = mix( hg, hy, yeng );
+  h = h * h * ( 3.0 - 2.0 * h ) * smoothstep( 0.28, 0.75, w1 * 0.55 + w2 * 0.45 );
+  vec3 a = cross( dFdx( p ), dFdy( p ) ), b = cross( dFdx( vKiy ), dFdy( vKiy ) );
+  float qis = smoothstep( 1.02, 1.9, length( a ) / max( length( b ), 1e-9 ) );
+  float kuch = uBurma * ( 0.42 + 0.5 * qis ) * ( 1.0 - smoothstep( 1.5, 5.0, length( vKiy ) ) );
+  soya = ( 1.0 - h ) * kuch * 0.34 * smoothstep( 0.3, 0.7, w1 );
+  float H = h * kuch * 0.0095;
+  vec3 dx = dFdx( - vKiy ), dy = dFdy( - vKiy ), r1 = cross( dy, n ), r2 = cross( n, dx );
+  float det = dot( dx, r1 );
+  vec3 g = sign( det ) * ( dFdx( H ) * r1 + dFdy( H ) * r2 );
+  return normalize( abs( det ) * n - g );
+}
+`.replaceAll('uBirlik', '1.0');
+
 export function createWardrobe(loadGLTF, quality, aniso) {
   const tl = new THREE.TextureLoader();
   const tiles = {};
@@ -31,20 +59,25 @@ export function createWardrobe(loadGLTF, quality, aniso) {
     const [file, rep, nk, lk, rough, spec] = MATO[kind] || MATO.mato;
     const m = new THREE.MeshPhysicalMaterial({ color: `#${hex}`, roughness: rough, specularIntensity: spec, metalness: kind === 'metall' ? 0.9 : 0, vertexColors: true, side: THREE.DoubleSide });
     if (!file) return m;
+    const burma = kind === 'trikotaj' ? 1 : kind === 'mato' ? 0.7 : kind === 'jins' ? 0.6 : 0;
     m.normalMap = await tile(file);
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uMato = { value: new THREE.Vector4(rep, nk, lk, kind === 'trikotaj' || kind === 'rezinka' ? 1 : 0) };
+      sh.uniforms.uBurma = { value: burma };
+      sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vTik, vKiy;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n vTik = position; vKiy = - mvPosition.xyz;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('void main() {', 'uniform vec4 uMato;\nvec3 gMato = vec3( 0.5 );\nvoid main() {')
+        .replace('void main() {', 'varying vec3 vTik, vKiy;\nuniform float uBurma;\n' + BURMA + 'uniform vec4 uMato;\nvec3 gMato = vec3( 0.5 );\nvoid main() {')
         .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
           gMato = texture2D( normalMap, vNormalMapUv * uMato.x ).rgb;
           // yaqinda mayda to'qima, uzoqda keng (sokin) xilma-xillik
           diffuseColor.rgb *= 1.3 * ( 1.0 + ( gMato.b - 0.5 ) * uMato.z ) * ( 0.94 + 0.12 * texture2D( normalMap, vNormalMapUv * uMato.x * 0.071 ).b );`)
         .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace(/vec3 mapN = [^;]+;/, `vec3 mapN; mapN.xy = ( gMato.xy * 2.0 - 1.0 ) * uMato.y; mapN.z = sqrt( max( 0.05, 1.0 - dot( mapN.xy, mapN.xy ) ) );`).replace('mapN.xy *= normalScale;', ''))
+        .replace('#include <lights_physical_fragment>', 'float gBur = 0.0;\nif ( uBurma > 0.0 ) normal = burmaN( normal, gBur );\n#include <lights_physical_fragment>')
         .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
+          reflectedLight.indirectDiffuse *= 1.0 - gBur; reflectedLight.directDiffuse *= 1.0 - 0.6 * gBur;
           reflectedLight.indirectDiffuse *= 1.0 + uMato.w * 1.1 * pow( 1.0 - saturate( dot( normal, geometryViewDir ) ), 2.5 );`);
     };
-    m.customProgramCacheKey = () => 'rb-mato';
+    m.customProgramCacheKey = () => 'rb-mato-c';
     return m;
   }
   const files = {};

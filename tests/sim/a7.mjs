@@ -100,7 +100,7 @@ try {
     await wait(1900);
     const c = await P.evaluate(() => { const o = __sevgi.interiors.toWorld('home', { x: 0, y: 0, z: 0 }), a = __sevgi.avatar.root.position, q = __sevgi.coop.partner.character.root.position; return [(a.x + q.x) / 2 - o.x, (a.z + q.z) / 2 - o.z]; });
     console.log('harakat', await P.evaluate(() => __sevgi.coop.action && Object.values(__sevgi.coop.action).find((v) => typeof v === 'string')));
-    for (const [n, dx, dz] of [['quchoq-1', 0.2, -1.5], ['quchoq-2', -1.5, -0.35], ['quchoq-3', 1.5, -0.3], ['quchoq-4', 0.3, 1.5]]) await kadr(n, 'home', 13, [c[0] + dx, 13.55, c[1] + dz], [c[0], 13.3, c[1]], { fov: 34 });
+    for (const [n, dx, dz] of [['quchoq-1', 0.2, -1.5], ['quchoq-2', -1.5, -0.35], ['quchoq-3', 1.5, -0.3], ['quchoq-4', 0.3, 1.5], ['quchoq-5', -1.1, 1.0]]) await kadr(n, 'home', 13, [c[0] + dx, 13.55, c[1] + dz], [c[0], 13.3, c[1]], { fov: 34 });
     await P.evaluate(() => __sevgi.coop.stop());
   }
   if (bor('kocha')) {

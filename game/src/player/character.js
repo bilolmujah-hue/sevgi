@@ -94,7 +94,7 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, modelHeight = 
     next.reset().setEffectiveWeight(1).play();
     next.timeScale = timeScale;
     if (phase !== null) next.time = phase * next.getClip().duration;
-    if (prev) next.crossFadeFrom(prev, name === 'Idle' ? 0.32 : FADE, false);
+    if (prev) next.crossFadeFrom(prev, name === 'Idle' ? 0.38 : Math.max(FADE, 0.26), false);
     current = name;
   }
 
@@ -132,7 +132,10 @@ export function createCharacter(gltf, animGltfs, { height = 1.68, modelHeight = 
       play('Run', THREE.MathUtils.clamp(spd / (speedOf('Run') || 4.8), 0.6, 1.6));
     }
     mixer.update(dt);
-    if (lively) alive.update(dt);
+    if (lively) {
+      alive.update(dt);
+      alive.yurish(dt, spd);
+    }
   }
 
   // ---------------------------------------------------------------- protsedural pozalar

@@ -49,7 +49,7 @@ export function createAlive(model, getYaw) {
         const pw = bone.parent.getWorldQuaternion(new THREE.Quaternion());
         ax.applyQuaternion(pw.invert());
         const rest = bone.quaternion.clone();
-        fingers.push({ bone, rest, full: new THREE.Quaternion().setFromAxisAngle(ax, n === 'Thumb' ? 0.35 : [1.15, 1.35, 0.9][i - 1]).multiply(rest) });
+        fingers.push({ bone, rest, ulush: { Index: 0.8, Middle: 0.95, Ring: 1.1, Pinky: 1.25, Thumb: 1 }[n], asos: n === 'Thumb' ? 0.05 : { Index: 0.02, Middle: 0.05, Ring: 0.08, Pinky: 0.07 }[n], full: new THREE.Quaternion().setFromAxisAngle(ax, n === 'Thumb' ? 0.35 : [1.15, 1.35, 0.9][i - 1]).multiply(rest) });
       }
     hands[s] = { bone: h, basis: hq.multiply(basis), fingers, curl: -1, want: 0.22 };
   }
@@ -57,7 +57,8 @@ export function createAlive(model, getYaw) {
     const h = hands[s];
     if (Math.abs(h.curl - c) < 0.004) return;
     h.curl = c;
-    for (const f of h.fingers) f.bone.quaternion.copy(f.rest).slerp(f.full, c);
+    // jimjiloq tomon ko'proq bukiladi, uchi yumshoq: barmoqlar taxtadek bir tekis turmaydi
+    for (const f of h.fingers) f.bone.quaternion.copy(f.rest).slerp(f.full, Math.min(1, c * f.ulush + f.asos));
   }
   setCurl('Left', 0.22);
   setCurl('Right', 0.22);
@@ -124,6 +125,9 @@ export function createAlive(model, getYaw) {
     }
   }
   let blink = 0;
+  let qosh = 0;
+  let qoshS = 0;
+  let qoshT = 2;
   let closed = 0;
 
   /** mixer'dan keyin: nafas, bosh burilishi, yuz */
@@ -189,10 +193,16 @@ export function createAlive(model, getYaw) {
     closed += (face.closed - closed) * Math.min(1, dt * 3);
     smile += (face.smile - smile) * Math.min(1, dt * 4);
     mouth += (face.open - mouth) * Math.min(1, dt * 12);
-    morph('blink', Math.max(closed, Math.sin(blink * Math.PI)));
-    morph('smile', Math.min(1, smile * api.smileGain));
+    // jonli ifoda: tabassum sekin kuchayib-susayadi, kulganda ko'z biroz qisiladi, qosh ora-sira ko'tariladi
+    const jon = 0.5 + 0.5 * Math.sin(t * 0.37 + Math.sin(t * 0.13) * 2);
+    if ((qoshT -= dt) < 0) { qoshT = 3.5 + Math.random() * 6; qosh = 0.35 + Math.random() * 0.35; }
+    qosh = Math.max(0, qosh - dt * 0.42);
+    qoshS += (qosh - qoshS) * Math.min(1, dt * 7);
+    const kul = Math.min(1, smile * (0.85 + 0.4 * jon) * api.smileGain);
+    morph('blink', Math.max(closed, Math.sin(blink * Math.PI), 0.13 * kul));
+    morph('smile', kul);
     morph('open', mouth);
-    morph('brow', smile * 0.25);
+    morph('brow', smile * 0.25 + qoshS);
     face.closed = 0; // pozalar har kadr qayta so'raydi
     face.smile = 0.2;
     for (const s of ['Left', 'Right']) {
@@ -331,7 +341,31 @@ export function createAlive(model, getYaw) {
     }
   }
 
-  const api = { mouthTo, B, b, pos, fwd, right, spin, reach, orientHand, hands, face, update, gesture, applyGesture, mouthAt, meshes: () => [], thick: false, mouthLocal: null, cheekLocal: null, smileGain: 1, get gestureName() { return g && !g.end ? g.name : null; } };
+  /** Burilish va tezlanishda gavda: burilish tomonga engashadi, bosh oldin buriladi, ko'krak biroz kechikadi */
+  let egY = 0, egT = 0, yawO = null, tezO = 0;
+  function yurish(dt, speed) {
+    const y = getYaw();
+    if (yawO === null || dt <= 0) yawO = y;
+    const d = Math.atan2(Math.sin(y - yawO), Math.cos(y - yawO));
+    yawO = y;
+    const k = 1 - Math.exp(-dt * 7);
+    egY += (THREE.MathUtils.clamp(d / Math.max(dt, 0.004), -5, 5) * Math.min(1, speed / 1.6) - egY) * k;
+    egT += (THREE.MathUtils.clamp((speed - tezO) / Math.max(dt, 0.004), -7, 7) - egT) * k * 0.6;
+    tezO = speed;
+    if (Math.abs(egY) < 0.01 && Math.abs(egT) < 0.05) return;
+    fwd(X);
+    const fx = X.clone();
+    right(X);
+    const rx = X.clone();
+    spin('Spine', fx, -egY * 0.022);
+    spin('Spine', rx, -egT * 0.011);
+    spin('Spine2', UP, -egY * 0.02);
+    spin('Neck', UP, egY * 0.05);
+    spin('Head', UP, egY * 0.05);
+    spin('Head', fx, egY * 0.016);
+  }
+
+  const api = { yurish, mouthTo, B, b, pos, fwd, right, spin, reach, orientHand, hands, face, update, gesture, applyGesture, mouthAt, meshes: () => [], thick: false, mouthLocal: null, cheekLocal: null, smileGain: 1, get gestureName() { return g && !g.end ? g.name : null; } };
   return api;
 }
 
@@ -356,7 +390,10 @@ export function coupleLean(me, { hug = 0, kiss = 0, tall = false }) {
     me.spin('Hips', r1, -q);
     me.spin('Spine2', r1, (tall ? 0.03 : 0.07) * hug);
     me.spin('Neck', r1, (tall ? -0.04 : 0.05) * hug);
-    me.face.smile = 0.6;
+    me.face.smile = 0.62;
+    // boshlar bir-biriga mehr bilan engashadi
+    me.spin('Neck', f1, (tall ? 0.05 : 0.09) * hug);
+    me.spin('Head', f1, (tall ? 0.06 : 0.1) * hug);
     hug = 0;
   }
   const w = Math.max(hug, kiss);
@@ -398,12 +435,19 @@ export function coupleArms(me, other, { hug = 0, kiss = 0, low = true }) {
       // kaft orqa bo'ylab yotadi: barmoqlar o'rtaga va ozgina tashqariga (kiyim ichiga kirmaydi)
       me.orientHand(s, a2.copy(r1).multiplyScalar(-o).addScaledVector(UP, 0.12).addScaledVector(f2, other.thick ? -0.22 : 0), a3.copy(f2).addScaledVector(r1, other.thick ? -o * 0.2 : 0), w);
     } else if (other.thick && hug >= kiss) {
-      // kaftlar uning yuqori bilagida (yelkaga yaqin), barmoqlar orqaga
-      const os = s === 'Left' ? 'Right' : 'Left';
-      other.pos(os + 'ForeArm', a2);
-      other.pos(os + 'Arm', a1).lerp(a2, 0.3).addScaledVector(r1, o * 0.082).addScaledVector(f1, -0.055).addScaledVector(UP, 0.02);
-      me.reach(s, a1, a2.copy(r1).multiplyScalar(o).addScaledVector(UP, -0.5), w);
-      me.orientHand(s, a2.copy(f1).addScaledVector(UP, 0.35).addScaledVector(r1, -o * 0.32), a3.copy(r1).multiplyScalar(-o), w);
+      // o'ng qo'l uning yelkasi ustidan bo'yin ortiga, chap qo'l qo'ltiq ostidan kurak suyagiga
+      if (s === 'Right') {
+        other.pos('Neck', a1).addScaledVector(f2, -0.112).addScaledVector(r1, 0.112).addScaledVector(UP, 0.04);
+        me.spin('RightShoulder', f1, -0.3 * w);
+        me.reach(s, a1, a2.copy(r1).multiplyScalar(0.75).addScaledVector(UP, 0.5).addScaledVector(f1, 0.15), w);
+        me.orientHand(s, a2.copy(r1).multiplyScalar(-1).addScaledVector(UP, -0.42).addScaledVector(f2, -0.3), a3.copy(f2).addScaledVector(UP, -0.5), w);
+      } else {
+        other.pos('Spine2', a1).addScaledVector(f2, -0.15).addScaledVector(r1, -0.105).addScaledVector(UP, -0.035);
+        me.reach(s, a1, a2.copy(r1).multiplyScalar(-1).addScaledVector(UP, -0.75), w);
+        me.orientHand(s, a2.copy(r1).addScaledVector(UP, 0.5).addScaledVector(f2, -0.1), a3.copy(f2).addScaledVector(r1, 0.12), w);
+      }
+      me.hands[s].want = 0.3;
+      continue;
     } else {
       // yelka ustidan bo'yin orqasiga
       other.pos('Neck', a1).addScaledVector(f2, other.thick ? -0.115 : -0.085).addScaledVector(r1, o * (other.thick ? 0.095 : 0.075)).addScaledVector(UP, other.thick ? 0.05 : -0.015);
