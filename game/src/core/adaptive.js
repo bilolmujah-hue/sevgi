@@ -36,7 +36,7 @@ export function createAdaptiveQuality({ quality, mobile = false, applyScale, onT
     try { localStorage.setItem(KEY, JSON.stringify({ kalit, i })); } catch {}
   }
   if (!disabled) {
-    let bosh = quality.integr && (quality.rank ?? 0) >= 2 ? 2 : 0; // o'rnatilgan grafika: 0.85 dan boshlaydi
+    let bosh = quality.integr && (quality.rank ?? 0) >= 2 ? 4 : 0; // o'rnatilgan grafika: 0.75 dan boshlaydi, tezlik yetsa o'zi ko'taradi
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
       if (s?.kalit === kalit && POG[s.i] !== undefined) bosh = s.i;

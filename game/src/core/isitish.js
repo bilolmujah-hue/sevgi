@@ -47,3 +47,30 @@ export async function isit(renderer, scene, camera, composer, { teksturalar = tr
   if (teksturalar) await chiqar();
   else qolgan = chiqar;
 }
+
+/**
+ * Xonani oldindan tayyorlash: hamma materialining shaderi parallel tuziladi, teksturalari bo'laklab chiqariladi.
+ * Aks holda xonada birinchi marta burilganda har yangi buyum o'yinni 0.2–1.3 s qotiradi.
+ */
+export async function isitXona(renderer, scene, camera, composer, kutish = 6000) {
+  const old = renderer.getRenderTarget();
+  renderer.setRenderTarget(composer?.inputBuffer ?? null);
+  let tayyor;
+  try {
+    tayyor = renderer.compileAsync(scene, camera);
+  } finally {
+    renderer.setRenderTarget(old);
+  }
+  await Promise.race([tayyor, new Promise((r) => setTimeout(r, kutish))]);
+  const teks = new Set();
+  scene.traverse((o) => {
+    for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isTexture && !v.isRenderTargetTexture && v.image) teks.add(v);
+  });
+  let t0 = performance.now();
+  for (const t of teks) {
+    renderer.initTexture(t);
+    if (performance.now() - t0 < 8) continue;
+    await kadr();
+    t0 = performance.now();
+  }
+}

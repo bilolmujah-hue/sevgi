@@ -13,7 +13,7 @@ import { createPostFx } from './core/postfx.js';
 import { createAdaptiveQuality } from './core/adaptive.js';
 import { foto4k, yukla } from './core/foto4k.js';
 import { fonniOch, shaharTayyor } from './core/navbat.js';
-import { isit } from './core/isitish.js';
+import { isit, isitXona } from './core/isitish.js';
 import { createHud } from './ui/hud.js';
 import { createTimeOfDay } from './world/timeOfDay.js';
 import { createCityWorld } from './world/cityWorld.js';
@@ -317,6 +317,26 @@ async function boot() {
   document.addEventListener('contextmenu', (e) => e.preventDefault());
 
   let frameDt = 0;
+  // Kamera turi almashganda (yotish, turish, ko'zgu, mashina) kadr sakramaydi: 0.55 s silliq o'tadi
+  const kam = { tur: '', q: 1, p: new THREE.Vector3(), r: new THREE.Quaternion(), op: new THREE.Vector3(), or: new THREE.Quaternion(), sahna: null };
+  function kamOtish(dt, tur) {
+    const c = world.camera;
+    if (tur !== kam.tur || interiors.inside !== kam.sahna) {
+      const yaqinmi = kam.sahna === interiors.inside && kam.op.distanceTo(c.position) < 6;
+      if (yaqinmi && kam.tur) { kam.p.copy(kam.op); kam.r.copy(kam.or); kam.q = 0; } else kam.q = 1;
+      kam.tur = tur;
+      kam.sahna = interiors.inside;
+    }
+    if (kam.q < 1) {
+      kam.q = Math.min(1, kam.q + dt / 0.55);
+      const k = kam.q * kam.q * (3 - 2 * kam.q);
+      c.position.lerpVectors(kam.p, c.position, k);
+      c.quaternion.slerpQuaternions(kam.r, c.quaternion, k);
+      c.updateMatrixWorld();
+    }
+    kam.op.copy(c.position);
+    kam.or.copy(c.quaternion);
+  }
   const camDir = new THREE.Vector3();
   const loop = createLoop(renderer, {
     update(dt, t) {
@@ -360,7 +380,8 @@ async function boot() {
       gestureUi.update(avatar.alive?.gestureName);
       coopUi.update();
       followCam.setLying(seat?.lie ? seat : null);
-      if (!vehicles.updateCamera(dt) && !homeLife.updateCamera(dt, world.camera)) followCam.update(dt, player.state, inp);
+      const kamTur = vehicles.updateCamera(dt) ? 'mashina' : homeLife.updateCamera(dt, world.camera) ? 'uy' : (followCam.update(dt, player.state, inp), seat?.lie ? 'yot' : seat ? 'otir' : 'yur');
+      kamOtish(dt, kamTur);
       if (avatar.root) avatar.root.visible = !vehicles.hideSelf;
       interiors.update(dt);
       world.camera.getWorldDirection(camDir);
@@ -416,10 +437,14 @@ async function boot() {
   if (!noHome) await Promise.race([uyTayyor, new Promise((r) => setTimeout(r, 8000))]);
   loop.start();
   requestAnimationFrame(() => loading.done());
+  const isitUy = () => isitXona(renderer, interiors.sceneOf('home'), world.camera, postfx.composer);
+  interiors.setIsitgich((sahna) => isitXona(renderer, sahna, world.camera, postfx.composer, 4000));
   // shahar endi, fonda; tayyor bo'lgach shaderlari oldindan tuziladi (ko'chaga chiqqanda tutilmasin)
   Promise.race([uyTayyor, new Promise((r) => setTimeout(r, 12000))])
+    .then(() => noHome || isitUy())
     .then(() => shaharTayyor())
     .then(() => noHome || isit(renderer, world.scene, world.camera, postfx.composer, { teksturalar: !quality.integr }))
+    .then(() => noHome || isitUy()) // shu orada yuklangan jihozlar
     .then(() => (window.__shaharIsidi = true))
     .catch((e) => console.warn('[fon]', e));
   if (needCreator) await openCreator(true);

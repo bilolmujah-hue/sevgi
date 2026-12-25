@@ -122,6 +122,8 @@ export function resolveQuality() {
   const q = { ...QUALITY[tier], gpu: detected.gpu, auto: !QUALITY[param] && !QUALITY[saved], integr: !isMobile && integratsiya(detected.gpu) };
   // Kompyuterda Past rejimda ham ko'chada quyosh soyasi bor (telefonda yo'q)
   if (tier === 'low' && !isMobile) Object.assign(q, { shadows: true, shadowMapSize: 1024 });
+  // O'rnatilgan grafika: Yuqori ko'rinish saqlanadi, og'ir joylari yengilroq (ko'cha 45 FPS dan tushmasin)
+  if (tier === 'high' && q.integr) Object.assign(q, { shadowMapSize: 1536, nearShadow: 1024, cars: 28, pedsNear: 8, pedsFar: 130, treeLod: [16, 40] });
   // Sozlash/sinov uchun: ?cars=20&pedsNear=6&pedsFar=80
   const params = new URLSearchParams(location.search);
   for (const k of ['cars', 'pedsNear', 'pedsFar']) {

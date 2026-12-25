@@ -120,6 +120,9 @@ export function createPlayerController(physics, spawn = { x: 0, y: 0, z: 0 }) {
     }
     kcc.computeColliderMovement(collider, desired);
     const m = kcc.computedMovement();
+    // mashina yoki piyoda bilan ustma-ust tushib qolsa, bir kadrda uloqtirmaydi: asta suradi
+    const uz = Math.hypot(m.x, m.z), chek = Math.hypot(desired.x, desired.z) + 0.12;
+    if (uz > chek) { m.x *= chek / uz; m.z *= chek / uz; }
     const hWanted = Math.hypot(desired.x, desired.z);
     blocked = hWanted > 1e-5 && Math.hypot(m.x, m.z) < 0.5 * hWanted;
     const t = body.translation();

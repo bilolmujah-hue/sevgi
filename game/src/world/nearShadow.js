@@ -38,7 +38,7 @@ export function createNearSun(quality) {
   installNearShadow();
   const l = new THREE.DirectionalLight('#000000', 0);
   l.castShadow = true;
-  const n = quality.rank >= 2 ? 2048 : 1024;
+  const n = quality.nearShadow ?? (quality.rank >= 2 ? 2048 : 1024);
   l.shadow.mapSize.set(n, n);
   Object.assign(l.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 0.5, far: 30 });
   l.shadow.bias = -0.0006;

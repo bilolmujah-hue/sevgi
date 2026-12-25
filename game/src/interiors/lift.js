@@ -70,7 +70,6 @@ function cabin(count,m,rank=0){
   b.build(group);
   const light=new T.PointLight('#fff0cf',5.5,3.8,1.6);
   light.position.set(0,2.17,-1.05);
-  group.add(light);
   return {group,buttons,light,mirror};
 }
 
@@ -80,7 +79,9 @@ export function createLift({id,content,ctx,origin},player,avatar,getCoop,hud){
   shaft.position.set(x,0,z);
   content.add(shaft);
   const {group,buttons,light,mirror}=cabin(count,m,ctx.quality?.rank);
-  shaft.add(group);
+  // chiroq guruhdan tashqarida va doim "yoqilgan": soni o'zgarsa, sahnadagi hamma shader qayta tuzilib, o'yin qotadi
+  shaft.add(group,light);
+  const CHIROQ=light.intensity;
   const led=display();
   const insideDisplay=led.panel.clone();
   insideDisplay.position.set(0,2.27,-2.15);
@@ -222,7 +223,8 @@ export function createLift({id,content,ctx,origin},player,avatar,getCoop,hud){
     }
     group.position.y=y+(moving?.012*Math.sin(age*.043)*Math.sin(Math.PI*age/ms):0);
     group.visible=riding || (Math.abs(p.y-y)<3 && p.z-z<5);
-    light.visible=group.visible;
+    light.intensity=group.visible?CHIROQ:0;
+    light.position.y=group.position.y+2.17;
     mirror.visible=group.visible && (inCar(p) || (state.open>.04 && Math.abs(p.x-x)<4));
     led.set(n,state.direction);
     for(const [i,leaf] of inner.entries())leaf.position.x=(i?1:-1)*(.375+.756*door);

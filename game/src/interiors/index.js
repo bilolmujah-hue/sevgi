@@ -123,6 +123,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     await fade.out();
     const it = build(door.id);
     await nurKut(it);
+    await isitgich?.(it.scene);
     inside = { ...it, door };
     followCam.setIndoor(true);
     postfx.setScene(it.scene);
@@ -328,6 +329,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     inside.lift?.update(dt, local);
   }
   const updateExtra = {};
+  let isitgich = null; // xona shaderlarini parda ortida tayyorlaydi
   const _c = new THREE.Vector3();
   let partnerOffset = null;
 
@@ -383,6 +385,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     get lift(){return inside?.lift},
     doorInput: () => inside?.doors?.approach() ?? inside?.lift?.approach(),
     updateExtra,
+    setIsitgich: (f) => (isitgich = f),
     FLOOR_H,
     fade,
     addProvider: (f) => providers.push(f),
