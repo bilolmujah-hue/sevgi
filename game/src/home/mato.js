@@ -1,3 +1,4 @@
+import { sirt } from '../core/sirt.js';
 import * as THREE from 'three';
 import { loadPbr, applyPbr } from '../world/city/pbr.js';
 
@@ -108,6 +109,9 @@ export function buyumMatlari(quality) {
     soya: std({ color: '#fbe9cc', emissive: new THREE.Color('#ffb866'), emissiveIntensity: 1.3, roughness: 1 }),
     nur: new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.4, 2.0, 1.5) }),
   };
+  sirt(M.mato, 'toqima', { kuch: 0.75, rang: 0.5, gad: 0, k: 1.5 });
+  for (const k of ['baxmal', 'gilamcha']) sirt(M[k], 'toqima', { kuch: 0.45, rang: 0.35, gad: 0 });
+  for (const k of ['jez', 'jezT', 'temir']) sirt(M[k], 'metall', { kuch: 0.25, rang: 0.2, gad: 1 });
   M.barg.customProgramCacheKey = () => 'uy-barg';
   M.barg.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal * (normal.z < 0.0 ? -1.0 : 1.0));'); };
   const yukla = (nom, mats, opt = {}) => loadPbr(nom, quality).then((s) => mats.forEach((m, i) => { applyPbr(m, s, { repeat: 1, color: '#ffffff', ...(Array.isArray(opt) ? opt[i] : opt) }); })).catch((e) => console.warn('[uy] naqsh', nom, e));

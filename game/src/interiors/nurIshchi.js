@@ -3,7 +3,9 @@
 //  B: deraza nuri yo'nalishi. Kirish: {solid, n:[nx,ny,nz], min, vox, chiroq:[{r:[x0,x1,z0,z1], p:[[x,y,z],…]}], oyna:[{r, p:[…], n:[x,y,z], k}]}
 const FIB = Array.from({ length: 22 }, (_, i) => { const y = 1 - (2 * (i + 0.5)) / 22, r = Math.sqrt(1 - y * y), a = i * 2.399963; return [Math.cos(a) * r, y, Math.sin(a) * r]; });
 
-function hisob({ solid, n: [nx, ny, nz], min, vox, chiroq, oyna }) {
+/** z0..z1 — shu ishchining bo'lagi (chetdan 3 qator ortiq hisoblanadi: devor to'ldirish chokda uzilmaydi) */
+function hisob({ solid, n: [nx, ny, nz], min, vox, chiroq, oyna, z0 = 0, z1 = nz }) {
+  const za = Math.max(0, z0 - 3), zb = Math.min(nz, z1 + 3);
   const NXY = nx * ny, N = NXY * nz;
   const at = (x, y, z) => x + y * nx + z * NXY;
   const A = new Uint8Array(N * 4), B = new Uint8Array(N * 4);
@@ -26,7 +28,7 @@ function hisob({ solid, n: [nx, ny, nz], min, vox, chiroq, oyna }) {
   const mx = Math.ceil(nx / 2) + 1, my = Math.ceil(ny / 2) + 1, mz = Math.ceil(nz / 2) + 1;
   const D = new Float32Array(mx * my * mz * 4);
   const ichida = (r, x, z) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
-  if (oy.length) for (let k = 0; k < mz; k++) for (let j = 0; j < my; j++) for (let i = 0; i < mx; i++) {
+  if (oy.length) for (let k = za >> 1; k < Math.min(mz, (zb >> 1) + 2); k++) for (let j = 0; j < my; j++) for (let i = 0; i < mx; i++) {
     const x = Math.min(nx - 1, i * 2 + 0.5), y = Math.min(ny - 1, j * 2 + 0.5), z = Math.min(nz - 1, k * 2 + 0.5);
     const X = min[0] + x * vox, Z = min[2] + z * vox;
     let s = 0, sx = 0, sy = 0, sz = 0;
@@ -54,7 +56,7 @@ function hisob({ solid, n: [nx, ny, nz], min, vox, chiroq, oyna }) {
     }
     return f;
   };
-  for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+  for (let z = za; z < zb; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
     const i = at(x, y, z);
     if (solid[i]) continue;
     let ao = 0;
@@ -84,7 +86,7 @@ function hisob({ solid, n: [nx, ny, nz], min, vox, chiroq, oyna }) {
   const qo = [1, -1, nx, -nx, NXY, -NXY];
   for (let t = 0; t < 2; t++) {
     const yangi = [];
-    for (let i = NXY; i < N - NXY; i++) {
+    for (let i = NXY * Math.max(1, za); i < NXY * Math.min(nz - 1, zb); i++) {
       if (A[i * 4 + 3]) continue;
       let k = 0;
       const s = [0, 0, 0, 0, 0, 0];
@@ -93,7 +95,7 @@ function hisob({ solid, n: [nx, ny, nz], min, vox, chiroq, oyna }) {
     }
     for (const [i, a, b, c, d, e, g] of yangi) { A.set([a, b, c, 255], i * 4); B.set([d, e, g, 255], i * 4); }
   }
-  return { A, B };
+  return { A: A.slice(z0 * NXY * 4, z1 * NXY * 4), B: B.slice(z0 * NXY * 4, z1 * NXY * 4) };
 }
 
-onmessage = (e) => { const { A, B } = hisob(e.data); postMessage({ id: e.data.id, A, B }, [A.buffer, B.buffer]); };
+onmessage = (e) => { const { A, B } = hisob(e.data); postMessage({ id: e.data.id, z0: e.data.z0 || 0, A, B }, [A.buffer, B.buffer]); };

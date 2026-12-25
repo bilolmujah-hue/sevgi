@@ -128,7 +128,13 @@ export function createPostFx(renderer, scene, camera, quality) {
     setScene(sc) {
       renderPass.mainScene = sc;
       effectPass.mainScene = sc;
-      if (ao) ao.scene = sc;
+      if (ao) {
+        ao.scene = sc;
+        // interyerda chuqurlikni yorug'lik hajmi beradi: ekran AO faqat mayda tegish joylarini to'ldiradi
+        const ichki = sc !== scene, c = ao.configuration;
+        c.aoRadius = ichki ? 0.35 : ultra ? 1.6 : 2.6;
+        c.intensity = ichki ? 1.1 : ultra ? 2.6 : 2.2;
+      }
     },
   };
 }

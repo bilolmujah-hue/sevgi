@@ -92,12 +92,20 @@ export function nurUlaHamma(o) {
   for (const c of o.children) nurUlaHamma(c);
 }
 
-let ishchi = null;
+// Xona z bo'yicha bo'laklanadi, har bo'lak alohida oqimda: uy hisobi bir necha baravar tez tugaydi
+const SONI = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) >> 1));
+const ishchilar = [];
 const kutmoqda = new Map();
 let raqam = 0;
-function hisobla(d) {
-  ishchi ??= Object.assign(new Worker(new URL('./nurIshchi.js', import.meta.url), { type: 'module' }), { onmessage: (e) => { kutmoqda.get(e.data.id)?.(e.data); kutmoqda.delete(e.data.id); } });
-  return new Promise((ok) => { const id = ++raqam; kutmoqda.set(id, ok); ishchi.postMessage({ id, ...d }, [d.solid.buffer]); });
+function bolak(k, d) {
+  ishchilar[k] ??= Object.assign(new Worker(new URL('./nurIshchi.js', import.meta.url), { type: 'module' }), { onmessage: (e) => { kutmoqda.get(e.data.id)?.(e.data); kutmoqda.delete(e.data.id); } });
+  return new Promise((ok) => { const id = ++raqam; kutmoqda.set(id, ok); ishchilar[k].postMessage({ id, ...d }); });
+}
+/** Tayyor bo'laklar A va B massivlarga yoziladi */
+async function hisobla(d, A, B) {
+  const nz = d.n[2], NXY4 = d.n[0] * d.n[1] * 4;
+  const r = await Promise.all(Array.from({ length: SONI }, (_, k) => bolak(k, { ...d, z0: Math.round((nz * k) / SONI), z1: Math.round((nz * (k + 1)) / SONI) })));
+  for (const q of r) { A.set(q.A, q.z0 * NXY4); B.set(q.B, q.z0 * NXY4); }
 }
 
 const OTKAZ = /^(nur|soya|oymaJ|chiroq|uy-nur|uy-soya|uy-oymaJ|uy-oyna|oyna)$/;
@@ -154,13 +162,12 @@ export function nurHajm(content, origin, tavsif) {
     return solid;
   }
   async function pishir() {
+    nurUlaHamma(content); // yangi kelgan mebel darhol yoritiladi, soyasi hisob tugagach qo'shiladi
     if (yurmoqda) return void (yana = true);
     yurmoqda = true;
     const t0 = performance.now();
-    nurUlaHamma(content);
     const solid = voksel(), t1 = performance.now();
-    const r = await hisobla({ solid, n, min, vox, chiroq: tavsif.chiroq || [], oyna: tavsif.oyna || [] });
-    A.image.data.set(r.A); B.image.data.set(r.B);
+    await hisobla({ solid, n, min, vox, chiroq: tavsif.chiroq || [], oyna: tavsif.oyna || [] }, A.image.data, B.image.data);
     A.needsUpdate = B.needsUpdate = true;
     tayyor ||= 1e-3;
     console.info(`[nur] ${n.join('×')}: voksel ${Math.round(t1 - t0)} ms, hisob ${Math.round(performance.now() - t1)} ms`);

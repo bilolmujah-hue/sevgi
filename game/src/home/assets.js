@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadPbr, applyPbr } from '../world/city/pbr.js';
+import { sirt, chok, shisha } from '../core/sirt.js';
 
 // Uy assetlari: Poly Haven (CC0) mebel modellari va PBR teksturalar (parket, kafel, marmar,
 // suvoq, baxmal, zig'ir, jun gilam, oshxona yog'ochi). Hammasi faqat uyga birinchi kirganda,
@@ -153,6 +154,15 @@ export function homeMaterials(quality) {
   set('rough_linen', mats.linen, { repeat: 2, color: '#ffffff' });
   set('rough_linen', mats.blanket, { repeat: 2, color: '#c25252' });
   set('kitchen_wood', mats.kitchenWood, { repeat: 1, color: '#ffffff' });
+  chok(mats.tile, 2.2); chok(mats.plitkaBalkon, 2.2);
+  sirt(mats.tile, 'boyoq', { kuch: 0.14, rang: 0.06, gad: 1 });
+  sirt(mats.marble, 'boyoq', { kuch: 0.05, rang: 0.04, gad: 0.8 });
+  for (const k of ['wall', 'wallAccent']) sirt(mats[k], 'suvoq', { kuch: 0.34, rang: 0.06, gad: 0.2 });
+  sirt(mats.cabinetWhite, 'boyoq', { kuch: 0.12, rang: 0.05, gad: 0.7 });
+  for (const k of ['steel', 'darkSteel', 'rail', 'qoraRom']) sirt(mats[k], 'metall', { kuch: 0.3, rang: 0.2, gad: 1.1 });
+  sirt(mats.curtain, 'toqima', { kuch: 0.6, rang: 0.4, gad: 0, k: 1.3 });
+  sirt(mats.woodDark, 'yogoch', { kuch: 0.5, rang: 0.7, gad: 0.6 });
+  shisha(mats.glass);
   return mats;
 }
 

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { sirt, chok, shisha } from '../core/sirt.js';
 
 // Interyer quruvchi: protsedural teksturalar (parket, plitka, gilam, devor), mebel shakllari va
 // bir xil materialli bo'laklarni bitta mesh'ga birlashtirish (har interyer ~15–25 draw call).
@@ -126,6 +127,13 @@ export function materials() {
     screen: new THREE.MeshBasicMaterial({ color: '#05070a' }),
     sky: new THREE.MeshBasicMaterial({ color: '#9cc4e8' }), // derazadan ko'rinadigan osmon
   };
+  for (const k of ['wood', 'woodLight']) sirt(lib[k], 'yogoch', { kuch: 0.55, rang: 0.75, gad: 0.6 });
+  for (const k of ['fabric', 'fabricRed', 'fabricBeige', 'linen']) sirt(lib[k], 'toqima', { kuch: 0.7, rang: 0.45, gad: 0 });
+  for (const k of ['metal', 'darkMetal', 'gold']) sirt(lib[k], 'metall', { kuch: 0.3, rang: 0.22, gad: 1.1 });
+  for (const k of ['white', 'black']) sirt(lib[k], 'boyoq', { kuch: 0.12, rang: 0.05, gad: 0.7 });
+  for (const k of ['wallCream', 'wallWhite', 'wallGreen', 'wallPaint', 'wallBrick', 'ceiling']) sirt(lib[k], 'suvoq', { kuch: 0.32, rang: 0.07, gad: 0.2 });
+  for (const k of ['parquet', 'tileWhite', 'tileDark', 'marble']) chok(lib[k], 1.5);
+  shisha(lib.glass);
   return lib;
 }
 

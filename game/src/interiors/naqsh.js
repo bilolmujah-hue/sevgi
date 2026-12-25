@@ -1,3 +1,4 @@
+import { sirt, chok } from '../core/sirt.js';
 import * as T from 'three';
 
 // Jamoat joylari (podyezd, lift, supermarket) uchun kodda chizilgan materiallar.
@@ -118,5 +119,11 @@ export function naqshlar() {
     rasm: std({ map: rasm(), roughness: 0.85 }),
     yoruq: new T.MeshBasicMaterial({ color: new T.Color(1.9, 1.75, 1.5) }),
   };
+  for (const k of ['pol', 'polYoriq', 'polToq']) sirt(chok(lib[k], 1.2), 'boyoq', { kuch: 0.1, rang: 0.06, gad: 0.9 });
+  for (const k of ['reyka', 'yongoq']) sirt(chok(lib[k], 3), 'yogoch', { kuch: 0.4, rang: 0.45, gad: 0.5 });
+  sirt(lib.hoshiya, 'yogoch', { kuch: 0.4, rang: 0.6, gad: 0.5 });
+  sirt(lib.polat, 'metall', { kuch: 0.3, rang: 0.2, gad: 1.1 });
+  for (const k of ['devor', 'devorOq']) sirt(lib[k], 'suvoq', { kuch: 0.32, rang: 0.07, gad: 0.2 });
+  sirt(lib.yashil, 'boyoq', { kuch: 0.14, rang: 0.08, gad: 0.6 });
   return lib;
 }
