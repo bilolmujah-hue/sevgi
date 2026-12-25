@@ -206,3 +206,6 @@ Dahliz va hammom qayta jihozlandi. Teshiklar 1.04 m, yo'laklar mebel izi bo'yich
 
 ### 4 · Lift mantiqi
 Uyda 12 ta, Navro'z va ofisda 2 tadan bekat. Ikki tabaqa, tablo, tutqich, tugmalar va uzluksiz ko'tarilish. WS orqali xonaga tegishli buyruqlar va qayta ulanish holati, mustaqil o'yinda lokal vaqt. `tests/test_lift.py` 3/3. AMD Past 720p uyda 5 → 1 → 5, klaviatura va sichqoncha, kirish-chiqish piyoda. Safar orasida Y 7.85 va 4.18 m, konsol xatosi yo'q. Kabina ko'zgusi statik. Savdo markazi, ofis va ikki sahifa hali sinalmagan.
+
+### 3 · Zina va yo'lak
+1–12 qavat ikki marsh, maydoncha, panjara, deraza, raqamli yopiq eshiklar va gilamchalar bilan bog'landi. Birinchi qavatga domofon, pochta qutilari, e'lonlar taxtasi va gullar qo'shildi. Faqat yaqin uchta qavat chiziladi. Birinchi yurishda 11 → 12 orasida bosh to'sildi. Yuqoridagi plita olib tashlanib to'siq panjara qo'yildi. `STAIRS_ONLY=1` da 1 → 12 → 1 to'liq piyoda yo'l, har maydonchada X/Y/Z tekshiruvi o'tdi.

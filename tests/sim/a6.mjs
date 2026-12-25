@@ -64,6 +64,27 @@ try{
     await page.evaluate(id=>__sevgi.interact.options.find(o=>o.id===id).run(),id);
     await page.waitForTimeout(1950);
   };
+  if(process.env.STAIRS_ONLY){
+    await go(-5.13,-1.41,Math.PI,0);
+    await shot('10-stairs');
+    floorY=0;
+    for(let i=1;i<=11;i++){
+      floorY+=1.5;
+      await walk([-5.13,-6.01],[-3.57,-6.01]);
+      floorY+=1.5;
+      await walk([-3.57,-1.54],[-5.13,-1.53]);
+    }
+    await page.evaluate(()=>__sevgi.followCam.setBehind(1.69,.14));
+    await shot('11-top');
+    for(let i=1;i<=11;i++){
+      await walk([-3.57,-1.53]);
+      floorY-=1.5;
+      await walk([-3.57,-6.01],[-5.13,-6.01]);
+      floorY-=1.5;
+      await walk([-5.13,-1.53]);
+    }
+    assert.deepEqual(errors,[]);
+  }else{
   if(!process.env.LIFT_ONLY){
   await shot('01-living');
   await walk([10.5,-.9,'living'],[10.5,-3],[7.5,-3,'hall']);
@@ -117,13 +138,14 @@ try{
     console.log('arrived',n,'intermediate y',mid);
   };
   await trip(1,true);
-  await walk([0,-6.86]);
+  await walk([0,-8.82],[0,-6.86]);
   await page.evaluate(()=>__sevgi.followCam.setBehind(0,.17));
   await shot('09-lobby');
   await walk([0,-9.1]);
   await trip(5,false);
-  await walk([0,-6.65]);
+  await walk([0,-8.82],[0,-6.65]);
   const fps=await page.evaluate(async()=>{const start=performance.now();let n=0;do{await new Promise(requestAnimationFrame);n++}while(performance.now()-start<2000);return Math.round(n*10000/(performance.now()-start))/10});
   console.log({fps,errors});
   assert.deepEqual(errors,[]);
+  }
 } finally {clearTimeout(timer);await browser?.close();server.close()}

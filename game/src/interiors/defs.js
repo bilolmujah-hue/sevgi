@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildLandings } from './landing.js';
 import { materials, sofa, chair, table, bed, plant, ceilingLamp, windowPane, textPanel } from './builder.js';
 import { buildHome } from '../home/index.js';
 
@@ -25,47 +26,12 @@ function warmLights(scene, list, { hemi = 0.55, color = '#ffd9a8', intensity = 9
   return out;
 }
 
-function door(b, x, z, rotY, y0 = 0, mat = materials().wood) {
-  // eshik tabaqasi (yopiq turgan eshiklar uchun) va ramka
-  b.box(mat, x, y0, z, rotY ? 0.06 : 0.95, 2.1, rotY ? 0.95 : 0.06);
-  const m = materials();
-  b.box(m.gold, x + (rotY ? 0.05 : 0.35), y0 + 1.0, z + (rotY ? 0.35 : 0.05), 0.05, 0.05, 0.05);
-}
-
 // ======================================================================== turar-joy binosi
 export function buildApartmentBuilding(scene, b, ctx) {
   const m = materials();
   const seats = [];
   const spots = [];
-  // ---------------- 1-qavat: podyezd (x -3..3, z -8..0)
-  b.room(-3, 3, -8, 0, { h: FLOOR_H, floor: m.tileDark, wall: m.wallGreen, holes: [{side:'s',at:3,w:1.5,h:2.4},{ side: 'n', at: 3, w: 1.4, h: 2.2 }] });
-  // pochta qutilari va zinapoya (yarim qavatgacha, deraza oldida maydoncha)
-  b.box(m.darkMetal, -2.9, 1.0, -2, 0.12, 0.9, 2.2);
-  for (let i = 0; i < 8; i++) b.box(m.tileWhite, 2.3, i * 0.18, -2.4 - i * 0.3, 1.2, 0.18, 0.3, { solid: true });
-  b.box(m.tileWhite, 2.3, 1.26, -5.2, 1.3, 0.18, 1.2, { solid: true });
-  // panjara: tutqich va tik tayoqchalar
-  const rail = new THREE.BoxGeometry(0.05, 0.05, 3.2);
-  rail.rotateX(Math.atan2(1.44, 2.4));
-  rail.translate(1.65, 1.62, -3.6);
-  b.add(m.wood, rail);
-  for (let i = 0; i < 8; i++) b.box(m.darkMetal, 1.65, i * 0.18, -2.4 - i * 0.3, 0.025, 0.95, 0.025);
-  b.solid(1.65, 0, -3.5, 0.06, 1.2, 3.4);
-  windowPane(b, 2.3, 1.9, -7.94, 1.1, 0.9, 0);
-  windowPane(b, 0, 0, 0, 1.4, 2.2, Math.PI); // kirish eshigi orqasida ko'cha yorug'i
-  // lift eshigi (har qavatda bir xil joyda: x 0, z -8)
-  const liftZ = -7.95;
-  // ---------------- 2..9 qavat: yo'laklar
-  for (let f = 2; f <= 12; f++) {
-    const y = (f - 1) * FLOOR_H;
-    b.room(-6, 6, -8, 0, { y0: y, h: FLOOR_H, floor: m.tileWhite, wall: m.wallPaint, holes: [{side:'s',at:6,w:1.5,h:2.4},...(f === APT_FLOOR ? [{ side: 'e', at: 5, w: 1.0, h: 2.15 }] : [])] });
-    // kvartira eshiklari (o'yinchinikidan boshqalari yopiq)
-    for (const [dx, dz, rot] of [[-5.94, -2, 1], [-5.94, -5.5, 1], [5.94, -5.5, 1], [-3, -0.06, 0], [3, -0.06, 0]]) door(b, dx, dz, rot, y);
-    if (f !== APT_FLOOR) door(b, 5.94, -3, 1, y);
-    const sign = textPanel(`${f}-qavat`, { w: 1.2, h: 0.4 });
-    sign.position.set(-1.6, y + 2.2, liftZ + 0.07);
-    scene.add(sign);
-    ceilingLamp(b, 0, -4, y + FLOOR_H);
-  }
+  const showFloors = buildLandings(scene, b.origin, ctx.physics);
   // ---------------- kvartira (5-qavat, 18-xonadon): home/ modulida (mebel serverdan, bezash rejimi)
   const ay = (APT_FLOOR - 1) * FLOOR_H;
   const home = buildHome(scene, b, ctx, ay, { quality: ctx.quality, origin: b.origin, physics: ctx.physics });
@@ -102,6 +68,7 @@ export function buildApartmentBuilding(scene, b, ctx) {
     castShadows: true,
     update(dt, local, extra) {
       // qavat chiroqlari: o'yinchi qavati va pastki/ustki qavat
+      showFloors(local.y);
       const f = Math.max(0, Math.min(11, Math.round(local.y / FLOOR_H)));
       hallLights[0].position.set(0, f * FLOOR_H + 2.6, -4);
       const inApt = local.x > 6 && Math.abs(local.y - ay) < 1.5;
