@@ -169,8 +169,9 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     pivot.rotation.y = -Math.PI / 2;
     content.add(pivot);
     for (const side of [-1, 1]) {
-      const geo = parda(w / 2 + 0.15, h, 9, 0.045);
-      geo.translate(side * (w / 4 + 0.075), 0, 0);
+      // ikki yarmi o'rtada 7 sm ustma-ust tushadi: yopilganda tirqish qolmaydi
+      const geo = parda(w / 2 + 0.22, h, 9, 0.045);
+      geo.translate(side * (w / 4 + 0.04), 0, side * 0.022);
       const mesh = new THREE.Mesh(geo, m.curtain);
       mesh.castShadow = true;
       mesh.receiveShadow = true;

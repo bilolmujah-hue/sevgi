@@ -46,9 +46,10 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
   const kafeJoy = []; // A5 24 kafe fasadlari
   const grassRegions = [];
   const flowerBeds = [];
+  const uylar = []; // turar joy uylari (uch xil fasad)
   const doors = []; // ichkarisi bor binolarning eshiklari (interiors)
   buildRoads({ buckets, physics, props, grassRegions });
-  buildBlocks(blocks, { buckets, physics, props, signs, leds, grassRegions, flowerBeds, doors, vitrinalar, kafeJoy });
+  buildBlocks(blocks, { buckets, physics, props, signs, leds, grassRegions, flowerBeds, doors, vitrinalar, kafeJoy, uylar });
   buildSkyline(buckets);
   buildBusStops(buckets, physics, props);
   // spawn va eshiklar oldida jihoz bo'lmasin (o'yinchi ichida paydo bo'lmasin, kirish to'silmasin)
@@ -96,9 +97,10 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
     glassGold: glassMat('#a9b4bc'),
     stone: wallMat(fac.stone),
     office: wallMat(fac.office),
-    panel: wallMat(fac.panel),
-    panelSky: wallMat(fac.panel,'#a6cce4'),
-    panelPearl: wallMat(fac.panel,'#c3d7d0'),
+    // uch xil turar joy uyi: krem suvoq (51), g'isht, zamonaviy oq
+    panel: wallMat(fac.panel, '#f3dfbd'),
+    panelSky: wallMat(fac.panel, '#c78a6b'),
+    panelPearl: wallMat(fac.panel, '#eef0ee'),
     brick: wallMat(fac.brick),
     shop: shopMat,
     roof: new THREE.MeshStandardMaterial({ map: tex.roof, roughness: 0.9 }),
@@ -125,20 +127,21 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
   // Kodda chizilgan teksturalar o'rniga Poly Haven (CC0) albedo + normal + ARM. Fasadlarda derazalar
   // naqshi eski teksturadan, devor esa PBR'dan (facade.js: chuqur derazalar, tokchalar).
   setPbrAnisotropy(renderer.capabilities.getMaxAnisotropy());
-  const usePbrFacade = quality.rank >= 1;
+  // Past rejimda faqat telefonda eski tekis fasad qoladi: kompyuterda chuqur derazalar hamma darajada
+  const usePbrFacade = quality.rank >= 1 || !matchMedia('(pointer: coarse)').matches;
   const FACADE_PBR = {
     stone: ['white_plaster_02', { tint: '#e9e1d3', texMeters: 2.6, contrast: 0.35, rom: '#e9e6df' }],
     office: ['concrete_tile_facade', { tint: '#c9ced3', texMeters: 3.4, contrast: 0.7 }],
-    panelSky: ['white_plaster_02',{tint:'#b3cde0',texMeters:3.1,contrast:.22,rom:'#223543'}],
-    panelPearl: ['white_plaster_02',{tint:'#b5ceca',texMeters:3.1,contrast:.24,rom:'#254343'}],
-    panel: ['white_plaster_02', { tint: '#f2f3ef', texMeters: 3.0, contrast: 0.3, rom: '#efede8' }],
+    panelSky: ['a5/gisht', { tint: '#ffffff', texMeters: 0.96, rom: '#f3efe6', winW: 0.5, winH: 0.58 }],
+    panelPearl: ['white_plaster_02', { tint: '#eceeeb', texMeters: 3.1, contrast: 0.22, rom: '#24292d', winW: 0.66, winH: 0.62 }],
+    panel: ['white_plaster_02', { tint: '#ffdca0', texMeters: 3.0, contrast: 0.3, rom: '#efede8' }],
     brick: ['a5/gisht', { tint: '#ffffff', texMeters: 0.96, rom: '#1d1f22' }],
   };
   if (usePbrFacade) {
     keyin(() => loadPbr('a5/gisht', quality)).then((gisht) => upgradeShopfront(materials.shop, { gisht }));
     for (const [key, [tex, opts]] of Object.entries(FACADE_PBR)) {
       const f = FACADES[key] || FACADES.panel;
-      keyin(() => loadPbr(tex, quality)).then((set) => upgradeFacade(materials[key], set, { ...opts, winW: f.winW, winH: f.winH }));
+      keyin(() => loadPbr(tex, quality)).then((set) => (materials[key].color.set('#ffffff'), upgradeFacade)(materials[key], set, { winW: f.winW, winH: f.winH, ...opts }));
     }
   }
   // Yer va mayda qismlar (uvScale: trotuar 4 m, asfalt 7 m, bordyur 2 m, tom 6 m)
@@ -204,7 +207,7 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
     }
   }
 
-  return { update, spawn: SPAWN, blocks, buildMs, glow, benches: props.benches, jihoz: { benches: props.benches, lamps: props.lamps, planters: props.planters }, trees, ground, doors, ready: trees.ready };
+  return { update, spawn: SPAWN, blocks, buildMs, glow, benches: props.benches, jihoz: { benches: props.benches, lamps: props.lamps, planters: props.planters }, trees, ground, doors, uylar, ready: trees.ready };
 }
 
 // ---------------------------------------------------------------- uzoqdagi shahar

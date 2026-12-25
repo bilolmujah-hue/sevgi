@@ -29,7 +29,7 @@ export function upgradeFacade(material, pbr, { winW, winH, bayW = 3.2, floorH = 
   };
   material.userData.facade = uniforms;
   material.defines = { ...(material.defines || {}), FACADE_GRID_N: FACADE_GRID.toFixed(1) };
-  material.customProgramCacheKey = () => 'facade-v3';
+  material.customProgramCacheKey = () => 'facade-v4';
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.fragmentShader = shader.fragmentShader
@@ -153,9 +153,12 @@ const MAP = /* glsl */ `
         m = max(m, 1.0 - smoothstep(0.036 - px, 0.036 + px, abs(q.x - w.x * 0.5)));
         m = max(m, 1.0 - smoothstep(0.024 - px, 0.024 + px, abs(q.y - w.y * 0.7)));
         vec4 x = xona(q, w, vec3(-Vt.xy, Vt.z), cellId);
-        float yoniq = step(fh(cellId + 5.0), 0.56);
+        float yoniq = step(fh(cellId + 5.0), 0.5) * (0.6 + 0.6 * fh(cellId + 11.0));
+        // har xonadonning o'z chirog'i: iliq, oq, sariq, televizor ko'ki
+        float ch = fh(cellId + 23.0);
+        vec3 chiroq = ch < 0.45 ? vec3(1.15, 0.78, 0.44) : ch < 0.72 ? vec3(1.05, 0.92, 0.72) : ch < 0.9 ? vec3(1.2, 0.66, 0.34) : vec3(0.45, 0.66, 1.05);
         col = mix(mix(x.rgb * 0.09, x.rgb * 0.42, x.a), uRom, m);
-        fEm = x.rgb * mix(1.0, 0.7, x.a) * vec3(1.15, 0.78, 0.44) * yoniq * (1.0 - m);
+        fEm = x.rgb * mix(1.0, 0.7, x.a) * chiroq * yoniq * (1.0 - m);
         fRough = mix(0.05, 0.45, m);
         fMetal *= 1.0 - m;
       }

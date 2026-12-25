@@ -23,8 +23,8 @@ const KEYS = [
   { h: 8.0, zen: '#3f7cc4', hor: '#cfe0ef', sun: 4.6, sunC: '#fff1dc', hemi: 2.4, hemiS: '#bcd4ff', hemiG: '#6a5a48', exp: 1.08, fog: '#b9cde0', fogD: 0.0013, bloom: 0.25 },
   { h: 16.0, zen: '#3a74bf', hor: '#c9dcec', sun: 4.6, sunC: '#fff0d8', hemi: 2.4, hemiS: '#bcd4ff', hemiG: '#6a5a48', exp: 1.08, fog: '#b9cde0', fogD: 0.0013, bloom: 0.25 },
   { h: 17.3, zen: '#4a74ad', hor: '#ffc88a', sun: 4.0, sunC: '#ffc47c', hemi: 2.52, hemiS: '#a8b8e0', hemiG: '#6a4a38', exp: 0.88, fog: '#e0a880', fogD: 0.0019, bloom: 0.4 },
-  { h: 18.3, zen: '#4a5c94', hor: '#ffae55', sun: 2.2, sunC: '#ffa552', hemi: 2.4, hemiS: '#a89cb8', hemiG: '#6a4a38', exp: 1.0, fog: '#dc9a68', fogD: 0.0025, bloom: 0.65 },
-  { h: 19.0, zen: '#232f62', hor: '#e58048', sun: 0.3, sunC: '#ff8a4a', hemi: 2.16, hemiS: '#77709f', hemiG: '#453030', exp: 1.1, fog: '#84584e', fogD: 0.0034, bloom: 0.85 },
+  { h: 18.3, zen: '#5672ad', hor: '#ffd3aa', sun: 2.2, sunC: '#ffbd88', hemi: 2.4, hemiS: '#a89cb8', hemiG: '#6a4a38', exp: 1.0, fog: '#d8ab8e', fogD: 0.0025, bloom: 0.65 },
+  { h: 19.0, zen: '#3d5290', hor: '#e9b9a0', sun: 0.3, sunC: '#ffb48f', hemi: 2.16, hemiS: '#77709f', hemiG: '#453030', exp: 1.1, fog: '#866f7c', fogD: 0.0034, bloom: 0.85 },
   { h: 19.8, zen: '#0b1026', hor: '#3d3450', sun: 0, sunC: '#ffffff', hemi: 1.92, hemiS: '#4d557f', hemiG: '#241d26', exp: 1.2, fog: '#241f33', fogD: 0.0042, bloom: 1.0 },
   { h: 24.0, zen: '#05070f', hor: '#1d2236', sun: 0, sunC: '#ffffff', hemi: 1.73, hemiS: '#46557f', hemiG: '#211c22', exp: 1.2, fog: '#171b2b', fogD: 0.0046, bloom: 1.0 },
 ];
