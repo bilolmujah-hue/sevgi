@@ -468,6 +468,7 @@ export function createMusicPlayer(dest = null) {
   let out = null;
   let step = 0;
   let next = 0;
+  let boshi = 0;
 
   function sched(song, bpm) {
     const ctx = audio.ctx;
@@ -534,6 +535,8 @@ export function createMusicPlayer(dest = null) {
 
   return {
     get playing() { return playing; },
+    /** Kuyning hozir yangrayotgan joyi (soniya) */
+    position: () => (out ? audio.ctx.currentTime - boshi : null),
     play(i, elapsed=0) {
       const ctx = audio.ctx;
       if (!ctx) return false;
@@ -542,6 +545,7 @@ export function createMusicPlayer(dest = null) {
       out.gain.value = 0.9;
       out.connect(dest || roomBus().input);
       playing = i;
+      boshi = ctx.currentTime - Math.max(0, elapsed);
       const interval=30/TRACKS[i].bpm;
       step=Math.ceil((Math.max(0,elapsed)+.02)/interval);
       next=ctx.currentTime+step*interval-Math.max(0,elapsed);

@@ -1006,6 +1006,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     applyMyPose,
     partnerPose,
     store,
+    radio,
     hands,
     giftShop,
     enterDecor,

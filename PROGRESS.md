@@ -182,14 +182,14 @@ Tuzatildi (2026-12-25): ikki sahifali uy sinovida sahifalar yiqilib, noutbuk qot
 Asos 3d-mukammal / 1febbe2. A5 ishlarini saqlaymiz. Push, PR va deploy yo'q.
 Sinov chegaralari 1280×720 Past, brauzer 2 daqiqagacha, kamida 3 GB bo'sh RAM, bir vaqtda bitta og'ir jarayon.
 
-- [ ] 1. Hammom, hojatxona, ilgich, xona yo'llari va bezash tekshiruvi
-- [ ] 2. Kalit, yopiladigan eshiklar, sherik va xavfsiz o'tish
-- [ ] 4. Lift chaqirish, kabina, panel, 12 qavat, server va sensor
+- [x] 1. Hammom, hojatxona, ilgich, xona yo'llari va bezash tekshiruvi
+- [x] 2. Kalit, yopiladigan eshiklar, sherik va xavfsiz o'tish
+- [x] 4. Lift chaqirish, kabina, panel, 12 qavat, server va sensor
 - [ ] 3. Podyezd, yo'lak, zinapoya, qavatlarni saralash
-- [ ] 5. Muzlatkich va uy mahsulotlari, taomlar
-- [ ] 6. Supermarket, kassa, mebel saloni va ombor
+- [x] 5. Muzlatkich va uy mahsulotlari, taomlar
+- [x] 6. Supermarket, kassa, mebel saloni va ombor (mantiq; javonlar ko'rinishi pastda)
 - [ ] 7. Qo'l harakati, bekor qilish va yaqin buyum
-- [ ] 10. Shaxsiy radio, sinxron vaqt va himoyalangan fayllar
+- [x] 10. Shaxsiy radio, sinxron vaqt va himoyalangan fayllar
 - [ ] 8. Balkon manzarasi
 - [ ] 9. Fasad variantlari va svetofor
 - [ ] 11. Soch, devor, parda, bezash interfeysi
@@ -226,3 +226,16 @@ A5 dagi 3 ta .mp3 kengaytmali fayl aslida 2 ta MPEG-4 audio va bitta WebM/Opus. 
 
 ### A6 · 8 — balkon
 Kunduz, shom, tun 17–19 kadrlarida. Yaqinda maydoncha, chinor, skameyka, gullar, fonarlar, transport va piyoda nusxalari. Uzoqda bino derazalari, tog‘, A5 dagi minora va gumbaz. Barg va tun rangi kadrga qarab ikkinchi marta tuzatildi. Past 720p sinovida uyda 116 draw call. Transport va yo‘lovchilar uzoq fon uchun soddalashtirilgan. 1080p Yuqori sinovdan o‘tmadi.
+
+### A6 · ikki sahifali sinov (Claude, 2026-12-25)
+Codex ishi `3d-mukammal` ga fast-forward qo'shildi. `tests/sim/a6_birga.mjs` haqiqiy lokal server, ikki akkaunt, Past 1280×720, qismlari `QISM=eshik|lift|market|mebel|radio`. Beshalasi o'tdi, konsol xatosi 0. Baza xotirada (`fake_db`), haqiqiy PostgreSQL bilan sinalmagan.
+- Eshik: yopiq eshikdan o'tib bo'lmaydi, sherik ochilganini ko'radi, ostonada odam tursa yopilmaydi, keyin o'zi qulflanadi, kalit bilan qaytiladi.
+- Lift: ikki kishi birga 5 → 1, balandlik farqi 4 sm, 6.1 s. Savdo markazi va ofis liftlari ham yetdi.
+- Supermarket: narx to'g'ri, "To'lash" ikki marta bosilsa bitta so'rov, bir chek ikki marta kelsa pul bir marta yechiladi. Paket muzlatkichga tushdi, sherikda ham ko'rindi, birga osh pishirilganda 5 mahsulot bittadan kamaydi.
+- Mebel: So'zana → Omborim → devor → sherikda ham bor. Begona odamga 403.
+- Radio: ikki sahifa farqi 0.005–0.10 s, qayta kirganda 0.005 s. Begona 403, tokensiz 401.
+
+Topilgan va tuzatilgan xatolar:
+- 18-eshik hammomda taklif qilinardi: tanlash faqat masofaga qarardi. Endi xona va qarash yo'nalishi hisobga olinadi. `tests/sim/taklif.mjs` kvartirani 17 228 holatda tekshiradi: oldin 7 xil devor ortidagi taklif, endi 0.
+- Sherik kirguncha uy egasiga radio yopiq edi (403).
+- Qayta kirganda radio 0.225 s farq qilardi: server soati endi eng tez javobdan olinadi.

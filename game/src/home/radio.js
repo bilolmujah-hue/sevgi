@@ -7,6 +7,7 @@ const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replace
 export function createRadio({context,home,room,fail,hud}){
   let version=0,source=null,url=null,filter,el,clock=0,state=null,inside=false,refreshIn=0,level=.65;
   let button=null,requestId=0;
+  let rtt=Infinity,warm=0; // server soati eng tez javobdan olinadi; kirgan zahoti bir necha marta aniqlanadi
   const time=()=>performance.now()/1000+clock;
   const position=()=>state.offset+(state.playing?Math.max(0,time()-state.stamp):0);
   const tracks=()=>[...TRACKS.map((t,i)=>({uid:String(i),title:t.label})),...(state?.songs||[])];
@@ -31,9 +32,14 @@ export function createRadio({context,home,room,fail,hud}){
     document.getElementById('hud').appendChild(button);
   }
   function align(){
+    if(builtIn()){
+      const at=context().music.position();
+      if(at!=null&&Math.abs(at-position())>.1)context().music.play(Number(state.uid),position());
+      return;
+    }
     if(!el||!isFinite(el.duration)||!el.duration)return;
     const expected=position()%el.duration;
-    if(Math.abs(el.currentTime-expected)>.17)el.currentTime=expected;
+    if(Math.abs(el.currentTime-expected)> .1)el.currentTime=expected;
   }
   const endpoint=(suffix,params)=>API_URL+'/api/game/home/radio'+suffix+'?'+new URLSearchParams({home_id:home().id,room:room(),...params});
   const headers=()=>({Authorization:'Bearer '+getSession().token});
@@ -84,12 +90,14 @@ export function createRadio({context,home,room,fail,hud}){
       throw Error(next.detail||'Radio bilan aloqa yo‘q');
     }
     const received=performance.now()/1000;
-    clock=next.now-(received-sent<1?(sent+received)/2:received);
+    const took=received-sent;
+    if(took<=rtt+.02){rtt=took;clock=next.now-(sent+received)/2}
+    else rtt+=.03; // eski o'lchov asta eskiradi
     const changed=next.stamp!==state?.stamp||next.owner!==state?.owner;
     state=next;
-    refreshIn=12;
+    refreshIn=warm++<4?1.2:12;
     if(changed||(!source&&state.playing&&!button))await play();
-    else if(source&&!builtIn())align();
+    else if(source)align();
   }
   function update(dt,active){
     if(!active){
@@ -97,7 +105,7 @@ export function createRadio({context,home,room,fail,hud}){
       inside=false;
       return;
     }
-    if(!inside){inside=true;refreshIn=0}
+    if(!inside){inside=true;refreshIn=0;warm=0;rtt=Infinity}
     if((refreshIn-=dt)<=0){refreshIn=15;sync().catch(()=>{})}
   }
   function attenuation(v,wall){
@@ -140,5 +148,8 @@ export function createRadio({context,home,room,fail,hud}){
       return true;
     }catch(e){fail(e);return true}
   }
-  return {sync,update,attenuation,menu,get enabled(){return !!state}};
+  return {sync,update,attenuation,menu,get enabled(){return !!state},
+    /** Sinov uchun: hozir haqiqatan yangrayotgan joy (soniya) va kutilgan joy */
+    status:()=>state&&{uid:state.uid,playing:state.playing,songs:state.songs.length,blocked:!!button,duration:builtIn()?null:el?.duration,
+      expected:position(),at:source==null?null:builtIn()?context().music.position():el?.currentTime,paused:builtIn()?!source:!!el?.paused}};
 }

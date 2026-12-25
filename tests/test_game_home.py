@@ -77,7 +77,12 @@ class HomeTests(unittest.TestCase):
             self.assertEqual(self.c.post(upload,content=b"invalid",headers=self.h(43)).status_code,400)
             self.assertEqual(self.c.post(upload,content=b"invalid",headers=self.h(44)).status_code,403)
             self.assertEqual(self.c.post(path+"&action=remove&uid=2",headers=self.h(43)).status_code,403)
+            # sherik hali kirmagan: uy egasi radiosini ishlatadi, taklif qilingan odam esa kirgach
+            self.fake.rooms[room]["status"]="waiting"
+            self.assertEqual(self.c.get(path,headers=self.h(42)).status_code,200)
+            self.assertEqual(self.c.get(path,headers=self.h(43)).status_code,403)
             self.fake.rooms[room]["status"]="closed"
+            self.assertEqual(self.c.get(path,headers=self.h(42)).status_code,403)
             self.assertEqual(self.c.get(path,headers=self.h(43)).status_code,403)
 
     def test_starter_home_free_and_once(self):

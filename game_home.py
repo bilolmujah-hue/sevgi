@@ -698,7 +698,7 @@ async def _radio_owner(authorization, room, home_id):
         raise HTTPException(403, "Xona kerak")
     if room:
         r = await _db().get_room(room)
-        if not game_api.room_alive(r) or r["status"] != "active" or me not in (r["player_a"], r["player_b"]):
+        if not game_api.room_alive(r) or me not in ((r["player_a"], r["player_b"]) if r["status"] == "active" else (r["player_a"],)):
             raise HTTPException(403, "Xona yopiq")
     home, owner, _ = await _host_home(me, room)
     if home["id"] != home_id:
