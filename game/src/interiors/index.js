@@ -15,6 +15,7 @@ import { showMenu, createFade } from '../ui/menu.js';
 //  * O'tirish/yotish: 'seat:<id>:<n>' kodi sherikka yuboriladi
 
 import { buildMarket } from './market.js';
+import { nurHajm, nurUniform, nurUlaHamma } from './nurHajm.js';
 const DEFS = {
   home: { label: 'Podyezd', build: buildApartmentBuilding },
   cafe: { label: '"Oqshom" kafesi', build: buildCafe },
@@ -65,7 +66,12 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
         };
       }
     }
-    const it = { id, def, scene, content, origin, ctx };
+    const nur = def.nur ? nurHajm(content, origin, def.nur) : null;
+    if (nur) {
+      nur.birinchi = nur.pishir();
+      def.nurYangila = nur.pishir;
+    }
+    const it = { id, def, scene, content, origin, ctx, nur };
     if (id === 'home') it.doors = apartmentDoors(it, player, getAvatar, getPartner, () => aptAccess, (s,ms) => hud.toast(s,ms));
     if (LIFTS[id]) {
       it.lift = createLift(it,player,getAvatar,getCoop,hud);
@@ -91,12 +97,22 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     return inside ? inside.scene : world.scene;
   }
 
-  function moveCharacters() {
+  /** Soya hajmi tayyor bo'lguncha qorong'i ekranda kutamiz (ko'pi bilan 2.5 s) */
+  const nurKut = (it) => Promise.race([it.nur?.birinchi, new Promise((r) => setTimeout(r, 2500))]);
+
+  let ulaT = 0;
+  function moveCharacters(dt = 0) {
     const sc = activeScene();
     const me = getAvatar()?.root;
     if (me && me.parent !== sc) sc.add(me);
     const pr = getPartnerRoot();
     if (pr && pr.parent !== sc) sc.add(pr);
+    // personajlar ham xona soyasini oladi (kiyim almashsa, yangi material ham ulanadi)
+    if (inside && (ulaT -= dt) <= 0) {
+      ulaT = 1;
+      if (me) nurUlaHamma(me);
+      if (pr) nurUlaHamma(pr);
+    }
   }
 
   async function enter(door) {
@@ -104,6 +120,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     busy = true;
     await fade.out();
     const it = build(door.id);
+    await nurKut(it);
     inside = { ...it, door };
     followCam.setIndoor(true);
     postfx.setScene(it.scene);
@@ -128,6 +145,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     busy = true;
     if (fadeIn) await fade.out(1);
     const it = build(id);
+    await nurKut(it);
     inside = { ...it, door };
     followCam.setIndoor(true);
     postfx.setScene(it.scene);
@@ -296,8 +314,9 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     // derazadagi osmon rangi kun/tunga qarab
     const n = tod.state.night;
     materials().sky.color.setRGB(0.61 * (1 - n) + 0.05 * n, 0.77 * (1 - n) + 0.08 * n, 0.91 * (1 - n) + 0.2 * n);
-    if (!inside) return;
-    moveCharacters();
+    if (!inside) return void (nurUniform.uNurOn.value = 0);
+    moveCharacters(dt);
+    inside.nur ? inside.nur.ol(dt) : (nurUniform.uNurOn.value = 0);
     const local = _v.copy(player.state.position).sub(inside.origin);
     const cam = _c.copy(world.camera.position).sub(inside.origin);
     inside.def.update?.(dt, local, { tod, cam, ...updateExtra });

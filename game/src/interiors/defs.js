@@ -39,9 +39,12 @@ export function buildApartmentBuilding(scene, b, ctx) {
   seats.push(...home.fixedSeats);
   // mebel o'rindiqlari (divan, kreslo) — bezashda o'zgaradi: ro'yxat joyida yangilanadi
   const fixedCount = seats.length;
+  let nurKut = 0;
   home.api.furniture.onChange(() => {
     seats.length = fixedCount;
     seats.push(...home.api.furniture.seats());
+    clearTimeout(nurKut);
+    nurKut = setTimeout(() => def.nurYangila?.(), 250); // mebel surildi: soyalar qayta hisoblanadi
   });
   // umumiy yorug'lik (podyezd, yo'laklar): qavat chiroqlari o'yinchi turgan qavatga ergashadi
   // (9 ta o'rniga 2 ta nur — har bir piksel hamma nurlarni hisoblaydi)
@@ -58,7 +61,8 @@ export function buildApartmentBuilding(scene, b, ctx) {
   );
   ctx.aptDoor = { x: 6, y: ay, z: -3, inside: { x: 7.2, z: -3 }, outside: { x: 5.2, z: -3 } };
 
-  return {
+  const def = {
+    nur: home.nur,
     spawn: { x: 0, y: 0, z: -2.0, yaw: Math.PI },
     // uyda paydo bo'lish (mehmonxonada, bir-biriga qarab): mezbon va mehmon
     homeSpawn: [{ x: 12.2, y: ay, z: -0.9, yaw: Math.PI / 2 }, { x: 13.8, y: ay, z: -0.9, yaw: -Math.PI / 2 }],
@@ -78,6 +82,7 @@ export function buildApartmentBuilding(scene, b, ctx) {
       home.update(dt, local, extra.tod, { hemi: inApt ? hemi : null, kettleBoil: extra.kettleBoil, cam: extra.cam });
     },
   };
+  return def;
 }
 
 // ======================================================================== "Oqshom" kafesi
@@ -136,6 +141,7 @@ export function buildCafe(scene, b, ctx) {
       { x: -2, y: 0, z: -9.3, r: 1.6, kind: 'menu', label: () => 'Menyu (ovqat buyurish)', run: (api) => api.openMenu('cafe') },
     ],
     ambience: 'cafe',
+    nur: { min: [-8.3, -0.2, -12.3], max: [8.3, 3.6, 0.3], vox: 0.12 },
     update(dt) {
       if (!waiter) return;
       let speed = 0;
@@ -270,6 +276,7 @@ export function buildMall(scene, b, ctx) {
       { x: 15, y: MALL_UP, z: -21, r: 3.2, kind: 'menu', label: () => "🌹 Gul va shokolad (sovg'a)", run: (api) => api.openMenu('gift') },
     ],
     ambience: 'mall',
+    nur: { min: [-20.4, -0.2, -30.4], max: [20.4, 11.4, 0.4], vox: 0.2 },
     update(dt, local) {
       const near = local && Math.abs(local.x) < 3 && local.z > -4 && local.z < 0.5 && local.y < 1;
       open += ((near ? 1 : 0) - open) * Math.min(1, dt * 6);
@@ -325,6 +332,7 @@ export function buildOffice(scene, b) {
     ],
     receptionist: { x: 0, z: -7.8, yaw: 0 },
     ambience: 'office',
+    nur: { min: [-10.3, -0.2, -14.3], max: [10.3, 23.4, 0.3], vox: 0.18 },
     update() {},
   };
 }

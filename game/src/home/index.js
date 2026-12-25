@@ -8,6 +8,7 @@ import { KINDS, MODEL_FILES, yawOf } from './catalog.js';
 import { taom, piyola } from './buyum.js';
 import { buyumMatlari, meshlar } from './mato.js';
 import { Yigma } from '../world/city/jihoz.js';
+import { nurUniform } from '../interiors/nurHajm.js';
 
 // O'yinchining uyi (podyezd interyeri ichida, 5-qavat): qo'zg'almas qism (shell), mebel
 // (furniture, serverdan), derazadan shahar (view), uy tizimlari: chiroqlar, pardalar, TV,
@@ -98,6 +99,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
   const BALKON = new THREE.Vector3(18.42, ay + 2.35, 1.3);
   const cands = [];
   const _c = new THREE.Color();
+  const _iliq = new THREE.Color();
   function updatePool(p, cam) {
     cands.length = 0;
     const add = (pos, i, d, color) => {
@@ -107,7 +109,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
       if (cam) dist = Math.min(dist, Math.hypot(pos.x - cam.x, pos.z - cam.z) * 1.15);
       cands.push({ pos, i, d, color, score: i / (1 + dist * dist * 0.12) });
     };
-    for (const L of Object.values(lights)) add(L.light.position, L.light.intensity, L.light.distance, '#ffd8a8');
+    for (const L of Object.values(lights)) add(L.light.position, L.light.intensity, L.light.distance, _iliq);
     for (const e of furniture.byKind('lamp')) if (e.obj.userData.lightPos) add(e.obj.userData.lightPos, lampI, 6, '#ffcf94');
     if (roomAt(p.x, p.z) === 'balcony' || cam?.x > 17.9) add(BALKON, 3.2, 6, '#ffb868'); // devor fonari
     add(tvGlow.position, tvGlow.intensity, tvGlow.distance, tvGlow.color);
@@ -167,6 +169,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     const pivot = new THREE.Group();
     pivot.position.set(W.x + ish * 0.46, bot + h / 2, W.z);
     pivot.rotation.y = -Math.PI / 2;
+    pivot.userData.nurOtkaz = true;
     content.add(pivot);
     for (const side of [-1, 1]) {
       // ikki yarmi o'rtada 7 sm ustma-ust tushadi: yopilganda tirqish qolmaydi
@@ -496,6 +499,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
   const aks = xonaAksi();
   let ildiz = null;
   let yoniq = 1;
+  const KUN = new THREE.Color(0.86, 0.95, 1.08).multiplyScalar(15), SHOM = new THREE.Color(1.25, 0.72, 0.5).multiplyScalar(19), OY = new THREE.Color(0.34, 0.5, 1).multiplyScalar(1.5), _n = new THREE.Color();
   function update(dt, p, tod, extra = {}) {
     elapsed += dt;
     const s = tod.state;
@@ -510,12 +514,13 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     const shu = lights[roomAt(p.x, p.z)];
     const yq = shu ? shu.light.intensity / shu.base : 0.5;
     yoniq += (Math.max(yq, state.lamp && !state.dim ? 0.35 : 0.1) - yoniq) * Math.min(1, dt * 4);
-    ildiz.environmentIntensity = 0.1 + yoniq * 0.36 + day * 0.4;
-    // chiroqlar
+    ildiz.environmentIntensity = 0.07 + yoniq * 0.22 + day * 0.3;
+    // chiroqlar: tunda iliqroq (sham rangiga yaqin)
+    _iliq.set('#ffdcb0').lerp(_n.set('#ffbe78'), s.night);
     for (const [k, L] of Object.entries(lights)) {
       const on = state.lights[k];
       const dimmed = k === 'living' && state.dim ? 0.12 : 1;
-      const target = on ? L.base * dimmed : 0;
+      const target = on ? L.base * dimmed * (1 - 0.5 * day * (1 - s.dusk * 0.7)) : 0; // kunduzi deraza nuri ustun
       L.light.intensity += (target - L.light.intensity) * Math.min(1, dt * 6);
       if (L.shade) L.shade.material.emissiveIntensity = on ? 1.2 * dimmed : 0.02;
       if (L.guruh) for (const o of L.guruh) {
@@ -551,7 +556,17 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     sun.color.copy(s.sunColor);
     sun.position.set(13 + view.sunDir.x * 40, ay + Math.max(6, view.sunDir.y * 40), -4.5 + view.sunDir.z * 40);
     extra.hemi?.groundColor.set('#8c7359');
-    extra.hemi && (extra.hemi.intensity = 0.14 + yoniq * 0.3 + day * 0.7 * open);
+    extra.hemi && (extra.hemi.intensity = 0.09 + yoniq * 0.17 + day * 0.49);
+    // derazadan: kunduzi oqish osmon nuri va polda quyosh dog'i, shomda past zarg'aldoq nur, tunda ko'kimtir
+    {
+      const c = extra.cam || p, xona = roomAt(c.x, c.z), och = 1 - (curtains[xona === 'kitchen' ? 'oshxona' : xona]?.t ?? 0) * 0.93;
+      const U = nurUniform, sh = s.dusk;
+      U.uNurKun.value.copy(KUN).multiplyScalar(day * (1 - sh)).add(_n.copy(SHOM).multiplyScalar(sh * 0.62)).add(_n.copy(OY).multiplyScalar(s.night * (1 - sh))).multiplyScalar(och);
+      U.uNurQY.value.set(Math.max(0.25, view.sunDir.x), 0, view.sunDir.z * 0.9);
+      U.uNurQY.value.y = Math.max(0.13, Math.min(0.62, view.sunDir.y)) * (0.35 + 0.65 * day);
+      U.uNurQY.value.normalize();
+      U.uNurQ.value.copy(s.sunColor).multiplyScalar(view.sunDir.x > 0 && !shadows ? (s.sunIntensity * 2.1 + sh * 5) * och : 0);
+    }
     // TV
     const tvE = furniture.byKind('tv')[0];
     if (state.tv.on && tvE) {
@@ -648,5 +663,25 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     music,
   };
   ctx.home = api;
-  return { api, provider, update, fixedSeats: shell.fixedSeats };
+  // yorug'lik hajmi: xona chiroqlari (har biri 5 nuqtali yumshoq manba) va derazalar
+  const chir = (r, x, z, y = ay + H - 0.42, q = 0.24) => ({ r, p: [[x, y, z], [x + q, y, z], [x - q, y, z], [x, y, z + q], [x, y, z - q]] });
+  const oynaP = (W, n) => { const p = []; for (const u of [-0.38, -0.13, 0.13, 0.38]) for (const v of [0.2, 0.5, 0.8]) p.push([W.x + n * 0.12, W.y + W.h * v, W.z + W.w * u]); return p; };
+  const kirish = { x: 18, z: -3.2, w: 0.9, y: ay + 0.1, h: 2.1 };
+  const XL = [9, 18, -5, 2], XO = [11, 18, -11, -5], XY = [6, 11, -11, -5];
+  const nur = {
+    min: [-6.3, ay - 0.1, -11.3], max: [20.1, ay + 3.1, 2.3], vox: 0.1, takror: [5.95, 3], soya: 0.26,
+    chiroq: [
+      ...[['living', XL], ['kitchen', XO], ['bed', XY], ['bath', [6, 9, -1, 2]], ['hall', [6, 9, -5, -1]]].map(([k, r]) => chir(r, ...LIGHTS[k].at)),
+      chir([-2.8, 6, -8, 0], 0, -4), chir([-6.3, -2.8, -8, 0], -2.5, -4),
+    ],
+    oyna: [
+      { r: XL, p: oynaP(A.livingWindow, -1), n: [-1, 0, 0], k: 6.7 },
+      { r: XL, p: oynaP(kirish, -1), n: [-1, 0, 0], k: 1.9 },
+      { r: XO, p: oynaP(A.kitchenWindow, -1), n: [-1, 0, 0], k: 4.2 },
+      { r: XY, p: oynaP(A.bedWindow, 1), n: [1, 0, 0], k: 4.5 },
+      { r: [-6.3, 6, -8, 0], p: oynaP({ x: -6, z: -5.86, w: 1.43, y: ay + 1.22, h: 1.56 }, 1), n: [1, 0, 0], k: 2.6 },
+    ],
+    quyosh: [[A.livingWindow, XL], [kirish, XL], [A.kitchenWindow, XO]].map(([W, xona]) => ({ x: W.x, z0: W.z - W.w / 2, z1: W.z + W.w / 2, y0: W.y, y1: W.y + W.h, xona })),
+  };
+  return { api, provider, update, fixedSeats: shell.fixedSeats, nur };
 }

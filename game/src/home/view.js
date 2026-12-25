@@ -60,6 +60,8 @@ function yulduzcha() {
 
 export function createCityView(scene, { center, floorY, quality }) {
   const group = new THREE.Group();
+  group.userData.nurOtkaz = true; // tashqi manzara: xona yorug'lik hajmiga kirmaydi
+  group.userData.nurOtkaz = true; // tashqi manzara: xona yorug'lik hajmiga kirmaydi
   scene.add(group);
   const updateYard=courtyard(group,quality);
   const cx = center.x;

@@ -370,7 +370,7 @@ async function boot() {
 
       tod.update(dt);
       world.update(dt, t, interiors.outsideFocus ?? vehicles.focus ?? player.state.position);
-      renderer.toneMappingExposure = tod.state.exposure * (interiors.inside ? 1 + 0.35 * tod.state.night : 1); // kechqurun xonada ko'z moslashadi
+      renderer.toneMappingExposure = tod.state.exposure * (interiors.inside ? 1 + 0.08 * tod.state.night : 1); // kechqurun xonada ko'z moslashadi
       postfx.setBloom(tod.state.bloom, 0.9 - tod.state.night * 0.25);
       postfx.setFocus(world.camera.position.distanceTo(avatar.root?.position ?? player.state.position) + 0.2);
       hud.setClock(tod.clock, tod.state.label);

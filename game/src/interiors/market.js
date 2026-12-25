@@ -7,6 +7,7 @@ import plan from '../home/products.json' with {type:'json'};
 import { homeMaterials } from '../home/assets.js';
 import { createFurniture } from '../home/furniture.js';
 import { KINDS } from '../home/catalog.js';
+import { nurUniform } from '../interiors/nurHajm.js';
 
 const som=n=>String(n).replace(/\B(?=(\d{3})+$)/g,' ')+" so'm";
 
@@ -15,6 +16,18 @@ function sign(scene,text,x,y,z,yaw=0,w=1.5,h=.25) {
   panel.position.set(x,y,z);
   panel.rotation.y=yaw;
   scene.add(panel);
+}
+
+const qator=(x)=>Array.from({length:4},(_,i)=>[x,3.2,-1.6-i*3.3]);
+const NUR={min:[-6.2,-.1,-13.2],max:[6.2,3.6,.2],vox:.1,soya:.22,
+  chiroq:[{r:[-7,7,-14,1],p:[-3.9,-.9,3.9].flatMap(qator)}],
+  oyna:[{r:[-7,7,-14,1],n:[0,0,-1],k:13,p:[-2,-.7,.7,2].flatMap(x=>[.5,1.3,2.2].map(y=>[x,y,-.12]))}]};
+const _r=new T.Color();
+/** Kirish oynasidan ko'cha nuri: kunduz oq, shom zarg'aldoq, tun ko'kimtir */
+function oynaNuri(tod){
+  if(!tod)return;
+  const s=tod.state,U=nurUniform.uNurKun.value,kun=(1-s.night)*(1-s.dusk);
+  U.setRGB(7,7.8,8.6).multiplyScalar(kun).add(_r.setRGB(9,5,3.2).multiplyScalar(s.dusk*.7)).add(_r.setRGB(.5,.8,1.7).multiplyScalar(s.night*(1-s.dusk)));
 }
 
 export function buildMarket(scene,b,ctx) {
@@ -30,9 +43,9 @@ export function buildMarket(scene,b,ctx) {
   for(const e of [-1,1])b.box(n.yashil,e*5.93,2.86,-6.5,.02,.34,12.9);
   b.box(n.yashil,0,2.86,-12.93,11.9,.34,.02);
   b.box(m.darkMetal,0,.001,-.85,2.6,.012,1.1);
-  scene.add(new T.HemisphereLight(0xfffcf4,0xe9e4da,ctx.quality?.rank?1.75:2.35));
-  const sun=new T.DirectionalLight(0xfff2df,1.25);
-  sun.position.set(0,4,3);
+  scene.add(new T.HemisphereLight(0xfffaf0,0xf2ead9,1.25));
+  const sun=new T.DirectionalLight(0xfff0dc,2.7); // shift chiroqlari: yuqoridan, soyasi yorug'lik hajmidan
+  sun.position.set(.6,4,1.3);
   scene.add(sun);
   for(const x of [-3.1,-1.9])b.box(m.metal,x,2.465,-2,.035,1.035,.035);
   for(const z of [-5,-8])b.box(m.metal,2,2.58,z,.035,.92,.035);
@@ -115,8 +128,8 @@ export function buildMarket(scene,b,ctx) {
     if(npc)scene.add(npc.root);
     return {npc,state:{position:new T.Vector3(x,0,z),yaw,speed:0,grounded:true,airborne:0}};
   });
-  return {spawn:{x:0,y:0,z:-2,yaw:Math.PI},seats:[],spots,ambience:'mall',mollar,
-    update(dt){for(const {npc,state} of people)npc?.update(dt,state)}};
+  return {spawn:{x:0,y:0,z:-2,yaw:Math.PI},seats:[],spots,ambience:'mall',mollar,nur:NUR,
+    update(dt,local,extra){oynaNuri(extra?.tod);for(const {npc,state} of people)npc?.update(dt,state)}};
 }
 
 // Same models, materials and collision sizes as in the apartment.
