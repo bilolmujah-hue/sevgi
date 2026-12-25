@@ -112,7 +112,7 @@ export function detectQuality() {
 }
 
 export function resolveQuality() {
-  const param = new URLSearchParams(location.search).get('q');
+  const param = import.meta.env.VITE_LOCAL_LOW ? 'low' : new URLSearchParams(location.search).get('q');
   const detected = detectQuality();
   let saved = null;
   try {

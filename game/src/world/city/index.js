@@ -97,6 +97,8 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
     stone: wallMat(fac.stone),
     office: wallMat(fac.office),
     panel: wallMat(fac.panel),
+    panelSky: wallMat(fac.panel,'#a6cce4'),
+    panelPearl: wallMat(fac.panel,'#c3d7d0'),
     brick: wallMat(fac.brick),
     shop: shopMat,
     roof: new THREE.MeshStandardMaterial({ map: tex.roof, roughness: 0.9 }),
@@ -127,13 +129,15 @@ export function createCity(scene, { physics, renderer, quality, tod }) {
   const FACADE_PBR = {
     stone: ['white_plaster_02', { tint: '#e9e1d3', texMeters: 2.6, contrast: 0.35, rom: '#e9e6df' }],
     office: ['concrete_tile_facade', { tint: '#c9ced3', texMeters: 3.4, contrast: 0.7 }],
-    panel: ['white_plaster_02', { tint: '#ecd3a8', texMeters: 3.0, contrast: 0.3, rom: '#efede8' }],
+    panelSky: ['white_plaster_02',{tint:'#b3cde0',texMeters:3.1,contrast:.22,rom:'#223543'}],
+    panelPearl: ['white_plaster_02',{tint:'#b5ceca',texMeters:3.1,contrast:.24,rom:'#254343'}],
+    panel: ['white_plaster_02', { tint: '#f2f3ef', texMeters: 3.0, contrast: 0.3, rom: '#efede8' }],
     brick: ['a5/gisht', { tint: '#ffffff', texMeters: 0.96, rom: '#1d1f22' }],
   };
   if (usePbrFacade) {
     keyin(() => loadPbr('a5/gisht', quality)).then((gisht) => upgradeShopfront(materials.shop, { gisht }));
     for (const [key, [tex, opts]] of Object.entries(FACADE_PBR)) {
-      const f = FACADES[key];
+      const f = FACADES[key] || FACADES.panel;
       keyin(() => loadPbr(tex, quality)).then((set) => upgradeFacade(materials[key], set, { ...opts, winW: f.winW, winH: f.winH }));
     }
   }

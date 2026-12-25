@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import { setAvatar, AV_M, AV_F, j, API, waitFor } from "./lib.mjs";
-const out = process.argv[2];
+const out = process.argv[2] || 'game/docs/a6/coop';
 fs.mkdirSync(out, { recursive: true });
 
 function initData(id, name, extra = {}) {
@@ -27,14 +27,17 @@ const inv = await j('/api/game/invite', { method: 'POST', headers: { Authorizati
 const bot = (await j('/api/dev/bot_log')).filter((m) => m.buttons.some((row) => row.some((b) => b.web_app?.includes(inv.room_id))));
 const R = { invite: { web_url: inv.web_url, tme: inv.link, botTo: bot.map((m) => m.to) } };
 
+while(os.freemem()<3*2**30)await new Promise(r=>setTimeout(r,10000));
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] });
+const watchdog=setTimeout(async()=>{console.error('110 s browser limit');await browser.close();process.exitCode=1},110000);
+watchdog.unref();
 const bosh = () => os.freemem() / 2 ** 30;
 if (bosh() < 3) { console.log("BOSHLANMADI: bo'sh xotira 3 GB dan kam"); await browser.close(); process.exit(3); }
 setInterval(() => { if (bosh() < 2) { console.log("TO'XTATILDI: bo'sh xotira", bosh().toFixed(1)); browser.close().finally(() => process.exit(3)); } }, 700).unref();
 async function ctx(platform, mobile) {
-  const c = await browser.newContext(mobile ? { viewport: { width: 430, height: 860 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 720 } });
+  const c = await browser.newContext(mobile ? { viewport: { width: 1280, height: 720 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 720 } });
   await c.addInitScript(() => { window.TelegramWebviewProxy = { postEvent: () => {} }; });
-  await c.addInitScript((q) => localStorage.setItem('sevgi.quality', q), process.env.Q || 'low'); // ikki sahifa Yuqori rejimda noutbuk xotirasiga sig'maydi
+  await c.addInitScript((q) => localStorage.setItem('sevgi.quality', q), 'low'); // ikki sahifa Yuqori rejimda noutbuk xotirasiga sig'maydi
   await c.route('https://messenger.test/**', (r) => r.fulfill({ contentType: 'text/html', body: MSGR }));
   const p = await c.newPage();
   p.errs = [];
@@ -86,6 +89,17 @@ if (process.env.QISM === 'buyum') {
   const royxat = (P) => P.evaluate(() => window.__sevgi.interiors.ctxOf('home').home.furniture.list.map(({ id, kind, x, z, r }) => ({ id, kind, x: +x.toFixed(2), z: +z.toFixed(2), r })));
   const T = {};
   T.boshi = (await royxat(A)).length;
+  await A.evaluate(async()=>{
+    const i=__sevgi.interiors;
+    await i.exit();
+    await i.enterAt('mall',{x:-18.8,y:5,z:-17.5,yaw:-Math.PI/2});
+  });
+  await run(A,"So'zana");
+  await menyu(A,"Sotib olish");
+  await A.evaluate(async()=>{
+    await __sevgi.interiors.exit();
+    await __sevgi.homeLife.spawn('inviter');
+  });
   await A.evaluate(() => window.__sevgi.homeLife.enterDecor());
   await A.waitForTimeout(2500);
   // jurnal stolini ekranda topib, sichqoncha bilan suramiz
@@ -97,9 +111,8 @@ if (process.env.QISM === 'buyum') {
   });
   await A.mouse.move(nuqta.x, nuqta.y); await A.mouse.down(); await A.mouse.move(nuqta.x + 60, nuqta.y + 25, { steps: 6 }); await A.mouse.up();
   await shot(A, 'b1-bezash');
-  await A.evaluate(() => [...document.querySelectorAll('button')].find((q) => q.dataset.a === 'buy').click());
+  await A.evaluate(() => [...document.querySelectorAll('button')].find((q) => q.dataset.a === 'storage').click());
   await A.waitForTimeout(700);
-  await menyu(A, /rasm|devor/i);
   await menyu(A, "So'zana");
   await A.waitForTimeout(1500);
   T.xarid = (await royxat(A)).filter((q) => q.kind === 'suzani').length;
@@ -189,10 +202,29 @@ await A.waitForTimeout(3500);
 await shot(A, '5-balkon-quyosh-botishi');
 await A.waitForTimeout(7000);
 // 6) ko'chaga chiqish va qaytish (Ali): kvartira eshigi → yo'lak → lift → 1-qavat → ko'cha
-await A.evaluate(() => { const s = window.__sevgi; s.interiors.teleportLocal({ x: 0, y: 12, z: -6.8, yaw: Math.PI }); });
-await run(A, 'Lift');
-await A.click('.menu-item[data-i="0"]');
-await A.waitForTimeout(1200);
+async function ride(P,from,to){
+  await P.evaluate(n=>{
+    const s=__sevgi;
+    s.interiors.teleportLocal({x:0,y:(n-1)*3,z:-6.91,yaw:Math.PI});
+    s.followCam.setBehind(Math.PI,.14);
+  },from);
+  await P.waitForTimeout(600);
+  const cmd=async id=>P.evaluate(id=>{__sevgi.interact.options.find(a=>a.id===id)?.run()},id);
+  await cmd('lift-call');
+  await P.waitForFunction(n=>__sevgi.interiors.lift.state.floor===n&&__sevgi.interiors.lift.state.open>.96,from,{timeout:12500});
+  await P.keyboard.down('KeyW');
+  try{await P.waitForFunction(()=>__sevgi.player.state.position.z<5991,null,{timeout:3200})}
+  finally{await P.keyboard.up('KeyW')}
+  await P.waitForFunction(()=>__sevgi.interact.options.some(o=>o.id==='lift-panel'));
+  await cmd('lift-panel');
+  await P.click('.menu-item[data-i="'+(to-1)+'"]');
+  await P.waitForFunction(n=>__sevgi.interiors.lift.state.floor===n&&__sevgi.interiors.lift.state.open>.98&&!__sevgi.interiors.lift.riding,to,{timeout:13000});
+  await P.evaluate(()=>__sevgi.followCam.setBehind(0,.15));
+  await P.keyboard.down('KeyW');
+  try{await P.waitForFunction(()=>__sevgi.player.state.position.z>5993,null,{timeout:3200})}
+  finally{await P.keyboard.up('KeyW')}
+}
+await ride(A,5,1);
 await A.evaluate(() => { const s = window.__sevgi; s.interiors.teleportLocal({ x: 0, y: 0, z: -0.9, yaw: 0 }); });
 await run(A, 'Chiqish');
 await A.waitForTimeout(1500);
@@ -205,12 +237,10 @@ await A.evaluate(() => { const s = window.__sevgi; const d = s.world.city.doors.
 await A.waitForTimeout(600);
 await run(A, 'Kirish');
 await A.waitForTimeout(1500);
-await A.evaluate(() => { const s = window.__sevgi; s.interiors.teleportLocal({ x: 0, y: 0, z: -6.8, yaw: Math.PI }); });
-await run(A, 'Lift');
-await A.click('.menu-item[data-i="4"]');
-await A.waitForTimeout(1200);
-// yo'lakdan kvartira eshigiga yurib kirish (eshik ochiq — o'z uyi)
-await A.evaluate(() => { const s = window.__sevgi; s.interiors.teleportLocal({ x: 4.6, y: 12, z: -3, yaw: Math.PI / 2 }); });
+await ride(A,1,5);
+await tp(A,4.6,-3,Math.PI/2);
+await run(A,'Kalit');
+await A.waitForTimeout(1300);
 await A.keyboard.down('KeyW');
 await A.waitForTimeout(1800);
 await A.keyboard.up('KeyW');

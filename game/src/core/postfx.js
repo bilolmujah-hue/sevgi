@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createPostFx as low } from './low.js';
 import { atLeastHigh } from './quality.js';
 import {
   EffectComposer,
@@ -24,23 +25,7 @@ import { N8AOPostPass } from 'n8ao';
 // Tone mapping AgX: ACES'dan tabiiyroq (yorug' ranglar "kuymaydi", oq balans buzilmaydi).
 
 export function createPostFx(renderer, scene, camera, quality) {
-  if (!quality.postprocessing) {
-    renderer.toneMapping = THREE.AgXToneMapping;
-    return {
-      enabled: false,
-      render: () => renderer.render(scene, camera),
-      setSize() {},
-      setBloom() {},
-      setFocus() {},
-      shed: () => false,
-      setScene(sc) {
-        scene = sc;
-      },
-      setCamera(c) {
-        camera = c;
-      },
-    };
-  }
+  if (!quality.postprocessing) return low(renderer,scene,camera);
 
   // Tone mapping oxirgi effektda qilinadi, renderer o'zi qilmaydi
   renderer.toneMapping = THREE.NoToneMapping;

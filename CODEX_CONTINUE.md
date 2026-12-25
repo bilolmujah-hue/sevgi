@@ -1,0 +1,4 @@
+# A6 davom ettirish
+Ish joyi C:\Users\User\Desktop\codex_sevgi\codex-sinov. Faqat lokal codex-sinov, 3d-mukammal 1febbe2 dan. Push va deploy qilmang, Desktop\sevgi papkasiga tegmang. Bitta og‘ir jarayon, bo‘sh RAM kamida 3 GB, 1280×720 Past rejimi, brauzerni 2 daqiqada yoping. Ultra va 4K sinovi taqiqlangan.
+PROGRESS.md ning A6 bo‘limini va Desktop\A5\A6_PROMPT.md ni o‘qing. 21d00f6 hammom va o‘tish joylari, 38d1b74 eshiklar, 37e039e lift, 831a8b6 zinapoya, ad40a64 muzlatkich va mahsulotlar. Sinovlar tests/sim/a6.mjs, tests/test_lift.py va tests/test_a6_logic.py. Dalillar game/docs/a6 ichida.
+Keyingi ish supermarket, mebel ombori, qo‘l animatsiyasi, radio, balkon va fasadlar. Tarmoqsiz Past yig‘ish mavjud. Asosiy yig‘ish, autentifikatsiyali testlar va ikki brauzer uchun INSTALL.bat paketlarini tekshiring. To‘liq sinovdan o‘tmagan ishlarni yakunlangan deb belgilamang.

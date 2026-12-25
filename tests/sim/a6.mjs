@@ -4,7 +4,7 @@ import {createServer} from 'node:http';
 import {readFile, mkdir} from 'node:fs/promises';
 import {resolve, extname, sep} from 'node:path';
 import {chromium} from 'playwright-core';
-import {AV_M} from './lib.mjs';
+import {AV_M,AV_F} from './lib.mjs';
 
 const root=resolve(process.env.GAME_DIST || 'game/dist');
 const out=resolve('game/docs/a6');
@@ -30,7 +30,7 @@ try{
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());if(['error','warning'].includes(m.type())) console.log(m.text().slice(0,400))});
   page.on('pageerror',e=>{errors.push(e.message);console.log(e.stack?.slice(0,580))});
   page.on('response',r=>{if(r.status()>=400)console.log('HTTP',r.status(),r.url())});
-  await page.addInitScript(av=>localStorage.setItem('sevgi.avatar',JSON.stringify(av)),AV_M);
+  await page.addInitScript(av=>localStorage.setItem('sevgi.avatar',JSON.stringify(av)),process.env.FEMALE?AV_F:AV_M);
   await page.goto('http://127.0.0.1:'+server.address().port+'/?q=low');
   await page.waitForFunction(()=>window.__sevgi?.interiors.inside==='home' && __sevgi.interiors.ctxOf('home').home.furniture.list.length>=10,null,{timeout:42000});
   await page.waitForFunction(()=>window.__shaharIsidi,null,{timeout:25000}).catch(()=>{});
@@ -66,7 +66,33 @@ try{
     await page.evaluate(id=>{__sevgi.interact.options.find(o=>o.id===id).run()},id);
     await page.waitForTimeout(1950);
   };
-  if(process.env.VIEW_ONLY){
+  if(process.env.FACE_ONLY){
+    await go(11.4,-.48,0);
+    await page.waitForTimeout(500);
+    const camera=async (x,y,z,height)=>page.evaluate(([x,y,z,h])=>{
+      const s=__sevgi,p=s.player.state.position;
+      s.player.setYaw(0);
+      const a={x:p.x-6000,y:12+h,z:p.z-6000};
+      s.homeLife.debugView({x:a.x+x,y:12+y,z:a.z+z},a);
+    },[x,y,z,height]);
+    for(const [n,x,y,z,h] of [['face',.08,1.61,.50,1.57],['front',0,1.29,2.02,.98],['back',0,1.29,-2.1,.98],['left',-1.94,1.21,0,1.02],['right',1.94,1.21,0,1.02]]){
+      await camera(x,y,z,h);
+      await shot((process.env.FEMALE?'22-f-':'23-m-')+n);
+    }
+  }else if(process.env.CITY_ONLY){
+    await page.evaluate(async()=>{await __sevgi.interiors.exit()});
+    for(const [h,n] of [[13,'20-street'],[22,'21-windows']]){
+      await page.evaluate(h=>{
+        const s=__sevgi,d=s.world.city.doors.find(d=>d.id==='home');
+        s.tod.setHour(h);
+        s.player.teleport({x:d.x-7,y:.32,z:d.z+16});
+        const p=(x,y,z)=>({x:d.x+x-6000,y,z:d.z+z-6000});
+        s.homeLife.debugView(p(4,18,18),p(-6,16.4,0));
+      },h);
+      await page.waitForTimeout(1050);
+      await shot(n);
+    }
+  }else if(process.env.VIEW_ONLY){
     await go(19,-2,1.57);
     for(const [h,k,look] of [[13,'17-yard',[42,2,-4]],[18.8,'18-sunset',[85,13,-21]],[22,'19-night',[48,3,-5]]]){
       await page.evaluate(([h,look])=>{
@@ -200,4 +226,5 @@ try{
   console.log({fps,errors});
   assert.deepEqual(errors,[]);
   }
+  assert.deepEqual(errors,[]);
 } finally {clearTimeout(timer);await browser?.close();server.close()}

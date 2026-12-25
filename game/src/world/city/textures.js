@@ -125,7 +125,7 @@ export const FACADES = {
   // Ofis: lenta derazalar
   office: { wall: '#b9c0c6', win: ['#64788a', '#4a5d70', '#364656'], frame: '#9aa2a8', mull: 1, winW: 0.98, winH: 0.55, lit: 0.38, litColors: ['#e6f2ff', '#d8ecff'] },
   // 9 qavatli panel uy (balkonli)
-  panel: { wall: '#ddd4c2', win: ['#8fa6bd', '#3c4d60', '#1d2734'], frame: '#f4f2ec', mull: 3, winW: 0.5, winH: 0.5, lit: 0.5, litColors: ['#ffd89a', '#ffeccc', '#ffc890'], balcony: true },
+  panel: { wall: '#f7f7f2', win: ['#8fa6bd', '#3c4d60', '#1d2734'], frame: '#f4f2ec', mull: 3, winW: 0.5, winH: 0.5, lit: 0.5, litColors: ['#ffd89a', '#ffeccc', '#ffc890', '#b9dbff'], balcony: true },
   // G'isht (kafe kvartali)
   brick: { wall: '#b98a64', win: ['#7a8c9c', '#34424e', '#1a2028'], frame: '#efe6d8', mull: 3, winW: 0.5, winH: 0.56, lit: 0.55, litColors: ['#ffcf8a', '#ffe0b0'], brick: true },
 };

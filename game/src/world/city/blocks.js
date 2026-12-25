@@ -25,7 +25,8 @@ export function buildBlocks(blocks, ctx) {
   function building(x, z, w, d, h, style, { y0 = CURB_H, floorH = 3.5, crown = null, beacon = false } = {}) {
     const ox = rng.int(0, 7);
     const oy = rng.int(0, 7);
-    buckets.add(style, facadeBox(x, y0, z, w, h, d, { floorH, ox, oy }), x, z);
+    const variant=Math.abs(Math.floor(x/47)+Math.floor(z/21))%3;
+    buckets.add(style==='panel'?['panel','panelSky','panelPearl'][variant]:style, facadeBox(x, y0, z, w, h, d, { floorH, ox, oy }), x, z);
     buckets.add('roof', box(x, y0 + h, z, w + 0.5, 0.6, d + 0.5, 6), x, z);
     architecture(x, z, w, d, h, y0, style, floorH, ox, oy);
     // tomdagi texnik qutilar
@@ -93,11 +94,20 @@ export function buildBlocks(blocks, ctx) {
             if (((f + oy) % 8) % 4 === 3) continue; // ba'zi qavatlarda balkon yo'q (xilma-xillik)
             const fy = y0 + f * floorH;
             const bw = bayW * 0.9;
-            const bd = 0.85;
+            const variant=Math.abs(Math.floor(x/47)+Math.floor(z/21))%3;
+            const bd = [1.24,1.08,1.42][variant];
             const B = (key, a, y, c, wA, hh, wC, uv) => buckets.add(key, box(cx + dx * a + nx * c, y, cz + dz * a + nz * c, nz ? wA : wC, hh, nz ? wC : wA, uv), x, z);
             // lodjiya: plita, o'yma panjara, ikki yon devor (51)
             B('trim', 0, fy - 0.06, bd / 2, bw, 0.16, bd);
-            B('ornament', 0, fy + 0.18, bd - 0.05, bw - 0.24, 0.72, 0.09, 0.72);
+            const glass=variant===1||(variant===2&&f%2===0);
+            B(glass?'shelterGlass':'ornament', 0, fy + 0.18, bd - 0.05, bw - 0.24, 0.72, 0.06, 0.72);
+            if(glass)B('ornament',0,fy+.17,bd-.014,bw-.24,.23,.026,.25);
+            const accent=variant===1?[.083,.155,.22]:variant===2?[.11,.22,.2]:[.32,.21,.15];
+            buckets.add('konditsioner',tint(box(cx,fy-.07,cz+nz*bd,bw,.19,.084),...accent),x,z);
+            for(const side of [-1,1]){
+              const a=side*(.68+(f%3)*.04);
+              buckets.add('konditsioner',tint(box(cx+dx*a,fy+.67,cz+nz*.057,.27,1.57,.035),.78,.74,.67),x,z);
+            }
             B('trim', 0, fy + 0.9, bd - 0.05, bw, 0.1, 0.16);
             B('trim', 0, fy + 0.1, bd - 0.05, bw, 0.08, 0.13);
             for (const sd of [-1, 1]) B('trim', sd * (bw / 2 - 0.06), fy + 0.1, bd / 2, 0.12, floorH - 0.16, bd);
@@ -467,9 +477,13 @@ export function buildBlocks(blocks, ctx) {
         if (r === 1 && Math.abs(b.cz) < 60 && !ctx.doors.some((d) => d.id === 'home')) {
           entrance('market', 'Supermarket', b.cx - 6, z + 6 * nz, 0, nz, 2.1);
           shopSign('market', b.cx - 6, z + 6 * nz, 0, nz, NEON.green);
+          shopSign('uy18', b.cx+6, z+6*nz,0,nz,NEON.gold,{h:.88});
           entrance('home', 'Turar-joy binosi (podyezd)', b.cx + 6, z + 6 * nz, 0, nz, 1.4);
         }
-        if (rng.chance(0.7)) shopSign(rng.pick(SHOP_KEYS), b.cx + rng.range(-15, 15), z + nz * 6, 0, nz, rng.pick(COLORS));
+        if(rng.chance(.7)){
+          const key=rng.pick(SHOP_KEYS),sx=b.cx+rng.range(-15,15),color=rng.pick(COLORS);
+          if(!ctx.doors.some(d=>d.id==='market'&&Math.abs(d.faceZ-z-nz*6)<.1&&Math.abs(d.faceX-sx)<20))shopSign(key,sx,z+nz*6,0,nz,color);
+        }
       }
       for (let i = 0; i < 8; i++) props.tree(b.cx + rng.range(-iw / 2 + 4, iw / 2 - 4), b.cz + rng.range(-6, 6), 0.9, CURB_H, i % 3 ? 'terak' : 'akatsiya');
       for (let i = 0; i < 3; i++) props.bench(b.cx - 12 + i * 12, b.cz, 0);

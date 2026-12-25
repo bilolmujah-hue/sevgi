@@ -19,7 +19,7 @@ export function createSettings({ quality, onEditAvatar, onOpenChange, onFoto }) 
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', 'Sozlamalar');
-  const tiers = Object.values(QUALITY);
+  const tiers = import.meta.env.VITE_LOCAL_LOW ? [QUALITY.low] : Object.values(QUALITY);
   el.innerHTML = `
     <div class="settings-card glass">
       <h2>Sozlamalar</h2>
@@ -27,7 +27,7 @@ export function createSettings({ quality, onEditAvatar, onOpenChange, onFoto }) 
       <div class="ctl" style="margin-top:16px">
         <span class="ctl-label">Grafika (hozir: ${quality.label}${quality.auto ? ', avtomatik' : ''})</span>
         <div class="chips">
-          <button type="button" class="chip${quality.auto ? ' on' : ''}" data-q="auto">Avto</button>
+          <button type="button" class="chip${quality.auto ? ' on' : ''}" data-q="auto" ${import.meta.env.VITE_LOCAL_LOW ? 'hidden disabled' : ''}>Avto</button>
           ${tiers.map((t) => `<button type="button" class="chip${!quality.auto && t.id === quality.id ? ' on' : ''}" data-q="${t.id}">${t.label}</button>`).join('')}
         </div>
         <p class="ctl-note">Rejim o'zgarganda o'yin qayta yuklanadi. 4K — faqat kuchli videokarta uchun.</p>
