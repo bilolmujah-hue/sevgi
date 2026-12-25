@@ -82,7 +82,7 @@ function faceLayers(m, tex, meta) {
 /** Soch qobig'i: to'rt tomondan proyeksiya qilingan hajm; chetida tolali alfa. Ikki o'tish: o'zak + shaffof chet */
 function shellMaterials(tex) {
   const base = { map: tex.qobiq, normalMap: tex.qobiq_n, normalScale: new THREE.Vector2(1, 1), roughness: 0.6 };
-  const core = new THREE.MeshStandardMaterial({ ...base, alphaTest: 0.6 });
+  const core = new THREE.MeshStandardMaterial({ ...base, alphaTest: 0.6, alphaToCoverage: true });
   const edge = new THREE.MeshStandardMaterial({ ...base, transparent: true, depthWrite: false, alphaTest: 0.02 });
   for (const m of [core, edge]) {
     m.onBeforeCompile = (sh) => {
@@ -161,7 +161,7 @@ function strandTangents(g) {
 const CUT = 0.55;
 function hairMaterials(map, strands = false) {
   const base = { map, roughness: 0.55, side: THREE.DoubleSide, envMapIntensity: 1 };
-  const core = new THREE.MeshStandardMaterial({ ...base, alphaTest: CUT });
+  const core = new THREE.MeshStandardMaterial({ ...base, alphaTest: CUT, alphaToCoverage: true });
   const edge = new THREE.MeshStandardMaterial({ ...base, transparent: true, depthWrite: false, alphaTest: 0.02 });
   for (const m of [core, edge]) {
     m.onBeforeCompile = (sh) => {
@@ -170,6 +170,12 @@ function hairMaterials(map, strands = false) {
         // soch osmonni ko'zgudek qaytarmaydi: aks kuchi teridagidan 4 marta kam
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.25; material.specularColorBlended *= 0.25; material.specularF90 *= 0.25;');
       // A3: tola bo'ylab cho'zilgan yaltirash (Kajiya–Kay): alohida tutamlar ko'rinadi, umumiy tus qora qoladi
+      // Yakka ingichka tolalar qattiq kesilganda yuz yonida qora nuqtalarga bo'linardi: atrofi siyrak
+      // joyni (xira mip bo'yicha) faqat yumshoq o'tish chizadi, rangi ham qo'shni tolalardan olinadi
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        { vec4 keng = texture2D( map, vMapUv, 3.0 );
+          ${m === core ? 'if ( keng.a < 0.42 ) discard;' : 'diffuseColor.a *= mix( 0.5, 1.0, smoothstep( 0.12, 0.5, keng.a ) );'}
+          diffuseColor.rgb = mix( max( diffuseColor.rgb, keng.rgb * diffuse * 0.8 ), diffuseColor.rgb, smoothstep( 0.3, 0.8, keng.a ) ); }`);
       if (strands) sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute vec3 aStrand;\nvarying vec3 vStrand;\nvoid main() {')
         .replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\nvStrand = normalMatrix * ( skinMatrix * vec4( aStrand, 0.0 ) ).xyz;');
       if (strands) sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vStrand;\nvoid main() {').replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
@@ -184,7 +190,7 @@ function hairMaterials(map, strands = false) {
           #endif
           reflectedLight.indirectSpecular *= 0.35; }`);
     };
-    m.customProgramCacheKey = () => (strands ? 'rb-hair-a3' : 'rb-hair-2');
+    m.customProgramCacheKey = () => (strands ? 'rb-hair-a4' : 'rb-hair-3') + (m === core);
   }
   return [core, edge];
 }

@@ -6,7 +6,8 @@ export function createRenderer(canvas, quality) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
     // Postprocessing bo'lsa MSAA composer ichida qilinadi; bo'lmasa renderer o'zi
-    antialias: quality.antialias && !quality.postprocessing,
+    // Past rejimda post-effekt yo'q: kompyuterda qirralarni MSAA silliqlaydi (ingichka soch nuqtalarga bo'linmaydi)
+    antialias: (quality.antialias || !isMobile) && !quality.postprocessing,
     powerPreference: 'high-performance',
     stencil: false,
     depth: true,

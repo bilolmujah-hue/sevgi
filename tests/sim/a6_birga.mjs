@@ -1,5 +1,5 @@
 // A6: haqiqiy lokal server, ikki akkaunt, ikki sahifa, Past 1280×720.
-// Oldin: node game/scripts/local.mjs. Qismlar: QISM=eshik | lift | market | mebel | radio (har biri ~1 daqiqa).
+// Oldin: node game/scripts/local.mjs. Qismlar: QISM=eshik | lift | market | mebel | radio | quchoq (har biri ~1 daqiqa).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -242,6 +242,21 @@ try {
     const f = (t) => fetch(`${API}/api/game/home/radio/file?home_id=${hid}&room=${room}&uid=${uid}`, { headers: t ? { Authorization: 'Bearer ' + t } : {} }).then((r) => r.status);
     R.huquq = { sherik: await f(tB), begona: await f(tC), tokensiz: await f(null) };
     assert.equal(R.huquq.sherik, 200); assert.ok(R.huquq.begona >= 401); assert.ok(R.huquq.tokensiz >= 401);
+  }
+  if (QISM === 'quchoq') { // yaqindan: soch kartalari yuz yonida qora nuqta bo'lib qolmasin
+    const papka = process.env.CHIQISH || out;
+    await tp(A, 12.4, 12, -3.4, Math.PI / 2); await tp(B, 13.2, 12, -3.4, -Math.PI / 2);
+    await kut(A, 900);
+    await A.evaluate(() => __sevgi.coop.request('hug'));
+    await B.locator('.coop-ask-btns [data-ok="1"]').click({ timeout: 6000 });
+    await kut(A, 1500);
+    const q = await joy(A), w = await joy(B);
+    const c = [(q[0] + w[0]) / 2, 13.58, (q[2] + w[2]) / 2];
+    for (const [n, d] of [['h1', [0.15, 0.05, 0.75]], ['h2', [0.15, 0.05, -0.75]], ['h3', [0.7, 0.2, 0.35]], ['h4', [-0.7, 0.2, 0.35]]]) {
+      await A.evaluate(([a, b]) => { const f = ([x, y, z]) => ({ x, y, z }); __sevgi.homeLife.debugView(f(a), f(b)); }, [c.map((v, i) => v + d[i]), c]);
+      await kut(A, 160);
+      await A.screenshot({ path: `${papka}/${n}.jpg`, quality: 90 });
+    }
   }
   R.xato = [...A.errors, ...B.errors]; R.xotira = gb().toFixed(1);
   console.log(QISM, JSON.stringify(R));

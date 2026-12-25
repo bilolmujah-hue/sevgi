@@ -77,10 +77,11 @@ try {
     console.log('uy eshigi', d);
     const kam = async (n, h, p, l) => { await P.evaluate(([h, p, l]) => { __sevgi.tod.setHour(h); const o = __sevgi.interiors.toWorld('home', { x: 0, y: 0, z: 0 }); const f = ([x, y, z]) => ({ x: x - o.x, y, z: z - o.z }); __sevgi.homeLife.debugView(f(p), f(l)); }, [h, p, l]); await P.waitForTimeout(900); await shot(n); };
     const [x, z, , nz] = d;
-    for (const [t, h] of [['kun', 13], ['shom', 18.6], ['tun', 22]]) await kam(`fasad-${t}`, h, [x + 6, 7, z + nz * 26], [x - 10, 15, z]);
-    await kam('kirish', 13, [x + 3.4, 2.2, z + nz * 9], [x - 1, 2.6, z]);
+    for (const [t, h] of [['kun', 13], ['shom', 18.6], ['tun', 22]]) await kam(`fasad-${t}`, h, [x + 9, 23, z + nz * 40], [x - 8, 15, z]);
+    await kam('kirish', 13, [x + 2.6, 2, z + nz * 5.6], [x - 0.8, 2.2, z]);
+    await kam('svetofor', 13, [x - 36, 3.2, z + nz * 9], [x - 43, 3, z + nz * 13]);
     const turlar = await P.evaluate(() => __sevgi.world.city.uylar || []);
-    for (const [i, u] of turlar.slice(0, 3).entries()) await kam(`tur-${i}`, 13, [u.x + u.w * 0.3, u.y0 + 9, u.z + u.nz * (u.d / 2 + 24)], [u.x - 2, u.y0 + 9, u.z]);
+    for (const [i, u] of [0, 1, 2].map((t) => turlar.find((u) => u.tur === t && u.y0 > 4 && Math.abs(u.x) > 60)).filter(Boolean).entries()) await kam(`tur-${i}`, 13, [u.x + 7, u.y0 + 11, u.z + u.nz * (u.d / 2 + 13)], [u.x - 1, u.y0 + 9, u.z]);
   }
   const m = await P.evaluate(async () => { let n = 0; const t = performance.now(); do { await new Promise(requestAnimationFrame); n++; } while (performance.now() - t < 1500); return { fps: Math.round(n / ((performance.now() - t) / 1000)), calls: __sevgi.renderer.info.render.calls, tri: __sevgi.renderer.info.render.triangles }; });
   console.log(m, P.errors);
