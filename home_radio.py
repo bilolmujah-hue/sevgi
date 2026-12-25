@@ -1,4 +1,6 @@
-"""Private, per-home radio. No static mount. Audio is streamed only via authenticated endpoints."""
+"""Private, per-home radio. No static mount. Audio is streamed only via authenticated endpoints.
+
+Saqlash: SEVGI_RADIO_DIR berilsa loyihadan tashqaridagi papka (SQLite), aks holda PostgreSQL."""
 from contextlib import closing, contextmanager
 import os
 from pathlib import Path
@@ -7,7 +9,11 @@ import secrets
 import sqlite3
 import time
 
+from starlette.concurrency import run_in_threadpool
+
 LIMIT = 15 * 1024 * 1024
+HOME_LIMIT = 100 * 1024 * 1024  # bitta uyning hamma qo'shiqlari
+MAX_SONGS = 20
 MIME = {'mp3': 'audio/mpeg', 'm4a': 'audio/mp4', 'ogg': 'audio/ogg'}
 BUILTIN = ('0', '1', '2')
 
@@ -85,6 +91,42 @@ def db():
         yield con
 
 
+def check_space(count, used, size):
+    """Yangi qo'shiq uyga sig'adimi (ikkala saqlash usuli uchun bir xil qoida)"""
+    if count>=MAX_SONGS:
+        raise ValueError('Uyda 20 ta qo‘shiq bor')
+    if used+size>HOME_LIMIT:
+        raise ValueError('Uydagi qo‘shiqlar jami 100 MB dan oshmasin. Avval keraksizini o‘chiring')
+
+
+def step(owner, songs, row, action, uid, now):
+    """Radio mantig'i, saqlash usuliga bog'liq emas. Qaytaradi: (holat, o'chiriladigan uid yoki None)"""
+    ids=[*BUILTIN,*(s['uid'] for s in songs)]
+    current,playing,offset,stamp=(row['uid'],bool(row['playing']),row['offset'],row['stamp']) if row else ('0',False,0,0)
+    removed=None
+    if action=='remove':
+        if uid not in ids[3:]:
+            raise ValueError('Qo‘shiq topilmadi')
+        removed=uid
+        songs=[s for s in songs if s['uid']!=uid]
+        if current==uid:
+            current,playing,offset,stamp='0',False,0,now
+    elif action=='next':
+        current,playing,offset,stamp=ids[(ids.index(current)+1)%len(ids)],True,0,now
+    elif action=='play':
+        if uid not in ids:
+            raise ValueError('Qo‘shiq topilmadi')
+        current,playing,offset,stamp=uid,True,0,now
+    elif action=='pause' and playing:
+        offset,playing,stamp=offset+max(0,now-stamp),False,now
+    elif action=='resume' and not playing:
+        playing,stamp=True,now
+    elif action not in ('state','resume','pause'):
+        raise ValueError('Noma’lum boshqaruv')
+    return dict(songs=songs,uid=current,playing=playing,offset=offset,stamp=stamp,now=now,owner=owner),removed
+
+
+# ---------------------------------------------------------------- lokal papka (SQLite)
 def add(owner,name,data,seed=False):
     if seed and name.lower().endswith('.mp3') and _m4a(data):
         name = name[:-4]+'.m4a'
@@ -98,8 +140,7 @@ def add(owner,name,data,seed=False):
     with db() as con:
         if seed and con.execute('SELECT 1 FROM songs WHERE owner=? AND title=?',(owner,title)).fetchone():
             return
-        if con.execute('SELECT count(*) FROM songs WHERE owner=?',(owner,)).fetchone()[0]>=20:
-            raise ValueError('Uyda 20 ta qo‘shiq bor')
+        check_space(*con.execute('SELECT count(*),coalesce(sum(length(data)),0) FROM songs WHERE owner=?',(owner,)).fetchone(),len(data))
         uid=secrets.token_hex(16)
         con.execute('INSERT INTO songs VALUES(?,?,?,?,?)',(owner,uid,title,mime,data))
         return uid
@@ -112,31 +153,36 @@ def read(owner,uid):
 
 def control(owner,action='state',uid=None):
     with db() as con:
-        now=time.time()
         songs=[dict(r) for r in con.execute('SELECT uid,title FROM songs WHERE owner=? ORDER BY rowid',(owner,))]
-        ids=[*BUILTIN,*(s['uid'] for s in songs)]
-        r=con.execute('SELECT * FROM player WHERE owner=?',(owner,)).fetchone()
-        current,playing,offset,stamp=(r['uid'],bool(r['playing']),r['offset'],r['stamp']) if r else ('0',False,0,0)
-        if action=='remove':
-            if uid not in ids[3:]:
-                raise ValueError('Qo‘shiq topilmadi')
-            con.execute('DELETE FROM songs WHERE uid=? AND owner=?',(uid,owner))
-            songs=[s for s in songs if s['uid']!=uid]
-            if current==uid:
-                current,playing,offset,stamp='0',False,0,now
-        elif action=='next':
-            current,playing,offset,stamp=ids[(ids.index(current)+1)%len(ids)],True,0,now
-        elif action=='play':
-            if uid not in ids:
-                raise ValueError('Qo‘shiq topilmadi')
-            current,playing,offset,stamp=uid,True,0,now
-        elif action=='pause' and playing:
-            offset,playing,stamp=offset+max(0,now-stamp),False,now
-        elif action=='resume' and not playing:
-            playing,stamp=True,now
-        elif action not in ('state','resume','pause'):
-            raise ValueError('Noma’lum boshqaruv')
+        row=con.execute('SELECT * FROM player WHERE owner=?',(owner,)).fetchone()
+        state,removed=step(owner,songs,row,action,uid,time.time())
+        if removed:
+            con.execute('DELETE FROM songs WHERE uid=? AND owner=?',(removed,owner))
         if action!='state':
-            con.execute('INSERT OR REPLACE INTO player VALUES(?,?,?,?,?)',(owner,current,playing,offset,stamp))
-        return dict(songs=songs,uid=current,playing=playing,offset=offset,stamp=stamp,now=now,owner=owner)
+            con.execute('INSERT OR REPLACE INTO player VALUES(?,?,?,?,?)',(owner,state['uid'],state['playing'],state['offset'],state['stamp']))
+        return state
 
+
+# ---------------------------------------------------------------- saqlash joyini tanlash
+# SEVGI_RADIO_DIR berilsa lokal papka, aks holda PostgreSQL (database.Database.radio_*).
+def use_folder():
+    return bool(os.environ.get('SEVGI_RADIO_DIR'))
+
+
+async def home_control(store,owner,action='state',uid=None):
+    if use_folder():
+        return await run_in_threadpool(control,owner,action,uid)
+    return await store.radio_control(owner,action,uid)
+
+
+async def home_add(store,owner,name,data):
+    if use_folder():
+        return await run_in_threadpool(add,owner,name,data)
+    title,mime=await run_in_threadpool(validate,name,data)
+    return await store.radio_add(owner,title,mime,data)
+
+
+async def home_read(store,owner,uid):
+    if use_folder():
+        return await run_in_threadpool(read,owner,uid)
+    return await store.radio_read(owner,uid)

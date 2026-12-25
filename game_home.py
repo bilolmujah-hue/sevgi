@@ -11,10 +11,8 @@ Qoidalar (GAME_SPEC 3.4): hamma narx, mukofot va ruxsat serverda.
 """
 
 import base64
-import os
 import home_radio as radio
 from fastapi import Request, Response
-from starlette.concurrency import run_in_threadpool
 import json
 from home_layout import blocks_path
 import secrets
@@ -703,20 +701,18 @@ async def _radio_owner(authorization, room, home_id):
     home, owner, _ = await _host_home(me, room)
     if home["id"] != home_id:
         raise HTTPException(403, "Boshqa xonadon")
-    if not os.environ.get('SEVGI_RADIO_DIR'):
-        raise HTTPException(503, "Radio papkasi sozlanmagan")
     return me, owner
 
 
 async def _radio_call(fn, *args):
     try:
-        return await run_in_threadpool(fn, *args)
+        return await fn(_db(), *args)
     except ValueError as e:
         raise HTTPException(400, str(e))
 
 
 async def _radio_notify(me, owner, room, action='state', uid=None):
-    state = await _radio_call(radio.control, owner, action, uid)
+    state = await _radio_call(radio.home_control, owner, action, uid)
     await _notify_partner(me, room, {"t":"home", "ev":"radio"})
     return state
 
@@ -724,7 +720,7 @@ async def _radio_notify(me, owner, room, action='state', uid=None):
 @router.get("/home/radio")
 async def radio_get(home_id:int, room:str='', authorization:Optional[str]=Header(None)):
     _, owner = await _radio_owner(authorization, room, home_id)
-    return await _radio_call(radio.control, owner)
+    return await _radio_call(radio.home_control, owner)
 
 
 @router.post("/home/radio")
@@ -743,14 +739,14 @@ async def radio_add(request:Request, home_id:int, name:str, room:str='', authori
         if len(data)+len(chunk)>radio.LIMIT:
             raise HTTPException(413, "15 MB chegara")
         data.extend(chunk)
-    await _radio_call(radio.add,owner,name[:256],bytes(data))
+    await _radio_call(radio.home_add,owner,name[:256],bytes(data))
     return await _radio_notify(me,owner,room)
 
 
 @router.get("/home/radio/file")
 async def radio_file(home_id:int, uid:str, room:str='', authorization:Optional[str]=Header(None)):
     _,owner = await _radio_owner(authorization,room,home_id)
-    song = await _radio_call(radio.read,owner,uid)
+    song = await _radio_call(radio.home_read,owner,uid)
     if not song:
         raise HTTPException(404, "Qo‘shiq topilmadi")
     return Response(song['data'], media_type=song['mime'],

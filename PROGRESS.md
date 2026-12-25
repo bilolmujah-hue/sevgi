@@ -264,3 +264,7 @@ Yangi funksiya yo'q, bor narsaning sifati oshirildi. Oldin/keyin juft kadrlar: `
 - Ko'cha 1080p (`tests/sim/a7_fps.mjs`): Yuqori RTX 3050 Ti 81–112; Yuqori AMD ichki grafika 49–66, lekin avtomatik moslashuv bilan (kadr o'lchami 0.65–0.75); Past AMD 56–69.
 
 Qolgan: qizning labi va burni ostidagi ingichka oq chiziq; yurishdagi engashish videoda ko'rilmagan; "bordyur" sinovida bir marta o'yinchi sakragan, 9 urinishda takrorlanmadi, sababi aniqlanmagan (surilish cheklandi). Telefon, ikki kishi, 4K va Ultra sinalmagan.
+
+### A8 · Railway radiosi (Claude, 2026-12-25)
+`SEVGI_RADIO_DIR` berilmasa qo'shiq va holat PostgreSQL'da: yangi `home_radio_songs`, `home_radio_state` jadvallari (`IF NOT EXISTS`, eski jadvallarga tegilmaydi). Fayl faqat `/api/game/home/radio/file` orqali. Uyga 20 qo'shiq va jami 100 MB, ikkala usulda. Lokal papka avvalgidek.
+Test: `tests/test_radio_postgres.py` haqiqiy PostgreSQL'da (`SEVGI_TEST_PG` berilsa; lokal bazada o'tdi). Railway'ning o'zida sinalmagan. Chegara har uyga alohida: umumiy baza hajmi cheklanmagan.

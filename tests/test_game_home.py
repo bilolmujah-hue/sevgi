@@ -85,6 +85,44 @@ class HomeTests(unittest.TestCase):
             self.assertEqual(self.c.get(path,headers=self.h(42)).status_code,403)
             self.assertEqual(self.c.get(path,headers=self.h(43)).status_code,403)
 
+    def test_radio_without_folder_uses_database(self):
+        from unittest.mock import patch
+        room = self.active_room()
+        hm = self.home(42, room)["home"]
+        q = f"home_id={hm['id']}&room={room}"
+        path, file = f"/api/game/home/radio?{q}", f"/api/game/home/radio/file?{q}"
+        # haqiqiy MP3 freymlari (128 kbit/s, 44.1 kHz): tekshiruv ham ishlaydi
+        song = (b"\xff\xfb\x90\x00" + bytes(413)) * 4
+        env = {k: v for k, v in os.environ.items() if k != "SEVGI_RADIO_DIR"}
+        for extra in ({}, {"SEVGI_RADIO_DIR": ""}):
+            with patch.dict(os.environ, {**env, **extra}, clear=True):
+                self.assertEqual(self.c.get(path, headers=self.h(42)).status_code, 200)
+        with patch.dict(os.environ, env, clear=True):
+            r = self.c.post(file + "&name=qoshiq.mp3", content=song, headers=self.h(43))
+            self.assertEqual(r.status_code, 200, r.text)
+            uid = r.json()["songs"][0]["uid"]
+            self.assertEqual(r.json()["songs"][0]["title"], "qoshiq")
+            self.assertEqual(len(self.fake.radio_songs), 1)
+            for uid_ in (42, 43):
+                got = self.c.get(file + "&uid=" + uid, headers=self.h(uid_))
+                self.assertEqual((got.status_code, got.content, got.headers["content-type"]), (200, song, "audio/mpeg"))
+                self.assertEqual(got.headers["cache-control"], "private, no-store")
+            self.assertEqual(self.c.get(file + "&uid=" + uid).status_code, 401)
+            self.assertEqual(self.c.get(file + "&uid=" + uid, headers=self.h(44)).status_code, 403)
+            # begona o'z uyi orqali ham birovning qo'shig'ini ololmaydi
+            begona = self.home(44)["home"]["id"]
+            self.assertEqual(self.c.get(f"/api/game/home/radio/file?home_id={begona}&uid={uid}", headers=self.h(44)).status_code, 404)
+            self.assertEqual(self.c.post(file + "&name=a.mp3", content=b"invalid", headers=self.h(43)).status_code, 400)
+            with patch("home_radio.HOME_LIMIT", len(song) * 2 - 1):
+                r = self.c.post(file + "&name=b.mp3", content=song, headers=self.h(42))
+                self.assertEqual(r.status_code, 400)
+                self.assertIn("100 MB", r.json()["detail"])
+            self.assertEqual(self.c.post(path + "&action=play&uid=" + uid, headers=self.h(43)).json()["uid"], uid)
+            self.assertTrue(self.c.get(path, headers=self.h(42)).json()["playing"])
+            self.assertEqual(self.c.post(path + "&action=remove&uid=" + uid, headers=self.h(43)).status_code, 403)
+            r = self.c.post(path + "&action=remove&uid=" + uid, headers=self.h(42)).json()
+            self.assertEqual((r["songs"], r["uid"], r["playing"]), ([], "0", False))
+
     def test_starter_home_free_and_once(self):
         j = self.home(42)
         self.assertTrue(j["home"]["mine"])

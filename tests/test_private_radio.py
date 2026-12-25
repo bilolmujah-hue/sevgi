@@ -45,6 +45,16 @@ class RadioTest(unittest.TestCase):
         self.assertFalse(radio.control(42,'remove',keys[0])['playing'])
         self.assertIsNone(radio.read(42,keys[0]))
 
+    def test_home_total_limit(self):
+        with patch('home_radio.validate',return_value=('test','audio/mpeg')),patch('home_radio.HOME_LIMIT',10):
+            first=radio.add(42,'a.mp3',b'123456')
+            radio.add(42,'b.mp3',b'1234')  # aynan chegara
+            with self.assertRaisesRegex(ValueError,'100 MB'):
+                radio.add(42,'c.mp3',b'1')
+            radio.add(43,'c.mp3',b'1')  # boshqa uyga ta'sir qilmaydi
+            radio.control(42,'remove',first)
+            radio.add(42,'c.mp3',b'1')
+
     @unittest.skipUnless(os.getenv('SEVGI_A5_IMPORT'),'A5 manbasi berilmagan')
     def test_private_files(self):
         files=list(Path(os.environ['SEVGI_A5_IMPORT']).glob('*.mp3'))

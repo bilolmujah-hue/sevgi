@@ -1,9 +1,12 @@
 """Testlar va lokal dev server uchun xotiradagi soxta baza (database.Database bilan bir xil metodlar)."""
 
 import json
+import secrets
+import time
 from datetime import datetime, timedelta
 
 import database
+import home_radio
 
 
 class FakeDB:
@@ -18,6 +21,8 @@ class FakeDB:
         self.jobs = []
         self.properties = []
         self.vehicles = []
+        self.radio_songs = []
+        self.radio_state = {}
 
     # ---- foydalanuvchi / o'yinchi
     async def get_user(self, chat_id):
@@ -214,3 +219,22 @@ class FakeDB:
     async def jobs_done_since(self, chat_id, seconds):
         lim = datetime.now() - timedelta(seconds=seconds)
         return sum(1 for j in self.jobs if j["chat_id"] == chat_id and j["status"] == "done" and j["finished_at"] > lim)
+
+    # ---- uy radiosi (qoidalar home_radio.py da, bu yerda faqat xotira)
+    async def radio_control(self, owner, action="state", uid=None):
+        mine = [s for s in self.radio_songs if s["owner"] == owner]
+        state, removed = home_radio.step(owner, [{"uid": s["uid"], "title": s["title"]} for s in mine], self.radio_state.get(owner), action, uid, time.time())
+        self.radio_songs = [s for s in self.radio_songs if s["uid"] != removed]
+        if action != "state":
+            self.radio_state[owner] = state
+        return state
+
+    async def radio_add(self, owner, title, mime, data):
+        mine = [s for s in self.radio_songs if s["owner"] == owner]
+        home_radio.check_space(len(mine), sum(len(s["data"]) for s in mine), len(data))
+        uid = secrets.token_hex(16)
+        self.radio_songs.append({"owner": owner, "uid": uid, "title": title, "mime": mime, "data": data})
+        return uid
+
+    async def radio_read(self, owner, uid):
+        return next((s for s in self.radio_songs if s["owner"] == owner and s["uid"] == uid), None)

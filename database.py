@@ -4,6 +4,8 @@ asyncpg orqali
 """
 
 import json
+import secrets
+import time
 
 import asyncpg
 from datetime import datetime
@@ -241,6 +243,29 @@ SQL_HOME = [
     "ALTER TABLE properties ADD COLUMN IF NOT EXISTS pantry_json JSONB",
 ]
 
+# Uy radiosi: qo'shiq fayllari va umumiy holat. SEVGI_RADIO_DIR berilmaganda ishlatiladi (home_radio.py).
+# Fayl faqat himoyalangan /api/game/home/radio/file orqali beriladi.
+SQL_HOME_RADIO = [
+    """CREATE TABLE IF NOT EXISTS home_radio_songs (
+        id BIGSERIAL PRIMARY KEY,
+        owner_chat_id BIGINT NOT NULL,
+        uid TEXT NOT NULL UNIQUE,
+        title TEXT NOT NULL,
+        mime TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        data BYTEA NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT NOW()
+    )""",
+    "CREATE INDEX IF NOT EXISTS home_radio_songs_owner_idx ON home_radio_songs (owner_chat_id, id)",
+    """CREATE TABLE IF NOT EXISTS home_radio_state (
+        owner_chat_id BIGINT PRIMARY KEY,
+        uid TEXT NOT NULL,
+        playing BOOLEAN NOT NULL,
+        start_offset DOUBLE PRECISION NOT NULL,
+        stamp DOUBLE PRECISION NOT NULL
+    )""",
+]
+
 SQL_CREATE_TRANSACTIONS = """
 CREATE TABLE IF NOT EXISTS transactions (
     id SERIAL PRIMARY KEY,
@@ -342,7 +367,7 @@ class Database:
             await conn.execute(SQL_CREATE_JOBS_LOG)
             await conn.execute(SQL_CREATE_PROPERTIES)
             await conn.execute(SQL_CREATE_VEHICLES)
-            for q in SQL_HOME:
+            for q in SQL_HOME + SQL_HOME_RADIO:
                 await conn.execute(q)
 
             alters = [
@@ -978,6 +1003,46 @@ class Database:
                 balance = await conn.fetchval("SELECT money FROM players WHERE chat_id=$1", user)
             await conn.execute("UPDATE properties SET pantry_json=$2::jsonb WHERE id=$1", prop_id, json.dumps(state))
             return state, balance
+
+    # ---- uy radiosi (home_radio.py)
+    async def _radio_lock(self, conn, owner):
+        # bir uyda ikki so'rov bir vaqtda kelsa ham chegara va holat buzilmaydi
+        await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", f"radio:{owner}")
+
+    async def radio_control(self, owner, action="state", uid=None):
+        from home_radio import step
+        async with self.pool.acquire() as conn, conn.transaction():
+            if action != "state":
+                await self._radio_lock(conn, owner)
+            songs = [dict(r) for r in await conn.fetch("SELECT uid, title FROM home_radio_songs WHERE owner_chat_id = $1 ORDER BY id", owner)]
+            row = await conn.fetchrow("SELECT uid, playing, start_offset AS \"offset\", stamp FROM home_radio_state WHERE owner_chat_id = $1", owner)
+            state, removed = step(owner, songs, row, action, uid, time.time())
+            if removed:
+                await conn.execute("DELETE FROM home_radio_songs WHERE owner_chat_id = $1 AND uid = $2", owner, removed)
+            if action != "state":
+                await conn.execute(
+                    """INSERT INTO home_radio_state (owner_chat_id, uid, playing, start_offset, stamp) VALUES ($1, $2, $3, $4, $5)
+                       ON CONFLICT (owner_chat_id) DO UPDATE SET uid = $2, playing = $3, start_offset = $4, stamp = $5""",
+                    owner, state["uid"], state["playing"], state["offset"], state["stamp"],
+                )
+            return state
+
+    async def radio_add(self, owner, title, mime, data):
+        from home_radio import check_space
+        async with self.pool.acquire() as conn, conn.transaction():
+            await self._radio_lock(conn, owner)
+            r = await conn.fetchrow("SELECT count(*) AS n, coalesce(sum(size), 0) AS used FROM home_radio_songs WHERE owner_chat_id = $1", owner)
+            check_space(r["n"], r["used"], len(data))
+            uid = secrets.token_hex(16)
+            await conn.execute(
+                "INSERT INTO home_radio_songs (owner_chat_id, uid, title, mime, size, data) VALUES ($1, $2, $3, $4, $5, $6)",
+                owner, uid, title, mime, len(data), data,
+            )
+            return uid
+
+    async def radio_read(self, owner, uid):
+        async with self.pool.acquire() as conn:
+            return await conn.fetchrow("SELECT mime, data FROM home_radio_songs WHERE owner_chat_id = $1 AND uid = $2", owner, uid)
 
     async def save_photos(self, prop_id, photos):
         async with self.pool.acquire() as conn:

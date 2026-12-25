@@ -359,6 +359,8 @@ async def admin_delete_user(user_id: int, admin=Depends(get_admin_user)):
         await conn.execute("DELETE FROM group_members WHERE chat_id = $1", user_id)
         await conn.execute("DELETE FROM reactions WHERE chat_id = $1", user_id)
         await conn.execute("DELETE FROM messages WHERE from_chat = $1 OR to_chat = $1", user_id)
+        await conn.execute("DELETE FROM home_radio_songs WHERE owner_chat_id = $1", user_id)
+        await conn.execute("DELETE FROM home_radio_state WHERE owner_chat_id = $1", user_id)
         await conn.execute("DELETE FROM users WHERE chat_id = $1", user_id)
     
     await db.log_admin_action(admin['chat_id'], f"delete_user", f"chat_id: {user_id}")
