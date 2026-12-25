@@ -39,6 +39,9 @@ void main() {
     c = mix(c, bc, bul * 0.7);
   }
   gl_FragColor = vec4(c, 1.0);
+  // Past rejimda kadr to'g'ridan ekranga chiziladi: busiz osmon chiziqli rangda (to'q qizil) chiqardi
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
 }`;
 
 /** Yumshoq dumaloq nur nuqtasi */
@@ -58,7 +61,7 @@ function yulduzcha() {
 export function createCityView(scene, { center, floorY, quality }) {
   const group = new THREE.Group();
   scene.add(group);
-  const updateYard=courtyard(group);
+  const updateYard=courtyard(group,quality);
   const cx = center.x;
   const cz = center.z;
 
@@ -81,9 +84,10 @@ export function createCityView(scene, { center, floorY, quality }) {
   const gc = document.createElement('canvas');
   gc.width = gc.height = 256;
   const g = gc.getContext('2d');
-  g.fillStyle = '#3f4a36';
+  g.fillStyle = '#5d7048';
   g.fillRect(0, 0, 256, 256);
-  g.fillStyle = '#2a2c2e';
+  for (let i = 0; i < 900; i++) { g.fillStyle = i % 2 ? 'rgba(40,62,30,.22)' : 'rgba(150,160,100,.14)'; g.fillRect(Math.random() * 256, Math.random() * 256, 5, 4); }
+  g.fillStyle = '#5a5d60';
   g.fillRect(0, 108, 256, 40);
   g.fillRect(108, 0, 40, 256);
   g.fillStyle = '#d8d8c8';
@@ -91,7 +95,7 @@ export function createCityView(scene, { center, floorY, quality }) {
     g.fillRect(i, 127, 12, 2);
     g.fillRect(127, i, 2, 12);
   }
-  g.fillStyle = '#4f6b3e';
+  g.fillStyle = '#6d8850';
   g.fillRect(20, 20, 70, 70);
   g.fillRect(166, 166, 70, 70);
   const gt = new THREE.CanvasTexture(gc);
@@ -99,7 +103,7 @@ export function createCityView(scene, { center, floorY, quality }) {
   gt.wrapS = gt.wrapT = THREE.RepeatWrapping;
   gt.repeat.set(30, 30);
   gt.anisotropy = 8;
-  const groundMat = new THREE.MeshStandardMaterial({ map: gt, roughness: 0.95 });
+  const groundMat = new THREE.MeshBasicMaterial({ map: gt }); // hovli bilan bir xil yoritiladi
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800), groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(cx, -0.24, cz);
@@ -259,6 +263,7 @@ export function createCityView(scene, { center, floorY, quality }) {
   scene.fog = fog;
 
   const viewSun = new THREE.Vector3();
+  const yorug = new THREE.Color(), KUN = new THREE.Color(0.8, 0.8, 0.76), TUN = new THREE.Color(0.09, 0.11, 0.16), SOVUQ = new THREE.Color(0.42, 0.6, 0.86);
   return {
     group,
     /** tod.state bo'yicha (har kadr arzon) */
@@ -275,12 +280,12 @@ export function createCityView(scene, { center, floorY, quality }) {
       hills.material.fog=false;
       bMat.emissiveIntensity = Math.pow(s.night, 1.3) * 1.5;
       for (const [m, k] of rl) m.emissiveIntensity = s.night * k;
-      tMat.color.copy(s.hemiSky).lerp(s.sunColor, 0.4).multiplyScalar(0.35 + (1 - s.night) * 1.6);
-      bMat.color.copy(s.hemiSky).lerp(s.sunColor, 0.5).multiplyScalar(0.5 + (1 - s.night) * 0.6);
-      groundMat.color.setScalar(0.35 + (1 - s.night) * 0.65);
+      tMat.color.copy(s.hemiSky).lerp(s.sunColor, 0.4 - 0.32 * Math.min(1, s.dusk)).multiplyScalar(0.35 + (1 - s.night) * 1.6);
+      // interyer nurlari iliq: shom va tunda ularni sovuq rang bilan muvozanatlaymiz (g'isht-qizil bo'lmasin)
+      bMat.color.setRGB(0.92, 0.9, 0.86).lerp(SOVUQ, Math.min(1, s.dusk + s.night)).multiplyScalar(1 - 0.35 * s.night);
+      groundMat.color.copy(yorug.lerpColors(KUN, TUN, s.night)).lerp(s.sunColor, 0.25 * s.dusk * (1 - s.night)).multiplyScalar(1 - 0.35 * s.dusk * (1 - s.night));
       lightsMat.opacity = s.night;
-      updateYard(s.night);
-      groundMat.emissive.setScalar(.043*s.night);
+      updateYard(s);
       tMat.emissive.setRGB(.013*s.night,.029*s.night,.022*s.night);
     },
     /** Balkondan quyosh tomonga (kamera shu yerga buriladi) */
