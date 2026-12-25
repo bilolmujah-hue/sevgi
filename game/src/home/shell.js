@@ -1,3 +1,4 @@
+import { bathroom } from './bathroom.js';
 import { yotganYopinchiq } from './yopinchiq.js';
 import * as THREE from 'three';
 import { instance } from './assets.js';
@@ -107,7 +108,7 @@ export function buildShell(scene, b, m, ay, quality) {
 
   // ---------------- xonalar
   // dahliz: g'arbiy devor podyezd devori bilan bir joyda (skip), ichkaridan qoplama
-  b.room(6, 9, -5, -1, { ...R, floor: m.parquet, wall: m.wall, skip: ['w', 'e'], holes: [{ side: 's', at: 1.5, w: 0.9, h: 2.15 }, { side: 'n', at: 1.5, w: 0.8, h: 2.15 }], floorUV: 1.6 });
+  b.room(6, 9, -5, -1, { ...R, floor: m.parquet, wall: m.wall, skip: ['w', 'e'], holes: [{ side: 's', at: 1.5, w: 1.04, h: 2.15 }, { side: 'n', at: 1.5, w: 1.04, h: 2.15 }], floorUV: 1.6 });
   lining(b, m.wall, 6.07, ay, -5, -1, [[-3, 1.0, 2.15]]);
   // dahliz ↔ mehmonxona: arka (x = 9)
   b.box(m.wall, 9, ay, -4.6, 0.16, H, 0.8, { solid: true, uv: 2.5 });
@@ -410,25 +411,7 @@ export function buildShell(scene, b, m, ay, quality) {
   // ko'zgu: yotoqxonada (g'arbiy devor) va hammomda
   const mirrorBed = { x: 6.1, z: -6.7, y: ay + 0.35, yaw: Math.PI / 2 };
   place('ornate_mirror_01', mirrorBed.x, mirrorBed.y + 1.35 * 0.41 * 2.2 / 2 + 0.5, mirrorBed.z, mirrorBed.yaw, 2.2);
-  // hammom: dush kabinasi, rakovina, unitaz, ko'zgu
-  const shower = { x: 6.6, z: 1.45 };
-  b.box(m.cabinetWhite, shower.x, ay, shower.z, 1.0, 0.08, 0.95, { solid: false });
-  b.solid(shower.x + 0.5, ay, shower.z, 0.04, 2.0, 0.95);
-  b.box(m.steel, shower.x, ay + 2.05, shower.z, 0.2, 0.02, 0.2);
-  b.box(m.steel, 6.12, ay + 1.2, shower.z, 0.03, 0.9, 0.03);
-  const sGlass = new THREE.Mesh(new THREE.BoxGeometry(0.012, 2.0, 0.95), m.glass);
-  sGlass.position.set(shower.x + 0.5, ay + 1.0, shower.z);
-  sGlass.renderOrder = 2;
-  group.add(sGlass);
-  b.box(m.cabinetWhite, 8.7, ay, 0.4, 0.5, 0.8, 0.9, { solid: true });
-  b.box(m.marble, 8.7, ay + 0.8, 0.4, 0.55, 0.04, 0.95);
-  b.box(m.steel, 8.85, ay + 0.84, 0.4, 0.02, 0.22, 0.02);
-  b.box(m.cabinetWhite, 7.9, ay, -0.6, 0.42, 0.42, 0.6, { solid: true });
-  const mirrorBath = { x: 8.94, z: 0.4, y: ay + 1.2, yaw: -Math.PI / 2 };
-  place('ornate_mirror_01', mirrorBath.x, mirrorBath.y + 0.3, mirrorBath.z, mirrorBath.yaw, 1.3);
-  // dahliz: kiyim ilgich, poyabzal javoni
-  b.box(m.kitchenWood, 7.0, ay, -1.25, 1.1, 0.5, 0.35, { solid: true });
-  b.box(m.steel, 7.0, ay + 1.7, -1.1, 0.9, 0.04, 0.04);
+  const { shower, mirrorBath } = bathroom(b, m, Y, ay);
 
   for (const [nom, g] of Y.tayyor()) {
     const o = new THREE.Mesh(g, bm[nom] || bm.temir);

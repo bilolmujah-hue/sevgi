@@ -110,6 +110,16 @@ class HomeTests(unittest.TestCase):
         stranger = self.c.post("/api/game/home/layout", headers=self.h(44), json={"home_id": hm["id"], "items": []})
         self.assertEqual(stranger.status_code, 403)
 
+    def test_door_clearance_even_when_rotated(self):
+        hm = self.home(42)["home"]
+        plant = next(it for it in hm["items"] if it["kind"] == "plant")
+        for x, z in [(6.89, -1.42), (7.5, -5.8), (6.6, -3), (17.4, -3.15), (16, -4.4)]:
+            data = {"home_id": hm["id"], "items": [{"id": plant["id"], "x": x, "z": z, "r": 1}]}
+            r = self.c.post("/api/game/home/layout", headers=self.h(42), json=data)
+            self.assertEqual(r.status_code, 400, r.text)
+            self.assertIn("eshik", r.json()["detail"])
+        self.assertEqual(self.home(42)["home"]["items"], hm["items"])
+
     def test_buy_and_sell_furniture(self):
         hm = self.home(42)["home"]
         m0 = self.fake.players[42]["money"]

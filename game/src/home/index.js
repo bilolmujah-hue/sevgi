@@ -158,7 +158,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     const panels = [];
     const bot = ay + h0, h = TOP - bot, w = W.w;
     const pivot = new THREE.Group();
-    pivot.position.set(W.x + ish * 0.24, bot + h / 2, W.z);
+    pivot.position.set(W.x + ish * 0.46, bot + h / 2, W.z);
     pivot.rotation.y = -Math.PI / 2;
     content.add(pivot);
     for (const side of [-1, 1]) {
@@ -175,7 +175,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
       pivot.add(t);
     }
     const rod = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, w + 0.7), m.karniz);
-    rod.position.set(W.x + ish * 0.22, TOP + 0.01, W.z);
+    rod.position.set(W.x + ish * 0.46, TOP + 0.01, W.z);
     content.add(rod);
     curtains[key] = { panels, t: 0 };
   };
@@ -317,7 +317,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     if (near(p.x, p.z, A.fridge.x - 0.2, A.fridge.z + 0.95, 1.0)) out.push({ id: 'fridge', label: state.cooking ? '🍳 Ovqat pishmoqda…' : '🧊 Muzlatgich: ovqat pishirish', run: () => !state.cooking && actions.cook?.() });
     if (near(p.x, p.z, A.stove.x, A.stove.z + 0.8, 0.9) && state.cooking && state.cooking.by === actions.myId?.()) out.push({ id: 'stove', label: '🍳 Plitaga qaytish', run: () => actions.resumeCook?.() });
     if (near(p.x, p.z, A.kettle.x, A.kettle.z + 0.8, 0.8)) out.push({ id: 'kettle', label: state.tea > 0 ? `🍵 Choy tayyor (${state.tea} piyola)` : '🍵 Choy damlash', run: () => state.tea <= 0 && actions.tea?.() });
-    if (near(p.x, p.z, A.shower.x + 0.9, A.shower.z - 0.2, 0.9) || near(p.x, p.z, A.shower.x, A.shower.z, 0.6)) out.push({ id: 'shower', label: state.shower ? '🚿 Dush band' : '🚿 Dush qabul qilish', run: () => !state.shower && actions.shower?.() });
+    if (near(p.x, p.z, A.shower.x, A.shower.z - 0.7, 0.68) || near(p.x, p.z, A.shower.x, A.shower.z, 0.6)) out.push({ id: 'shower', label: state.shower ? '🚿 Dush band' : '🚿 Dush qabul qilish', run: () => !state.shower && actions.shower?.() });
     if (room === 'balcony') out.push({ id: 'sunset', label: actions.isSunsetTime?.() ? '🌇 Quyosh botishini tomosha qilish' : '🏙 Shahar manzarasini tomosha qilish', run: () => actions.sunset?.() });
     if (room === 'living' && actions.canDecor?.() && near(p.x, p.z, 13, -0.6, 1.5)) out.push({ id: 'decor', label: '🛋 Uyni bezash', run: () => actions.decor?.() });
     return out;

@@ -146,7 +146,8 @@ export function homeMaterials(quality) {
   mats.marble.map = marmarTex();
   mats.plitkaBalkon.map = koshinTex();
   mats.plitkaBalkon.color.set('#ffffff');
-  set('plastered_wall_04', mats.wall, { repeat: 0.8, color: '#fbeedb', yorug: 2.9, normalScale: 0.25, aoIntensity: 0.3 });
+  // Oqartirilgan suvoq. Eski albedo tasviridagi iflos dog'lar ko'rinmaydi.
+  mats.wall.color.set('#f6efe5');
   set('plastered_wall_04', mats.wallAccent, { repeat: 0.8, color: '#a9c1b3', normalScale: 0.6 });
   set('velour_velvet', mats.velvet, { repeat: 2, color: '#6f93a8' });
   set('rough_linen', mats.linen, { repeat: 2, color: '#ffffff' });

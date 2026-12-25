@@ -43,3 +43,10 @@ game/assets-src/rb/
 game/assets-src/juft/
 game/assets-src/kocha/
 game/assets-src/mashina/
+
+# Mahalliy sinov va uy radiosi
+.local/
+private-radio/
+*.mp3
+*.m4a
+*.ogg

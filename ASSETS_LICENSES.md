@@ -142,3 +142,8 @@ SOFTWARE.
 | Juftlik kiyimi, soch relyefi, mato plitkalari | o'zimiz qurgan, A5 rasmlari asosida |
 
 A5 rasmlarining asl muallifi/litsenziyasi noma'lum (foydalanuvchi bergan).
+
+## A6 (2026-12-25)
+
+Hammom jihozlari, ilgich va javon — loyiha uchun yozilgan protsedural Three.js geometriyasi
+(`game/src/home/bathroom.js`). Materiallar mavjud uy to'plamidan. Tashqi model qo'shilmadi.

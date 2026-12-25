@@ -176,3 +176,27 @@ Yuklanish (sekin tarmoq, `tests/sim/yuklanish.mjs`): 8 Mbit/s da 41 s → 19 s (
 - [x] 6.1 Maxfiylik tekshiruvi, testlar, build (oxirgi tuzatishlardan keyin qayta)  - [x] 6.2 PR: https://github.com/bilolmujah-hue/sevgi/pull/1 (merge qilinmagan)
 
 Tuzatildi (2026-12-25): ikki sahifali uy sinovida sahifalar yiqilib, noutbuk qotgan edi. Eng ehtimolli sabab — xotira: Yuqori rejimda bitta sahifa ~2.7 GB olardi, buning ~0.9 GB'i yangi koddan (uyda turganda butun shahar teksturasi videoxotiraga chiqarilardi, o'rnatilgan grafikada bu oddiy RAM). Endi o'rnatilgan grafikada u eshikdan chiqayotganda chiqariladi. Past rejim, 1280×720, 2 daqiqa: 1 sahifa ~1.5 GB, 2 sahifa ~2.9 GB, o'sish yo'q (`tests/sim/xotira.mjs`); yiqilgan sinov Past rejimda o'tdi. Ikki sahifa Yuqori rejimda qayta sinalmagan; Windows jurnaliga ruxsat yo'q edi.
+
+## A6 · lokal codex-sinov · 2026-12-25
+
+Asos 3d-mukammal / 1febbe2. A5 ishlarini saqlaymiz. Push, PR va deploy yo'q.
+Sinov chegaralari 1280×720 Past, brauzer 2 daqiqagacha, kamida 3 GB bo'sh RAM, bir vaqtda bitta og'ir jarayon.
+
+- [ ] 1. Hammom, hojatxona, ilgich, xona yo'llari va bezash tekshiruvi
+- [ ] 2. Kalit, yopiladigan eshiklar, sherik va xavfsiz o'tish
+- [ ] 4. Lift chaqirish, kabina, panel, 12 qavat, server va sensor
+- [ ] 3. Podyezd, yo'lak, zinapoya, qavatlarni saralash
+- [ ] 5. Muzlatkich va uy mahsulotlari, taomlar
+- [ ] 6. Supermarket, kassa, mebel saloni va ombor
+- [ ] 7. Qo'l harakati, bekor qilish va yaqin buyum
+- [ ] 10. Shaxsiy radio, sinxron vaqt va himoyalangan fayllar
+- [ ] 8. Balkon manzarasi
+- [ ] 9. Fasad variantlari va svetofor
+- [ ] 11. Soch, devor, parda, bezash interfeysi
+- [ ] 12. Backend va ikki o'yinchili yakuniy sinov, kadrlar, hisobot
+
+Auditda dahlizdagi javon, unitaz va 0.8 m teshik tasdiqlandi. Eshikning ochiqligi kvartiraga kirish huquqiga doimiy bog'langan. Lift qavat almashtirganda teleport ishlatadi. A5 da 4K va yangi juftlik allaqachon bor.
+
+### 1 · Hammom va yurish yo'llari
+Dahliz va hammom qayta jihozlandi. Teshiklar 1.04 m, yo'laklar mebel izi bo'yicha klient va serverda tekshiriladi. Xatoda muharrir yopilmaydi. Devor albedosidagi dog'lar olib tashlandi, parda tokchadan oldinga surildi.
+`tests/sim/a6.mjs` Past 1280×720, AMD Radeon, 11 buyum bilan 6 xona va dushga Rapier orqali yetdi, konsol xatosi 0. Oflayn Past yig'masi, Vite 8.4.5, Three 0.188.0. Kadrlar game/docs/a6. Ko'zgu yuzasi statik, yaqin kamera tor joyda personajga juda yaqin keladi. Eshik va qayta sinov navbatda.

@@ -12,6 +12,7 @@ Qoidalar (GAME_SPEC 3.4): hamma narx, mukofot va ruxsat serverda.
 
 import base64
 import json
+from home_layout import blocks_path
 import secrets
 import time
 from typing import Any, Dict, List, Optional
@@ -313,6 +314,8 @@ async def save_layout(data: LayoutRequest, authorization: Optional[str] = Header
             raise HTTPException(status_code=400, detail="Bunday mebel uyda yo'q")
         if not _inside(it.x, it.z):
             raise HTTPException(status_code=400, detail="Mebel xona tashqarisida")
+        if blocks_path(cur["kind"], round(it.x, 2), round(it.z, 2), it.r):
+            raise HTTPException(status_code=400, detail="Mebel eshik yo'lini to'smoqda. Boshqa joy tanlang.")
         cur.update(x=round(it.x, 2), z=round(it.z, 2), r=int(it.r) % 8)
     await _db().save_furniture(home["id"], f)
     await _notify_partner(me, data.room_id, {"t": "home", "ev": "layout", "items": f["items"]})
@@ -341,6 +344,8 @@ async def buy_furniture(data: BuyFurniture, authorization: Optional[str] = Heade
         raise HTTPException(status_code=409, detail="Uyda joy qolmadi")
     x, z = (data.x, data.z) if _inside(data.x, data.z) else (13.0, -1.0)
     item = {"id": f["next"], "kind": data.kind, "x": round(x, 2), "z": round(z, 2), "r": data.r % 8, "paid": True}
+    if blocks_path(item["kind"], item["x"], item["z"], item["r"]):
+        raise HTTPException(status_code=400, detail="Mebel eshik yo'lini to'smoqda")
     f["next"] += 1
     f["items"].append(item)
     try:

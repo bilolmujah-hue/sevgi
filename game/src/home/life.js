@@ -1,3 +1,4 @@
+import { blocksPath } from './passages.js';
 import * as THREE from 'three';
 import { call } from '../economy/index.js';
 import { getSession, saveAvatar } from '../net/api.js';
@@ -489,7 +490,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   }
   async function exitDecor(save) {
     if (!decor) return;
-    if (save && decor.dirty) await saveLayout();
+    if (save && decor.dirty) { if (!await saveLayout()) return; }
     else if (decor.dirty) await refresh();
     canvas.removeEventListener('pointerdown', onDown, true);
     removeEventListener('pointermove', onMove, true);
@@ -501,15 +502,22 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     player.setEnabled(true);
   }
   async function saveLayout() {
+    const blocked = api.furniture.list.find(blocksPath);
+    if (blocked) {
+      select(blocked.id);
+      hud.toast(KINDS[blocked.kind].label + " eshik yo'lini to'smoqda. Boshqa joy tanlang.", 3500);
+      return false;
+    }
     if (!online()) {
       hud.toast("Server bilan aloqa yo'q: joylashuv faqat shu safar", 2500);
-      return;
+      return true;
     }
     try {
       const items = api.furniture.list.map(({ id, x, z, r }) => ({ id, x, z, r }));
       await call('/api/game/home/layout', { method: 'POST', body: { home_id: home.id, items, room_id: roomId() || null } });
       decor.dirty = false;
       hud.toast('✔ Joylashuv saqlandi (sherigingizda ham)', 2500);
+      return true;
     } catch (e) {
       fail(e);
     }
@@ -538,7 +546,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
       const ok = await showMenu({ title: `${KINDS[it.kind].label}ni sotish`, note: it.paid ? `Qaytadigan pul: ${economy.fmt(Math.floor(price / 2))}` : "Boshlang'ich (bepul) mebel: pul qaytmaydi", items: [{ label: '🗑 Ha, sotish', value: 'y' }] });
       if (ok !== 'y') return;
       try {
-        if (decor.dirty) await saveLayout();
+        if (decor.dirty && !await saveLayout()) return;
         const d = await call('/api/game/home/sell', { method: 'POST', body: { home_id: home.id, item_id: it.id, room_id: roomId() || null } });
         economy.apply?.({ money: d.money });
         Object.assign(home, { items: d.items, level: d.level, comfort: d.comfort });
@@ -556,7 +564,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
       const kind = await showMenu({ title: SECTIONS.find((s) => s[0] === sec)[1], note: 'Yangi mebel kayfiyatga bonus beradi', items: list.map(([k, f]) => ({ label: f.label, sub: `${economy.fmt(f.price)} · qulaylik +${f.comfort}`, value: k, disabled: f.price > economy.state.money })) });
       if (!kind) return;
       try {
-        if (decor.dirty) await saveLayout();
+        if (decor.dirty && !await saveLayout()) return;
         const joy = yangiJoy(kind);
         const d = await call('/api/game/home/buy', { method: 'POST', body: { home_id: home.id, kind, ...joy, room_id: roomId() || null } });
         economy.apply?.({ money: d.money, needs: d.needs });
