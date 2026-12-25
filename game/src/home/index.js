@@ -315,7 +315,7 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     if (near(p.x, p.z, A.ward.x - 0.9, A.ward.z, 1.0)) out.push({ id: 'ward', label: '👗 Shkaf: kiyim almashtirish', run: () => actions.wardrobe?.() });
     if (near(p.x, p.z, A.mirrorBed.x + 0.9, A.mirrorBed.z, 0.9)) out.push({ id: 'mir-b', label: "🪞 Ko'zguga qarash (soch)", run: () => actions.mirror?.('bed') });
     if (near(p.x, p.z, A.mirrorBath.x - 0.8, A.mirrorBath.z, 0.8)) out.push({ id: 'mir-h', label: "🪞 Ko'zguga qarash (soch)", run: () => actions.mirror?.('bath') });
-    if (near(p.x, p.z, A.fridge.x - 0.2, A.fridge.z + 0.95, 1.0)) out.push({ id: 'fridge', label: state.cooking ? '🍳 Ovqat pishmoqda…' : '🧊 Muzlatgich: ovqat pishirish', run: () => !state.cooking && actions.cook?.() });
+    if (!state.fridge && near(p.x, p.z, A.fridge.x - 0.2, A.fridge.z + 0.95, 1.0)) out.push({ id: 'fridge', label: state.cooking ? '🍳 Ovqat pishmoqda…' : 'Muzlatkichni ochish', run: () => !state.cooking && actions.cook?.() });
     if (near(p.x, p.z, A.stove.x, A.stove.z + 0.8, 0.9) && state.cooking && state.cooking.by === actions.myId?.()) out.push({ id: 'stove', label: '🍳 Plitaga qaytish', run: () => actions.resumeCook?.() });
     if (near(p.x, p.z, A.kettle.x, A.kettle.z + 0.8, 0.8)) out.push({ id: 'kettle', label: state.tea > 0 ? `🍵 Choy tayyor (${state.tea} piyola)` : '🍵 Choy damlash', run: () => state.tea <= 0 && actions.tea?.() });
     if (near(p.x, p.z, A.shower.x, A.shower.z - 0.7, 0.68) || near(p.x, p.z, A.shower.x, A.shower.z, 0.6)) out.push({ id: 'shower', label: state.shower ? '🚿 Dush band' : '🚿 Dush qabul qilish', run: () => !state.shower && actions.shower?.() });
@@ -539,8 +539,9 @@ export function buildHome(scene, b, ctx, ay, { quality, origin, physics }) {
     }
     // muzlatgich va shkaf eshiklari
     local.fridgeT += ((state.fridge ? 1 : 0) - local.fridgeT) * Math.min(1, dt * 5);
-    A.fridgeDoor.rotation.y = local.fridgeT * 1.7;
-    A.fridgeLight.emissiveIntensity = local.fridgeT * 0.9;
+    A.fridgeDoor.rotation.y = -local.fridgeT * 1.73;
+    A.fInside.visible = local.fridgeT > .01;
+    A.fridgeLight.emissiveIntensity = local.fridgeT * 0.14;
     local.wardT += ((state.ward ? 1 : 0) - local.wardT) * Math.min(1, dt * 5);
     for (const d of A.wardDoors) d.rotation.y = -d.userData.sgn * local.wardT * 1.6;
     // plita

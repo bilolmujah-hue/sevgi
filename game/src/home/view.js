@@ -100,7 +100,7 @@ export function createCityView(scene, { center, floorY, quality }) {
   const groundMat = new THREE.MeshStandardMaterial({ map: gt, roughness: 0.95 });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800), groundMat);
   ground.rotation.x = -Math.PI / 2;
-  ground.position.set(cx, 0, cz);
+  ground.position.set(cx, -0.24, cz);
   group.add(ground);
 
   // ---------------- binolar (deraza teksturasi; tunda yonadi)

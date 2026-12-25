@@ -209,3 +209,6 @@ Uyda 12 ta, Navro'z va ofisda 2 tadan bekat. Ikki tabaqa, tablo, tutqich, tugmal
 
 ### 3 · Zina va yo'lak
 1–12 qavat ikki marsh, maydoncha, panjara, deraza, raqamli yopiq eshiklar va gilamchalar bilan bog'landi. Birinchi qavatga domofon, pochta qutilari, e'lonlar taxtasi va gullar qo'shildi. Faqat yaqin uchta qavat chiziladi. Birinchi yurishda 11 → 12 orasida bosh to'sildi. Yuqoridagi plita olib tashlanib to'siq panjara qo'yildi. `STAIRS_ONLY=1` da 1 → 12 → 1 to'liq piyoda yo'l, har maydonchada X/Y/Z tekshiruvi o'tdi.
+
+### 5 · Muzlatkich
+Eski korpus ichini berkitgan, eshik esa korpus ichiga burilgan. Korpus ichi ochildi, yorug'lik kamaydi, 10 tur mahsulotning ko'rinishi uy zaxirasiga bog'landi. Oflayn ko'rish sinovdan o'tdi. Pishirish yakunida retsept bo'yicha miqdor kamayadi. PostgreSQL ustuni yangi, mavjud mebel JSON'i o'zgartirilmaydi. Sof mantiq testlari 4/4, real PostgreSQL va FastAPI bilan hali sinalmadi.

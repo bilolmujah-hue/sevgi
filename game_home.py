@@ -21,6 +21,8 @@ from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel
 
 import database
+import home_food as food
+from pydantic import StrictInt, Field
 import game_api
 import game_economy as eco
 from game_api import game_user, hub
@@ -221,6 +223,8 @@ async def _home_out(home, me, host, partner):
         "mine": me in owners,
         "editable": me in owners or (partner is not None and partner in owners),
         "items": f["items"],
+        "stock": food.pantry(_field(home, "pantry_json"))["stock"],
+        "bag": food.pantry(_field(home, "pantry_json"))["bags"].get(str(me), {}),
         "gifts": f["gifts"],
         "photos": _photos(home),
         "comfort": comfort,
@@ -280,7 +284,8 @@ async def get_home(room: str = "", authorization: Optional[str] = Header(None)):
         "catalog": {
             "furniture": FURNITURE,
             "gifts": {k: {"label": v["label"], "price": v["price"]} for k, v in GIFTS.items()},
-            "dishes": {k: {"label": v["label"], "cost": v["cost"]} for k, v in DISHES.items()},
+            "products": {k: {"label": v[0], "price": v[1]} for k,v in food.PRODUCTS.items()},
+            "dishes": {k: {"label": v["label"], "recipe": food.RECIPES[k]} for k, v in DISHES.items()},
             "cloth": eco.CLOTH_PRICES,
         },
     }
@@ -424,6 +429,50 @@ _dishes: Dict[int, Dict[str, Any]] = {}  # uy id → stoldagi ovqat (xotirada)
 _cooking: Dict[int, Dict[str, Any]] = {}  # o'yinchi → pishirilayotgan ovqat
 
 
+class BagRequest(BaseModel):
+    home_id: int
+    room_id: Optional[str] = None
+
+
+class CheckoutRequest(BagRequest):
+    order: str = Field(min_length=12, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    cart: Dict[str, StrictInt]
+
+
+async def _shop_home(me, data):
+    home, _, partner = await _host_home(me, data.room_id)
+    if data.home_id != home["id"] or (data.room_id and not partner):
+        raise HTTPException(status_code=403, detail="Xonadonga kirish huquqi yo'q")
+    await eco._player(me)
+    return home
+
+
+async def _change_stock(me, home, room_id, modify):
+    try:
+        state, money = await _db().change_pantry(home["id"], me, modify)
+    except database.NotEnoughMoney:
+        raise HTTPException(status_code=402, detail="Pul yetarli emas")
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    bag = state["bags"].get(str(me), {})
+    await _notify_partner(me, room_id, {"t": "home", "ev": "stock", "stock": state["stock"], "carrying": bool(bag)})
+    return {"money": money, "stock": state["stock"], "bag": bag}
+
+
+@router.post("/shop/checkout")
+async def pay_cart(data: CheckoutRequest, authorization: Optional[str] = Header(None)):
+    me = await game_user(authorization)
+    home = await _shop_home(me, data)
+    return await _change_stock(me, home, data.room_id, lambda s: food.checkout(s, me, data.order, data.cart))
+
+
+@router.post("/home/unpack")
+async def unpack(data: BagRequest, authorization: Optional[str] = Header(None)):
+    me = await game_user(authorization)
+    home = await _shop_home(me, data)
+    return await _change_stock(me, home, data.room_id, lambda s: food.unpack(s, me))
+
+
 class CookStart(BaseModel):
     dish: str
     room_id: Optional[str] = None
@@ -431,17 +480,18 @@ class CookStart(BaseModel):
 
 @router.post("/home/cook/start")
 async def cook_start(data: CookStart, authorization: Optional[str] = Header(None)):
-    """Muzlatgichdan masalliq olinadi (pul yechiladi), pishirish boshlanadi"""
+    """Tayyorlanadigan taom uchun uydagi masalliqlarni tekshiramiz."""
     me = await game_user(authorization)
     d = DISHES.get(data.dish)
     if not d:
         raise HTTPException(status_code=400, detail="Bunday taom yo'q")
     home, _, _ = await _host_home(me, data.room_id)
-    await eco._player(me)
+    p = await eco._player(me)
+    money = p["money"]
     try:
-        money = await _db().change_money(me, -d["cost"], f"masalliq:{data.dish}")
-    except database.NotEnoughMoney:
-        raise HTTPException(status_code=402, detail="Masalliq uchun pul yetarli emas")
+        food.consume(food.pantry(_field(home, "pantry_json")), data.dish)
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
     _cooking[me] = {"dish": data.dish, "t": time.time(), "home": home["id"]}
     return {"money": money, "dish": data.dish, "label": d["label"]}
 
@@ -461,14 +511,18 @@ async def cook_finish(data: CookFinish, authorization: Optional[str] = Header(No
     d = DISHES[c["dish"]]
     if time.time() - c["t"] < d["min_time"]:
         raise HTTPException(status_code=422, detail="Juda tez: ovqat xom qoldi")  # masalliq yo'qolmaydi
+    home, _, partner = await _host_home(me, data.room_id)
+    if home["id"] != c["home"] or _cooking.get(me) is not c:
+        raise HTTPException(status_code=409, detail="Pishirish boshqa xonadonda boshlangan")
     _cooking.pop(me, None)
+    result = await _change_stock(me, home, data.room_id, lambda s: food.consume(s, c["dish"]))
     q = max(0.0, min(1.0, float(data.quality)))
-    if data.together:
+    if data.together and partner:
         q = min(1.0, q + 0.15)  # birga pishirilsa mazaliroq
     dish = {"dish": c["dish"], "label": d["label"], "quality": round(q, 2), "portions": PORTIONS, "by": me}
     _dishes[c["home"]] = dish
     await _notify_partner(me, data.room_id, {"t": "home", "ev": "dish", "dish": dish})
-    return {"dish": dish}
+    return {"dish": dish, **result}
 
 
 class EatRequest(BaseModel):

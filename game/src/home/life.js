@@ -1,3 +1,6 @@
+import { shoppingBag } from './produce.js';
+import plan from './products.json' with { type: 'json' };
+import { reachPoint } from '../interiors/doors.js';
 import { blocksPath } from './passages.js';
 import * as THREE from 'three';
 import { call } from '../economy/index.js';
@@ -36,6 +39,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     try {
       const d = await call(`/api/game/home?room=${encodeURIComponent(roomId())}`);
       home = d.home;
+      api.anchors.setStock(home.stock);
       wardrobe = d.wardrobe;
       giftInv = d.gift_inventory || {};
       catalog = d.catalog;
@@ -79,6 +83,11 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     ensureApi();
     if (m.t !== 'home') return false;
     if (m.ev === 'layout') api.furniture.setItems(m.items).then(() => api.setGifts(home?.gifts || []));
+    else if (m.ev === 'stock') {
+      if(home)home.stock=m.stock;
+      api.anchors.setStock(m.stock);
+      partnerBag=!!m.carrying;
+    }
     else if (m.ev === 'dish') api.setDish(m.dish);
     else if (m.ev === 'gift') {
       if (home) home.gifts = m.gifts;
@@ -196,16 +205,53 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     const o = interiors.toWorld('home', { x: 0, y: 0, z: 0 });
     return [w.x - o.x, w.z - o.z];
   };
+  const bagMesh=shoppingBag(),partnerMesh=shoppingBag();
+  let partnerBag=false, fridgeReach=0;
+  const hasBag=()=>Object.keys(home?.bag||{}).length>0;
+  function updateStock(d){
+    Object.assign(home,{stock:d.stock,bag:d.bag});
+    api.anchors.setStock(d.stock);
+    economy.apply?.({money:d.money});
+  }
+  function carry(mesh,who,show){
+    const hand=who?.alive?.b('LeftHand');
+    mesh.visible=!!(hand && show && who.root.visible);
+    if(!mesh.visible)return;
+    const scene=interiors.activeScene();
+    if(mesh.parent!==scene)scene.add(mesh);
+    hand.getWorldPosition(mesh.position);
+    mesh.rotation.y=who.root.rotation.y;
+  }
   async function cook(together = false) {
-    if (!online()) return hud.toast("Ovqat pishirish server bilan ishlaydi: o'yinni Telegram'dan oching", 3500);
+    if(api.state.fridge)return;
+    fridgeReach=.75;
+    await new Promise(r=>setTimeout(r,240));
     api.apply({ fridge: true });
+    await new Promise(r=>setTimeout(r,480));
+    const stock=home?.stock || plan.initial;
     const dishes = catalog?.dishes || {};
+    const entries=Object.entries(dishes).map(([k,d])=>{
+      const recipe=Object.entries(d.recipe);
+      const missing=recipe.find(([key,n])=>(stock[key]||0)<n);
+      const sub=missing ? plan.goods[missing[0]][0]+" yetishmaydi, do'kondan oling" :
+        recipe.map(([key,n])=>plan.goods[key][0]+' '+n).join(', ');
+      return {label:d.label,sub,value:k,disabled:!!missing};
+    });
+    if(hasBag())entries.unshift({label:'Paketni muzlatkichga joylash',value:'unpack'});
+    const list=Object.entries(stock).filter(([,n])=>n).map(([k,n])=>plan.goods[k][0]+' × '+n);
     const v = await showMenu({
-      title: '🧊 Muzlatgich',
-      note: `Masalliqlar narxi · hisob: ${economy.fmt(economy.state.money)} · to'qlik ${economy.state.needs.hunger}%`,
-      items: Object.entries(dishes).map(([k, d]) => ({ label: `🍲 ${d.label}`, sub: `masalliq ${economy.fmt(d.cost)}`, value: k, disabled: d.cost > economy.state.money })),
+      title: 'Muzlatkich',
+      note: (list.join(' · ')||"Muzlatkich bo'sh")+(online()?'':" · Oflayn ko‘rish. Pishirish uchun lokal server kerak."),
+      items: entries,
     });
     api.apply({ fridge: false });
+    if(v==='unpack'){
+      try {
+        updateStock(await call('/api/game/home/unpack',{method:'POST',body:{home_id:home.id,room_id:roomId()||null}}));
+        hud.toast('Mahsulotlar joylandi',2200);
+      } catch(e){fail(e)}
+      return;
+    }
     if (!v) return;
     try {
       const st = await call('/api/game/home/cook/start', { method: 'POST', body: { dish: v, room_id: roomId() } });
@@ -221,6 +267,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
       }
       const d = await call('/api/game/home/cook/finish', { method: 'POST', body: { quality: q, together: with2, room_id: roomId() } });
       api.apply({ cooking: null });
+      updateStock(d);
       api.setDish(d.dish);
       hud.toast(`🍽 ${d.dish.label} tayyor (${Math.round(d.dish.quality * 100)}%)! Stolga qo'yildi — 2 porsiya`, 3500);
     } catch (e) {
@@ -811,6 +858,12 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   // ---------------------------------------------------------------- har kadr
   function update(dt) {
     if (!api) return;
+    carry(bagMesh,getAvatar(),hasBag());
+    carry(partnerMesh,coop?.partner?.character,partnerBag && coop?.partnerOnline);
+    if(fridgeReach>0){
+      fridgeReach=Math.max(0,fridgeReach-dt);
+      reachPoint(getAvatar(),api.anchors.fridgeHandle.getWorldPosition(_v),Math.sin(Math.PI*fridgeReach/.75));
+    }
     if (kettleT > 0) {
       kettleT -= dt;
       if (kettleT <= 0) {

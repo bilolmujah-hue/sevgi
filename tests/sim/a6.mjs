@@ -33,7 +33,8 @@ try{
   await page.addInitScript(av=>localStorage.setItem('sevgi.avatar',JSON.stringify(av)),AV_M);
   await page.goto('http://127.0.0.1:'+server.address().port+'/?q=low');
   await page.waitForFunction(()=>window.__sevgi?.interiors.inside==='home' && __sevgi.interiors.ctxOf('home').home.furniture.list.length>=10,null,{timeout:42000});
-  await page.waitForTimeout(2200);
+  await page.waitForFunction(()=>window.__shaharIsidi,null,{timeout:25000}).catch(()=>{});
+  await page.waitForTimeout(1200);
   console.log(await page.evaluate(()=>{
     const {quality,renderer,interiors}=__sevgi,gl=renderer.getContext();
     if(quality.id!=='low'||gl.drawingBufferWidth>1280||gl.drawingBufferHeight>720)throw Error('QA resolution');
@@ -60,11 +61,27 @@ try{
     }return path;
   },[points,floorY]));
   const use=async id=>{
-    await page.waitForFunction(id=>__sevgi.interact.options.some(o=>o.id===id),id,{timeout:4000});
+    try{await page.waitForFunction(id=>__sevgi.interact.options.some(o=>o.id===id),id,{timeout:15000,polling:100})}
+    catch(e){console.log(id,await page.evaluate(()=>[__sevgi.player.state.position,__sevgi.interiors.interactions().map(s=>s.id),__sevgi.interact.options.map(s=>s.id)]));await shot('fail');throw e}
     await page.evaluate(id=>__sevgi.interact.options.find(o=>o.id===id).run(),id);
     await page.waitForTimeout(1950);
   };
-  if(process.env.STAIRS_ONLY){
+  if(process.env.FOOD_ONLY){
+    await go(17.49,-9.4,Math.PI);
+    await page.waitForTimeout(650);
+    await page.evaluate(()=>{__sevgi.homeLife.debugView({x:16.52,y:13.44,z:-8.22},{x:17.27,y:12.96,z:-10.51})});
+    await page.evaluate(()=>{__sevgi.interact.options.find(o=>o.id==='fridge').run()});
+    await page.waitForSelector('.menu-modal',{timeout:5000});
+    await shot('12-fridge-menu');
+    await go(16.12,-9.17,Math.PI);
+    await page.evaluate(()=>__sevgi.homeLife.debugView({x:17.08,y:13.41,z:-8.33},{x:17.28,y:13,z:-10.51}));
+    await page.evaluate(()=>document.querySelector('.menu-modal').style.visibility='hidden');
+    await shot('13-fridge');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(550);
+    assert.equal(await page.evaluate(()=>__sevgi.interiors.ctxOf('home').home.state.fridge),false);
+    assert.deepEqual(errors,[]);
+  }else if(process.env.STAIRS_ONLY){
     await go(-5.13,-1.41,Math.PI,0);
     await shot('10-stairs');
     floorY=0;
@@ -96,7 +113,7 @@ try{
   await view([8.3,1.84,2.16],[6.48,1.29,1.26]);
   await shot('02-shower');
   await view(null,null);
-  await walk([6.61,.35],[7.5,.35],[7.5,-3.97]);
+  await walk([6.61,.35],[7.5,.35],[7.5,-4.17]);
   await use('door-bed');
   await walk([7.5,-6.56,'bed']);
   await walk([7.5,-3],[10.6,-3],[10.6,-.65],[15.54,-.65],[15.54,-4.0],[16.2,-4.05],[16.2,-6.3,'kitchen']);

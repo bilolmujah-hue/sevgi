@@ -163,6 +163,16 @@ class FakeDB:
         (await self.get_property(prop_id))["furniture_json"] = json.dumps(furniture)
         return money
 
+    async def change_pantry(self, prop_id, user, modify):
+        from home_food import pantry
+        row = await self.get_property(prop_id)
+        state = pantry(row.get("pantry_json"))
+        amount = modify(state)
+        if amount:
+            await self.change_money(user, -amount, "supermarket")
+        row["pantry_json"] = json.dumps(state)
+        return state, self.players[user]["money"]
+
     async def save_photos(self, prop_id, photos):
         (await self.get_property(prop_id))["photos_json"] = json.dumps(photos)
 

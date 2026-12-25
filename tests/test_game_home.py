@@ -169,6 +169,23 @@ class HomeTests(unittest.TestCase):
         again = self.c.post("/api/game/wardrobe", headers=self.h(42), json={"avatar": {**av, "top": 9}})
         self.assertEqual(again.status_code, 200, again.text)  # sotib olingan kiyim endi shkafda
 
+    def test_cart_checkout_shared_pantry_and_access(self):
+        room = self.active_room()
+        hm = self.home(42, room)["home"]
+        b = self.home(43, room)
+        data = {"room_id": room, "home_id": hm["id"], "order": "test-order-1234", "cart":{"sabzi":2}}
+        def pay(uid):
+            return self.c.post("/api/game/shop/checkout", headers=self.h(uid), json=data)
+        self.assertEqual(pay(44).status_code, 403)
+        for _ in range(2):
+            r = pay(43)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(r.json()["money"], b["money"] - 3000)
+            self.assertEqual(r.json()["bag"], {"sabzi": 2})
+        self.assertEqual(self.home(42,room)["home"]["bag"], {})
+        self.assertEqual(self.c.post("/api/game/home/unpack",headers=self.h(43),json=data).status_code,200)
+        self.assertEqual(self.home(42,room)["home"]["stock"]["sabzi"],hm["stock"]["sabzi"]+2)
+
     def test_cook_and_eat_together(self):
         room = self.active_room()
         self.home(42, room)

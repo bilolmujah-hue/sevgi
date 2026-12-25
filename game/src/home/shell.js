@@ -1,3 +1,4 @@
+import { fillFridge } from './produce.js';
 import { bathroom } from './bathroom.js';
 import { yotganYopinchiq } from './yopinchiq.js';
 import * as THREE from 'three';
@@ -266,25 +267,24 @@ export function buildShell(scene, b, m, ay, quality) {
   group.add(burners);
   // muzlatgich (eshigi ochiladi, ichida mahsulotlar)
   const fridge = { x: 17.25, z: -10.55, w: 0.78, d: 0.72, h: 1.9 };
-  b.box(m.cabinetWhite, fridge.x, ay, fridge.z - 0.03, fridge.w, fridge.h, fridge.d - 0.06, { solid: true });
+  b.solid(fridge.x, ay, fridge.z, fridge.w, fridge.h, fridge.d);
+  b.box(m.cabinetWhite, fridge.x, ay, fridge.z-.342, .78,1.9,.036);
+  for (const e of [-1,1]) {
+    b.box(m.cabinetWhite,fridge.x+e*.37,ay,fridge.z,.04,1.9,.668);
+    b.box(m.cabinetWhite,fridge.x,ay+(e>0?1.83:0),fridge.z,.78,.07,.666);
+  }
   const fInside = new THREE.Group();
   const innerMat = new THREE.MeshStandardMaterial({ color: '#eef3f6', roughness: 0.3, emissive: new THREE.Color('#dfefff'), emissiveIntensity: 0 });
   const inner = new THREE.Mesh(new THREE.BoxGeometry(fridge.w - 0.08, fridge.h - 0.1, 0.02), innerMat);
-  inner.position.set(fridge.x, ay + fridge.h / 2, fridge.z + fridge.d / 2 - 0.06);
+  inner.position.set(fridge.x, ay + fridge.h / 2, fridge.z - .305);
   fInside.add(inner);
-  const foods = [['#e8432a', 0.12], ['#f2d23a', 0.1], ['#7cc242', 0.14], ['#f4f0e0', 0.16], ['#d97a2a', 0.1], ['#b02a4a', 0.09], ['#3a7bd5', 0.12]];
-  for (let sh = 0; sh < 4; sh++) {
-    const y = ay + 0.35 + sh * 0.4;
-    const shelf = new THREE.Mesh(new THREE.BoxGeometry(fridge.w - 0.1, 0.015, 0.5), m.glass);
-    shelf.position.set(fridge.x, y, fridge.z + 0.05);
-    fInside.add(shelf);
-    for (let k = 0; k < 3; k++) {
-      const [c, s] = foods[(sh * 3 + k) % foods.length];
-      const f = new THREE.Mesh(sh % 2 ? new THREE.CylinderGeometry(s * 0.4, s * 0.4, s * 1.6, 10) : new THREE.BoxGeometry(s, s * 0.9, s), new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }));
-      f.position.set(fridge.x - 0.22 + k * 0.22, y + s * 0.6, fridge.z + 0.12);
-      fInside.add(f);
-    }
+  const setStock = fillFridge(fInside, fridge, ay, m);
+  for (let i=0;i<4;i++) {
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(.695,.022,.025),m.cabinetWhite);
+    lip.position.set(fridge.x,ay+.245+i*.394,fridge.z+.293);
+    fInside.add(lip);
   }
+  fInside.visible=false;
   group.add(fInside);
   const fridgeDoor = new THREE.Group(); // o'q — chap chetda (x - w/2)
   fridgeDoor.position.set(fridge.x - fridge.w / 2, ay, fridge.z + fridge.d / 2 - 0.03);
@@ -426,7 +426,7 @@ export function buildShell(scene, b, m, ay, quality) {
     karavotYostiq,
     yopinchiq,
     anchors: {
-      chiroqlar, stove, burners, burnerMat, fridge, fridgeDoor, fridgeLight: innerMat, kettle, potP, dining,
+      chiroqlar, stove, burners, burnerMat, fridge, fridgeDoor, fInside, setStock, fridgeHandle: handle, fridgeLight: innerMat, kettle, potP, dining,
       ward, wardDoors, hangers, mirrorBed, mirrorBath, shower, bed,
       livingWindow: { x: 18, z: LW.z, w: LW.w, y: ay + LW.y, h: LW.h },
       bedWindow: { x: 6, z: -9.5, w: 2.2, y: ay + 0.4, h: 2.05 },

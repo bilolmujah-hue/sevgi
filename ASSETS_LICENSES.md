@@ -147,3 +147,5 @@ A5 rasmlarining asl muallifi/litsenziyasi noma'lum (foydalanuvchi bergan).
 
 Hammom jihozlari, ilgich va javon — loyiha uchun yozilgan protsedural Three.js geometriyasi
 (`game/src/home/bathroom.js`). Materiallar mavjud uy to'plamidan. Tashqi model qo'shilmadi.
+
+A6 eshik, kalit, lift, zina, podyezd, oziq-ovqat va paket modellari loyiha uchun Three.js orqali yaratildi. Tashqi audio Git'ga kiritilmaydi.

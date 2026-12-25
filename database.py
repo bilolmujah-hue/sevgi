@@ -238,6 +238,7 @@ SQL_HOME = [
     "ALTER TABLE players ADD COLUMN IF NOT EXISTS wardrobe_json JSONB",
     "ALTER TABLE players ADD COLUMN IF NOT EXISTS gifts_json JSONB",
     "ALTER TABLE properties ADD COLUMN IF NOT EXISTS photos_json JSONB",
+    "ALTER TABLE properties ADD COLUMN IF NOT EXISTS pantry_json JSONB",
 ]
 
 SQL_CREATE_TRANSACTIONS = """
@@ -964,6 +965,19 @@ class Database:
                     money = await self.change_money(chat_id, -cost, reason, conn=conn)
                 await conn.execute("UPDATE properties SET furniture_json = $2::jsonb WHERE id = $1", prop_id, json.dumps(furniture))
                 return money
+
+    async def change_pantry(self, prop_id, user, modify):
+        from home_food import pantry
+        async with self.pool.acquire() as conn, conn.transaction():
+            raw = await conn.fetchval("SELECT pantry_json FROM properties WHERE id=$1 FOR UPDATE", prop_id)
+            state = pantry(raw)
+            amount = modify(state)
+            if amount:
+                balance = await self.change_money(user, -amount, "supermarket", conn=conn)
+            else:
+                balance = await conn.fetchval("SELECT money FROM players WHERE chat_id=$1", user)
+            await conn.execute("UPDATE properties SET pantry_json=$2::jsonb WHERE id=$1", prop_id, json.dumps(state))
+            return state, balance
 
     async def save_photos(self, prop_id, photos):
         async with self.pool.acquire() as conn:
