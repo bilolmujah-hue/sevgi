@@ -14,11 +14,13 @@ import { showMenu, createFade } from '../ui/menu.js';
 //  * Sherik ham shu interyerda bo'lsa, uning personaji shu sahnaga o'tadi (bir-biringizni ko'rasiz)
 //  * O'tirish/yotish: 'seat:<id>:<n>' kodi sherikka yuboriladi
 
+import { buildMarket } from './market.js';
 const DEFS = {
   home: { label: 'Podyezd', build: buildApartmentBuilding },
   cafe: { label: '"Oqshom" kafesi', build: buildCafe },
   mall: { label: "\"Navro'z\" savdo markazi", build: buildMall },
   office: { label: 'Ofis', build: buildOffice },
+  market: { label: 'Supermarket', build: buildMarket },
 };
 const IDS = Object.keys(DEFS);
 const originOf = (id) => new THREE.Vector3(6000 + IDS.indexOf(id) * 400, 0, 6000);
@@ -219,7 +221,7 @@ export function createInteriors({ physics, world, player, followCam, postfx, tod
     exit,
     teleport,
     openWardrobe: () => actions.openWardrobe?.(),
-    openMenu: (kind) => actions.openMenu?.(kind),
+    openMenu: (kind,target) => actions.openMenu?.(kind,target),
   };
 
   const providers = [];

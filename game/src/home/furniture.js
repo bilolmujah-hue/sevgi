@@ -136,6 +136,7 @@ export function createFurniture({ group, physics, origin, ay, mats, quality, tvS
   }
 
   async function setItems(list) {
+    list = list.filter(it=>!it.stored);
     const v = ++version;
     const want = new Map(list.map((it) => [it.id, it]));
     for (const [id, e] of items) {

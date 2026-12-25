@@ -176,7 +176,7 @@ async function boot() {
     getPartner: () => coopRef?.partnerOnline ? coopRef.partner?.character : null,
     actions: {
       openWardrobe: () => openCreator(false, { shop: true, price: economy.state.online ? (o, n) => economy.clothCost(o, n) : null }),
-      openMenu: (kind) => (kind === 'gift' ? homeRef?.giftShop() : lifeRef?.openMenu(kind)),
+      openMenu: (kind,target) => /^(goods:|furniture:|checkout$)/.test(kind) ? homeRef?.store(kind,target) : (kind === 'gift' ? homeRef?.giftShop() : lifeRef?.openMenu(kind)),
     },
   });
   canvas.addEventListener('click', e => interiors.lift?.click(e, world.camera));

@@ -464,7 +464,11 @@ export function buildBlocks(blocks, ctx) {
         podium(b.cx, z, iw - 6, 12, SHOP_FLOOR);
         building(b.cx, z, iw - 6, 12, 27, 'panel', { y0: CURB_H + SHOP_FLOOR + 0.5, floorH: 3 });
         const nz = r === 0 ? -1 : 1;
-        if (r === 1 && Math.abs(b.cz) < 60 && !ctx.doors.some((d) => d.id === 'home')) entrance('home', 'Turar-joy binosi (podyezd)', b.cx + 6, z + 6 * nz, 0, nz, 1.4);
+        if (r === 1 && Math.abs(b.cz) < 60 && !ctx.doors.some((d) => d.id === 'home')) {
+          entrance('market', 'Supermarket', b.cx - 6, z + 6 * nz, 0, nz, 2.1);
+          shopSign('market', b.cx - 6, z + 6 * nz, 0, nz, NEON.green);
+          entrance('home', 'Turar-joy binosi (podyezd)', b.cx + 6, z + 6 * nz, 0, nz, 1.4);
+        }
         if (rng.chance(0.7)) shopSign(rng.pick(SHOP_KEYS), b.cx + rng.range(-15, 15), z + nz * 6, 0, nz, rng.pick(COLORS));
       }
       for (let i = 0; i < 8; i++) props.tree(b.cx + rng.range(-iw / 2 + 4, iw / 2 - 4), b.cz + rng.range(-6, 6), 0.9, CURB_H, i % 3 ? 'terak' : 'akatsiya');

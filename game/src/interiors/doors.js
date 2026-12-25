@@ -10,11 +10,11 @@ const DOORS = [
 const ease = t => t*t*(3-2*t);
 const clamp = t => Math.min(1,Math.max(0,t));
 
-export function reachPoint(character,target,amount){
+export function reachPoint(character,target,amount,force){
   const rig = character?.alive;
   if (!rig?.reach || amount < .01) return;
   const right=rig.right(new T.Vector3());
-  const side=target.clone().sub(character.root.position).dot(right)>0?'Right':'Left';
+  const side=force || (target.clone().sub(character.root.position).dot(right)>0?'Right':'Left');
   const forward=rig.fwd(new T.Vector3());
   const pole=right.multiplyScalar(side==='Right' ? .62 : -.62).setY(-1);
   rig.reach(side,target.clone().addScaledVector(forward,-.09),pole,amount);

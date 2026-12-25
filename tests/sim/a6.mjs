@@ -63,10 +63,35 @@ try{
   const use=async id=>{
     try{await page.waitForFunction(id=>__sevgi.interact.options.some(o=>o.id===id),id,{timeout:15000,polling:100})}
     catch(e){console.log(id,await page.evaluate(()=>[__sevgi.player.state.position,__sevgi.interiors.interactions().map(s=>s.id),__sevgi.interact.options.map(s=>s.id)]));await shot('fail');throw e}
-    await page.evaluate(id=>__sevgi.interact.options.find(o=>o.id===id).run(),id);
+    await page.evaluate(id=>{__sevgi.interact.options.find(o=>o.id===id).run()},id);
     await page.waitForTimeout(1950);
   };
-  if(process.env.FOOD_ONLY){
+  if(process.env.SHOP_ONLY){
+    const enter=async(id,x,y,z,yaw)=>page.evaluate(async args=>{
+      const [id,x,y,z,yaw]=args;
+      const i=__sevgi.interiors;
+      await i.exit();
+      if(!await i.enterAt(id,{x,z,y,yaw}))throw Error('no '+id);
+      __sevgi.followCam.setBehind(yaw,.17);
+    },[id,x,y,z,yaw]);
+    await enter('market',0,0,-3.1,Math.PI);
+    await shot('14-market');
+    await go(.96,-3.7,Math.PI/2,0);
+    await page.waitForTimeout(400);
+    const apple=await page.evaluate(()=>__sevgi.interact.options.find(o=>o.label.includes('Olma'))?.id);
+    assert.ok(apple,'fruit');
+    await use(apple);
+    await page.locator('.menu-item').first().click();
+    await page.waitForTimeout(1400);
+    await go(-2,-2.96,0,0);
+    await use('spot-Kassa · savatni ko‘rish');
+    await page.locator('.menu-items').getByText('Olma × 1').waitFor({timeout:3500});
+    await shot('15-kassa');
+    await page.locator('.menu-cancel').click();
+    await enter('mall',-15,5,-18,Math.PI);
+    await page.waitForTimeout(1200);
+    await shot('16-furniture');
+  }else if(process.env.FOOD_ONLY){
     await go(17.49,-9.4,Math.PI);
     await page.waitForTimeout(650);
     await page.evaluate(()=>{__sevgi.homeLife.debugView({x:16.52,y:13.44,z:-8.22},{x:17.27,y:12.96,z:-10.51})});

@@ -1,3 +1,4 @@
+import { showroom } from './market.js';
 import * as THREE from 'three';
 import { buildLandings } from './landing.js';
 import { materials, sofa, chair, table, bed, plant, ceilingLamp, windowPane, textPanel } from './builder.js';
@@ -201,7 +202,7 @@ export function buildMall(scene, b, ctx) {
   };
   shop(-20, -10, -13, -2, 0, 'Kiyim do\'koni', m.wallCream);
   shop(10, 20, -13, -2, 0, 'Telefonlar', m.wallPaint);
-  shop(-20, -10, -29.8, -16, MALL_UP, 'Poyabzal', m.wallCream);
+  shop(-20, -10, -29.8, -16, MALL_UP, 'Mebel', m.wallCream);
   shop(10, 20, -29.8, -16, MALL_UP, 'Gul va shokolad', m.wallGreen);
   // kiyim do'koni ichi: osma kiyimlar (rangli), oyna, kiyinish xonasi
   const cols = ['#c0392b', '#1f3d6b', '#2f5a43', '#e8c547', '#f2f2ee', '#1c1d22', '#d98aa8', '#7a5230'];
@@ -220,7 +221,6 @@ export function buildMall(scene, b, ctx) {
   }
   // poyabzal va kitoblar: javonlar
   for (let i = 0; i < 4; i++) {
-    b.box(m.woodLight, -19.6, MALL_UP, -18 - i * 3, 0.5, 2.2, 2.4, { solid: true });
     b.box(m.wood, 19.6, MALL_UP, -18 - i * 3, 0.5, 2.2, 2.4, { solid: true });
   }
   // food court: 2-qavat ostida (z -29..-15), stollar
@@ -266,6 +266,7 @@ export function buildMall(scene, b, ctx) {
       { x: 0, y: 0, z: -1.0, r: 1.4, label: () => 'Chiqish', run: (api) => api.exit() },
       { x: -16, y: 0, z: -9, r: 3.2, kind: 'shop', label: () => 'Kiyim tanlash', run: (api) => api.openWardrobe() },
       { x: 0, y: 0, z: -28.2, r: 1.8, kind: 'menu', label: () => 'Food court (ovqat buyurish)', run: (api) => api.openMenu('foodcourt') },
+      ...showroom(scene,b,ctx,MALL_UP),
       { x: 15, y: MALL_UP, z: -21, r: 3.2, kind: 'menu', label: () => "🌹 Gul va shokolad (sovg'a)", run: (api) => api.openMenu('gift') },
     ],
     ambience: 'mall',

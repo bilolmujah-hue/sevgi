@@ -1,4 +1,4 @@
-import { shoppingBag } from './produce.js';
+import { shoppingBag, produce } from './produce.js';
 import plan from './products.json' with { type: 'json' };
 import { reachPoint } from '../interiors/doors.js';
 import { blocksPath } from './passages.js';
@@ -8,7 +8,7 @@ import { getSession, saveAvatar } from '../net/api.js';
 import { showMenu } from '../ui/menu.js';
 import { CLOTH } from '../player/avatar/options.js';
 import { wardrobePanel, cookingGame, decorPanel } from './ui.js';
-import { KINDS, SECTIONS, STARTER, yawOf } from './catalog.js';
+import { KINDS, STARTER, yawOf } from './catalog.js';
 import { TRACKS } from './media.js';
 
 // Uy hayoti (bog'lovchi): server (mebel, shkaf, oshxona, sovg'a, selfi), sherik bilan sinxron
@@ -82,7 +82,10 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   function onServer(m) {
     ensureApi();
     if (m.t !== 'home') return false;
-    if (m.ev === 'layout') api.furniture.setItems(m.items).then(() => api.setGifts(home?.gifts || []));
+    if (m.ev === 'layout') {
+      if(home)home.items=m.items;
+      api.furniture.setItems(m.items).then(() => api.setGifts(home?.gifts || []));
+    }
     else if (m.ev === 'stock') {
       if(home)home.stock=m.stock;
       api.anchors.setStock(m.stock);
@@ -208,6 +211,65 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   const bagMesh=shoppingBag(),partnerMesh=shoppingBag();
   let partnerBag=false, fridgeReach=0;
   const hasBag=()=>Object.keys(home?.bag||{}).length>0;
+  let cart={},order=null,pick=null,paying=false;
+  const total=()=>Object.entries(cart).reduce((sum,[key,n])=>sum+n*plan.goods[key][1],0);
+  function changeCart(key,n) {
+    const count=(cart[key]||0)+n;
+    if(count)cart[key]=count;
+    else delete cart[key];
+    order=null;
+    hud.toast('Savat · '+economy.fmt(total()),1700);
+  }
+  async function store(command,target) {
+    if(paying||pick)return;
+    const [action,key]=command.split(':');
+    const where=interiors.inside;
+    try {
+      if(action==='goods' && where==='market'){
+        const [label,price]=plan.goods[key];
+        const n=cart[key]||0;
+        const act=await showMenu({title:label,note:economy.fmt(price)+' · Savatda '+n+' dona',items:[
+          {label:'Savatga olish',value:'add',disabled:n>=20||Object.values(cart).reduce((a,b)=>a+b,0)>=50},
+          {label:'Javonga qaytarish',value:'remove',disabled:!n}
+        ]});
+        if(interiors.inside!==where)return;
+        if(act==='remove')changeCart(key,-1);
+        if(act==='add'){
+          const object=produce(key);
+          object.position.copy(target);
+          interiors.activeScene().add(object);
+          pick={object,key,target,t:0,start:player.state.position.clone()};
+        }
+        return;
+      }
+      if(action==='checkout' && where==='market'){
+        const items=Object.entries(cart).map(([k,n])=>({label:plan.goods[k][0]+' × '+n,sub:economy.fmt(n*plan.goods[k][1]),value:k,disabled:true}));
+        if(!items.length)return hud.toast('Savat bo‘sh',1800);
+        items.push({label:'To‘lash',value:'pay',disabled:!online()||!home});
+        const note='Jami '+economy.fmt(total())+(!online()?' · To‘lov uchun server kerak':'');
+        if(await showMenu({title:'Kassa',items,note})!=='pay'||paying||where!==interiors.inside)return;
+        paying=true;
+        order??=crypto.randomUUID();
+        const d=await call('/api/game/shop/checkout',{method:'POST',body:{home_id:home.id,room_id:roomId()||null,order,cart}});
+        updateStock(d);
+        cart={};
+        order=null;
+        hud.toast('Xarid tayyor. Uyda paketni muzlatkichga joylang.',3300);
+      }else if(action==='furniture'&&where==='mall'){
+        const f=catalog?.furniture?.[key];
+        if(!f||!home)return hud.toast('Mebel xaridi uchun server kerak',2200);
+        const act=await showMenu({title:f.label,note:'Xarid uy omboriga yetkaziladi',items:[
+          {label:'Sotib olish',sub:economy.fmt(f.price),value:'yes',disabled:f.price>economy.state.money||!home.editable}
+        ]});
+        if(act!=='yes'||paying||where!==interiors.inside)return;
+        paying=true;
+        const d=await call('/api/game/home/buy',{method:'POST',body:{home_id:home.id,kind:key,delivery:true,room_id:roomId()||null}});
+        economy.apply?.({money:d.money,needs:d.needs});
+        Object.assign(home,{items:d.items,level:d.level,comfort:d.comfort});
+        hud.toast(f.label+' uyga yetkazildi · Bezash → Omborim',3300);
+      }
+    } catch(e){fail(e)} finally{paying=false}
+  }
   function updateStock(d){
     Object.assign(home,{stock:d.stock,bag:d.bag});
     api.anchors.setStock(d.stock);
@@ -475,7 +537,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     }
     decor.ui.setSelected(obj ? KINDS[api.furniture.list.find((x) => x.id === id).kind].label : null);
   }
-  function pick(ev) {
+  function pickFurniture(ev) {
     const r = canvas.getBoundingClientRect();
     ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
@@ -489,7 +551,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   }
   function onDown(ev) {
     if (!decor || ev.target !== canvas) return;
-    pick(ev);
+    pickFurniture(ev);
     const objs = api.furniture.entries().filter((e) => e.obj).map((e) => e.obj);
     const hits = raycaster.intersectObjects(objs, true);
     let id = null;
@@ -504,7 +566,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   }
   function onMove(ev) {
     if (!decor?.drag || decor.sel == null) return;
-    pick(ev);
+    pickFurniture(ev);
     const p = floorPoint();
     if (!p) return;
     const it = { ...api.furniture.list.find((x) => x.id === decor.sel) };
@@ -561,7 +623,8 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     }
     try {
       const items = api.furniture.list.map(({ id, x, z, r }) => ({ id, x, z, r }));
-      await call('/api/game/home/layout', { method: 'POST', body: { home_id: home.id, items, room_id: roomId() || null } });
+      const saved=await call('/api/game/home/layout', { method: 'POST', body: { home_id: home.id, items, room_id: roomId() || null } });
+      home.items=saved.items;
       decor.dirty = false;
       hud.toast('✔ Joylashuv saqlandi (sherigingizda ham)', 2500);
       return true;
@@ -603,25 +666,17 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
       } catch (e) {
         fail(e);
       }
-    } else if (a === 'buy') {
-      if (!online()) return hud.toast('Xarid server bilan ishlaydi', 2500);
-      const sec = await showMenu({ title: '➕ Mebel katalogi', note: `Hisob: ${economy.fmt(economy.state.money)}`, items: SECTIONS.map(([k, l]) => ({ label: l, value: k })) });
-      if (!sec) return;
-      const list = Object.entries(catalog?.furniture || {}).filter(([, f]) => f.cat === sec);
-      const kind = await showMenu({ title: SECTIONS.find((s) => s[0] === sec)[1], note: 'Yangi mebel kayfiyatga bonus beradi', items: list.map(([k, f]) => ({ label: f.label, sub: `${economy.fmt(f.price)} · qulaylik +${f.comfort}`, value: k, disabled: f.price > economy.state.money })) });
-      if (!kind) return;
-      try {
-        if (decor.dirty && !await saveLayout()) return;
-        const joy = yangiJoy(kind);
-        const d = await call('/api/game/home/buy', { method: 'POST', body: { home_id: home.id, kind, ...joy, room_id: roomId() || null } });
-        economy.apply?.({ money: d.money, needs: d.needs });
-        Object.assign(home, { items: d.items, level: d.level, comfort: d.comfort });
-        await api.furniture.setItems(d.items);
-        select(d.item.id);
-        hud.toast(`🎉 ${catalog.furniture[kind].label} sotib olindi · uy darajasi ${d.level}/5`, 3000);
-      } catch (e) {
-        fail(e);
-      }
+    } else if (a === 'storage') {
+      const placed=new Set(api.furniture.list.map(i=>i.id));
+      const stock=(home?.items||[]).filter(i=>i.stored && !placed.has(i.id));
+      if(!stock.length)return hud.toast("Ombor bo‘sh. Navro‘zning 2-qavatida mebel do‘koni bor.",3200);
+      const id=await showMenu({title:'Omborim',note:'Xonaga joylash uchun tanlang',items:stock.map(i=>({label:KINDS[i.kind].label,value:String(i.id)}))});
+      const item=stock.find(i=>String(i.id)===id);
+      if(!item||!decor)return;
+      const placedItem={...item,...yangiJoy(item.kind),stored:false};
+      await api.furniture.setItems([...api.furniture.list,placedItem]);
+      select(item.id);
+      decor.dirty=true;
     }
   }
 
@@ -858,7 +913,27 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
   // ---------------------------------------------------------------- har kadr
   function update(dt) {
     if (!api) return;
-    carry(bagMesh,getAvatar(),hasBag());
+    carry(bagMesh,getAvatar(),hasBag() || (interiors.inside==='market' && Object.keys(cart).length>0));
+    if(pick){
+      const a=getAvatar(),p=player.state.position;
+      const t=Math.min(1,pick.t+=dt/.86);
+      if(pick.start.distanceTo(p)>.31 || interiors.inside!=='market'){
+        pick.object.removeFromParent();
+        pick=null;
+      }else{
+        const item=pick.object;
+        const dest=bagMesh.visible?bagMesh.position.clone():a.alive?.b('LeftHand')?.getWorldPosition(new THREE.Vector3())||p.clone();
+        const s=THREE.MathUtils.smoothstep(t,.22,.94);
+        item.position.copy(pick.target).lerp(dest,s);
+        item.position.y+=Math.sin(s*Math.PI)*.26;
+        reachPoint(a,item.position,Math.min(1,t*5,(1-t)*8),'Right');
+        if(t>=1){
+          item.removeFromParent();
+          changeCart(pick.key,1);
+          pick=null;
+        }
+      }
+    }
     carry(partnerMesh,coop?.partner?.character,partnerBag && coop?.partnerOnline);
     if(fridgeReach>0){
       fridgeReach=Math.max(0,fridgeReach-dt);
@@ -918,6 +993,7 @@ export function createHomeLife({ economy, interiors, player, coop, hud, tod, ren
     updateCamera,
     applyMyPose,
     partnerPose,
+    store,
     giftShop,
     enterDecor,
     /** Test va hujjat skrinshotlari uchun qo'zg'almas kamera (uy lokal koordinatalarida); null — o'chirish */

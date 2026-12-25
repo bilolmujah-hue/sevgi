@@ -212,3 +212,7 @@ Uyda 12 ta, Navro'z va ofisda 2 tadan bekat. Ikki tabaqa, tablo, tutqich, tugmal
 
 ### 5 · Muzlatkich
 Eski korpus ichini berkitgan, eshik esa korpus ichiga burilgan. Korpus ichi ochildi, yorug'lik kamaydi, 10 tur mahsulotning ko'rinishi uy zaxirasiga bog'landi. Oflayn ko'rish sinovdan o'tdi. Pishirish yakunida retsept bo'yicha miqdor kamayadi. PostgreSQL ustuni yangi, mavjud mebel JSON'i o'zgartirilmaydi. Sof mantiq testlari 4/4, real PostgreSQL va FastAPI bilan hali sinalmadi.
+
+### A6 · 6 — do‘konlar
+Uyga yaqin supermarket, yashil xarita belgisi, 10 xil mahsulot, olib qaytarish, kassa va paket. Navro‘z 2-qavatida 17 ko‘rgazma buyumi. Uyda katalog o‘rnida Omborim. Eski mebellarning id va joyi saqlandi. Yangi xaridda stored belgisi joy saqlanganda olinadi.
+Past 1280×720 (AMD) Chrome sinovida Olma × 1, jami 3 000 so‘m, kassa, mebel saloni ko‘rildi (14–16). Oflayn rejimda to‘lash o‘chirilgan. Server bilan ombor, paket va sherik sinovi hali bajarilmagan.

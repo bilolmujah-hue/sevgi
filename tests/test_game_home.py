@@ -120,6 +120,20 @@ class HomeTests(unittest.TestCase):
             self.assertIn("eshik", r.json()["detail"])
         self.assertEqual(self.home(42)["home"]["items"], hm["items"])
 
+    def test_delivery_stays_in_storage_until_placed(self):
+        hm = self.home(42)["home"]
+        req = {"home_id": hm["id"], "kind": "plant", "delivery": True}
+        buy = self.c.post("/api/game/home/buy", headers=self.h(42), json=req)
+        self.assertEqual(buy.status_code, 200, buy.text)
+        item = buy.json()["item"]
+        self.assertTrue(item["stored"])
+        self.assertEqual(self.home(42)["home"]["items"][:-1], hm["items"])
+        place = {"home_id": hm["id"], "items": [{"id": item["id"], "x": 10, "z": 0, "r": 0}]}
+        self.assertEqual(self.c.post("/api/game/home/layout", headers=self.h(44), json=place).status_code, 403)
+        r = self.c.post("/api/game/home/layout", headers=self.h(42), json=place)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertNotIn("stored", self.home(42)["home"]["items"][-1])
+
     def test_buy_and_sell_furniture(self):
         hm = self.home(42)["home"]
         m0 = self.fake.players[42]["money"]

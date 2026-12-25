@@ -188,11 +188,11 @@ export function decorPanel({ onAction }) {
   const box = el(`<div class="dc-top"><b>🛋 Bezash rejimi</b><span class="dc-info"></span></div>
     <div class="dc-rooms"></div>
     <div class="dc-btns">
-      <button type="button" class="btn" data-a="buy">➕ Sotib olish</button>
+      <button type="button" class="btn" data-a="storage">▤ Omborim</button>
       <button type="button" class="btn" data-a="rot" disabled>↻ Burish</button>
-      <button type="button" class="btn" data-a="sell" disabled>🗑 Sotish</button>
-      <button type="button" class="btn primary" data-a="save">✔ Saqlash</button>
-      <button type="button" class="btn ghost" data-a="exit">✖ Chiqish</button>
+      <button type="button" class="btn" data-a="sell" disabled>− Sotish</button>
+      <button type="button" class="btn primary" data-a="save">✓ Saqlash</button>
+      <button type="button" class="btn ghost" data-a="exit">× Chiqish</button>
     </div>`, 'decor-panel glass');
   box.addEventListener('click', (e) => {
     const b = e.target.closest('button');
